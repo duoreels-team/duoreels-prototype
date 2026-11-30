@@ -155,7 +155,7 @@ textarea.field{resize:none;min-height:92px;line-height:1.45}
 .rail button{flex:none;width:112px;text-align:left}
 .rail .thumb{width:112px;height:112px;border-radius:10px;position:relative}
 .dur{position:absolute;left:6px;bottom:6px;font:500 13px var(--mono);background:rgba(0,0,0,.6);backdrop-filter:blur(8px);padding:2px 6px;border-radius:6px}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px;margin-top:16px}
 .grid2 .gcard>.tag{margin-top:6px}
 .grid2 .gcard .tag{font-size:14px;height:20px;padding:0 9px}
 .grid2 .dur{font-size:13px;padding:1px 5px}
@@ -893,7 +893,7 @@ V.all=()=>{const l=filtered();const f=S.filter;const act=[...(f.status!=='all'?[
   <h1 class="ptitle">All projects</h1>
   <div class="card" style="padding:14px;margin-top:16px"><div style="display:flex;align-items:center;justify-content:space-between"><b class="lab">38 of 100 GB</b><button class="chip" style="height:28px" data-act="go" data-to="plan">More space</button></div><div class="bar" style="margin:12px 0 8px"><i style="width:38%"></i></div><span class="meta">Projects stay until your storage is full</span></div>
   ${sbar('Search your projects','filter',act.length,'aq')}
-  <div class="sec" style="margin-top:18px"><span style="text-transform:none;letter-spacing:0;font-size:14px">${l.length} projects · ${f.sort}</span></div>
+  
   ${act.length?`<div class="chips" style="margin:-2px 0 14px">${act.map(a=>`<button class="chip" data-act="clearFilter" style="height:28px">${a}${I('close',13,2)}</button>`).join('')}</div>`:''}
   <div class="grid2 stag">${l.map(p=>{const [tg,c]=tagFor(p);return `<button class="gcard" data-act="openProject" data-id="${p.id}" data-title="${esc(p.title.toLowerCase())}"><div class="thumb" style="${bg(p.img)}"><span class="dur">${fmt(p.dur)}</span></div><b>${p.title}</b><div class="meta">${p.status==='done'?`${p.type} · Done ${(p.sub.split(' · ')[1]||'')}`:metaLine(p)}</div>${(p.status!=='done'&&!tg.startsWith('WAITING'))?`<span class="tag ${c}">${tg}</span>`:''}</button>`}).join('')||'<div class="empty" style="grid-column:span 2">Nothing matches. Try another filter.</div>'}</div>
   <div style="height:50px"></div></div></div>`};};
@@ -992,8 +992,8 @@ function drawBottom(){const p=rvP();const b=$('#bottom'),dc=$('#decide');if(!b)r
  else if(RV.mode==='draw') d=dbar(`Draw on ${fmt(RV.t)}`,`<span class="dsws">${['#FFFFFF','#8E6CFF','#FFC94D','#3DE0A0','#3D8BFF','#FF6B6B'].map(c=>`<button class="dsw ${(RV.color||'#FFFFFF')===c?'on':''}" style="background:${c}" data-act="drawColor" data-c="${c}" aria-label="Color"></button>`).join('')}</span>`,`<button class="dbtn" data-act="drawDone">Next</button>`,I('pen',20),'data-act="drawCancel"');
  else if(p.asks) d=dbar(`${ed} asks for 1 more day`,`New due ${dueD(DNEXT[p.due])}, not ${dueD(p.due)}`,`<button class="dbtn" data-act="askYes" data-id="${p.id}">Accept</button>`,p.ed,`data-act="askNo" data-id="${p.id}"`);
  else if(p.status==='done') d=dbar(`v${p.v} is final`,`$${(p.price||75)/2} sent to ${ed}`,`<button class="ib" style="width:36px;color:var(--grey)" data-act="download" data-id="${p.id}" aria-label="Save">${I('dl',20)}</button><button class="dbtn" data-act="go" data-to="post" data-id="${p.id}">Post</button>`,'M');
- else if(!p.v) d='';
- else if(!can) d=dbar(`Waiting on ${ed} · v${p.v+1}`,`Due ${dueD(p.due)}<span id="acd" hidden>10</span>`,'',p.ed,1);
+ else if(!p.v||!can) d='';
+ else if(false) d=dbar(`Waiting on ${ed} · v${p.v+1}`,`Due ${dueD(p.due)}<span id="acd" hidden>10</span>`,'',p.ed,1);
  else if(n) d=dbar(`Send ${n} note${n>1?'s':''} to ${ed}`,`${ed} makes v${p.v+1} · ${p.rounds-p.round} round${p.rounds-p.round===1?'':'s'} left`,`<button class="dbtn" data-act="sendAsk">Send</button>`,'M',1);
  else d=dbar(p.v>=p.rounds?`Last round · v${p.v}`:`Happy with v${p.v}?`,`Approve pays ${ed} $${(p.price||75)/2}`,`<button class="dbtn" data-act="approve">Approve</button>`,'M',1);
  dc.innerHTML=d;
@@ -1412,7 +1412,7 @@ Object.assign(act,{
  dInfo(){const p=rvP();if(!p)return;if(p.drafts.length)act.sendAsk();else act.approve();},
  sendAsk(){const p=rvP();const n=p.drafts.length,ed=edName(p),left=p.rounds-p.round;openSheet(`<h3 class="t20" style="margin:2px 0 8px">Send ${n} note${n>1?'s':''} to ${ed}?</h3>
   <p class="meta" style="margin:0;font-size:15px;line-height:1.45">${ed} starts v${p.v+1}, due ${dueD(p.due)} · ${left} round${left===1?'':'s'} left after this · <b style="color:#fff;font-weight:600">nothing to pay now</b>. Notes can’t be edited after sending.</p>
-  <div style="display:flex;gap:10px;margin-top:16px"><button class="btn-main" style="flex:1" data-act="sendNotes">Send notes</button><button class="btn-sec" style="flex:1" data-act="closeSheet">Keep editing</button></div>`);},
+  <div style="display:flex;gap:10px;margin-top:16px"><button class="btn-main" style="flex:1" data-act="sendNotes">Send notes</button><button class="btn-sec" style="flex:1" data-act="closeSheet">Keep reviewing</button></div>`);},
  approveNo(){const p=rvP();closeSheet();if(!p)return;toast(`Still reviewing v${p.v} · nothing paid`);setTimeout(()=>{RV.mode=null;drawBottom();},50);},
  mTab(el){S.mtab=el.dataset.t;refresh();},
  seeProg(){S.filter={status:'progress',types:[],sort:'Newest'};go('all');},
