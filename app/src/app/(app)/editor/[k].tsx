@@ -15,7 +15,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { ReelTile, Stars } from '@/components/market/bits';
 import { ReelViewer } from '@/components/market/story';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { reviewsOf, toggleSaved, useMarket } from '@/lib/market';
 import { person } from '@/lib/people';
 import { editorName, useCover, type Project } from '@/lib/projects';
@@ -219,7 +219,7 @@ export default function EditorProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
@@ -251,4 +251,4 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: '#26262A' },
   rowTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   pthumb: { width: 36, height: 48, borderRadius: 8, overflow: 'hidden', backgroundColor: Color.control },
-});
+}));

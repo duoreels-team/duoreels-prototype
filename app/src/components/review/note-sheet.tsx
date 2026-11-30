@@ -18,7 +18,7 @@ import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip, normaliseLink, RecordingBar } from '@/components/review/attachments';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
 import { DrawingOverlay } from '@/components/review/draw-layer';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
 import { fmt, type Note, type NoteKind } from '@/lib/review';
 import { addNote, currentVersion, updateNotes, useReviewData } from '@/lib/review-store';
@@ -352,7 +352,7 @@ export function NoteSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 12 },
   headText: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
@@ -390,4 +390,4 @@ const styles = StyleSheet.create({
   toolOn: { backgroundColor: Color.control },
   send: { width: 40, height: 40, borderRadius: 20, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
   hint: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', marginTop: 10 },
-});
+}));

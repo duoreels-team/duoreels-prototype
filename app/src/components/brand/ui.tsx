@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Color, Font, MinTap, Radius, Space, Type } from '@/constants/brand';
+import { Color, Font, MinTap, Radius, Space, Type, themed } from '@/constants/brand';
 
 // Icons: unified Duoreels set, same names as the prototype (see ./icons.tsx)
 import { Icon } from './icons';
@@ -131,7 +131,7 @@ export function Notice({ children, tone = 'meta' }: { children: ReactNode; tone?
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   topbar: {
     height: 54,
     flexDirection: 'row',
@@ -207,4 +207,4 @@ const styles = StyleSheet.create({
   noticeWarn: {
     color: Color.white,
   },
-});
+}));

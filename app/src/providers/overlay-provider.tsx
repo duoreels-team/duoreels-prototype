@@ -9,7 +9,7 @@ import Animated, { Easing, FadeIn, Keyframe, useAnimatedKeyboard, useAnimatedSty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/brand/icons';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 
@@ -191,14 +191,12 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
       <Animated.View entering={toastIn} exiting={toastOut} style={styles.toastShadow} accessibilityLiveRegion="polite">
         {/* Tap the notice to dismiss it. */}
         <View style={styles.toast}>
-          <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,24,27,0.86)' }]} />
+          <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(44,44,50,0.55)' }]} />
           <Pressable accessibilityRole="button" accessibilityLabel={item.text} onPress={() => setOut(true)} style={StyleSheet.absoluteFill} />
           {item.icon && (
-            <View style={styles.check}>
-              <View style={{ transform: [{ skewX: '14deg' }] }}>
-                <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
-              </View>
+            <View style={[styles.check, { backgroundColor: Color.violet + '38' }]}>
+              <Icon name="check" size={16} strokeWidth={2.6} color={Color.violet} />
             </View>
           )}
           <Text style={styles.toastText} pointerEvents="none">
@@ -206,7 +204,6 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
           </Text>
           {item.undo && (
             <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={8} style={styles.undoBtn}>
-              <View style={styles.undoOutline} />
               <Text style={styles.undo}>Undo</Text>
             </Pressable>
           )}
@@ -240,7 +237,7 @@ function BannerView({ children, onTap }: PropsWithChildren<{ onTap: () => void }
 /** A plain fade for content that appears inside a sheet. */
 export const sheetFade = FadeIn.duration(200);
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: {
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
@@ -288,15 +285,26 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 12 },
   },
-  // 2c64f23 .toast: top, 16 from the edges, 52+ high, 16 radius, frosted dark glass.
-  toastHost: { position: 'absolute', left: 16, right: 16, zIndex: 90 },
-  toastShadow: { borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 20, shadowOffset: { width: 0, height: 14 } },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 16, overflow: 'hidden' },
-  // The slanted violet tick (26 × 22, skewX -14°).
-  check: { width: 26, height: 22, borderRadius: 3, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center', transform: [{ skewX: '-14deg' }] },
+  // 2c6a4bd .toast: frosted glass (blur 30 + rgba(44,44,50,.55)), 22 radius, hairline border, 56+ high.
+  toastHost: { position: 'absolute', left: 12, right: 12, zIndex: 90 },
+  toastShadow: { borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } },
+  toast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 8,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+  },
+  // A round icon in the accent colour (violet, or blue in the editor view) on a 22% tint.
+  check: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   toastText: { flex: 1, minWidth: 0, paddingVertical: 6, fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
-  // Undo: a slanted outline, white text.
+  // Undo: plain text in the accent colour.
   undoBtn: { height: 32, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  undoOutline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 1, borderColor: '#4A4A52', borderRadius: 3, transform: [{ skewX: '-14deg' }] },
-  undo: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.white },
-});
+  undo: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
+}));

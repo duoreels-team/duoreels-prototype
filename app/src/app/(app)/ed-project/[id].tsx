@@ -22,7 +22,7 @@ import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { saveFileToPhotos } from '@/lib/download';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
@@ -632,7 +632,7 @@ function ReplySheet({ me, onSend }: { me: string; onSend: (text: string) => void
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   flex: { flex: 1, minWidth: 0 },
   topbar: { height: 54, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 10 },
@@ -687,4 +687,4 @@ const styles = StyleSheet.create({
   draft: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: '#3A3A42' },
   wc: { minHeight: 64, padding: 12, borderRadius: 8, backgroundColor: Color.surface, fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.white, textAlignVertical: 'top' },
   area: { minHeight: 80, padding: 14, borderRadius: 12, backgroundColor: Color.control, fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.white, textAlignVertical: 'top' },
-});
+}));

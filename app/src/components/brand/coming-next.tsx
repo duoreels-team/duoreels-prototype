@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Color, Font, MinTap, Space, Type } from '@/constants/brand';
+import { Color, Font, MinTap, Space, Type, themed } from '@/constants/brand';
 
 /**
  * Stand-in for a screen that comes later in the build order.
@@ -24,7 +24,7 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: {
     flex: 1,
     alignItems: 'center',
@@ -51,4 +51,4 @@ const styles = StyleSheet.create({
     ...Type.label,
     color: Color.violet,
   },
-});
+}));

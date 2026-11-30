@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/brand/ui';
 import { LogoMark } from '@/components/brand/logo-mark';
-import { Color, Font, Space, Type } from '@/constants/brand';
+import { Color, Font, Space, Type, themed } from '@/constants/brand';
 import { useAuth } from '@/providers/auth-provider';
 
 const IMG = {
@@ -174,7 +174,7 @@ function SlantTag({ tag }: { tag: Tag }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   stripes: { position: 'absolute', top: 0, left: 0, right: 0, height: 240 },
   header: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Space.screenEdge },
@@ -210,4 +210,4 @@ const styles = StyleSheet.create({
   rail: { gap: 8, paddingHorizontal: Space.screenEdge },
   cover: { width: 112, height: 150, borderRadius: 12 },
   coverTitle: { fontFamily: Font.semibold, fontSize: 14, color: Color.white, marginTop: 7 },
-});
+}));

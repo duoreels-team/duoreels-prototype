@@ -5,6 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
+import { setEditorMode } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -58,6 +59,9 @@ export function ViewRoleProvider({ children }: PropsWithChildren) {
     },
     [session, reloadProfile],
   );
+
+  // Colours follow the view: blue accent and stripes in the editor view.
+  setEditorMode(role === 'editor');
 
   const value = useMemo(() => ({ role, setRole }), [role, setRole]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

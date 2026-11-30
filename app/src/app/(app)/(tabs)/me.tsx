@@ -17,7 +17,7 @@ import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { Icon, type IconName } from '@/components/brand/icons';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { useMarket } from '@/lib/market';
 import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
 import { changeMyPhoto, clearMyPhoto } from '@/lib/my-photo';
@@ -296,7 +296,7 @@ export default function MeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
@@ -325,4 +325,4 @@ const styles = StyleSheet.create({
   tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
   addAcct: { width: 36, height: 36, borderRadius: 18, backgroundColor: Color.control, alignItems: 'center', justifyContent: 'center' },
   signOut: { marginTop: 24, paddingVertical: 14 },
-});
+}));

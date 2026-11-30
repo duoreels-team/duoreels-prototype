@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BigButton, Chip } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { logActivity } from '@/lib/flow';
 import { spendCredits } from '@/lib/me';
 import { useCover } from '@/lib/projects';
@@ -233,7 +233,7 @@ export default function PostScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
@@ -277,4 +277,4 @@ const styles = StyleSheet.create({
   apt: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   aptMore: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#3A3A42' },
   appName: { fontFamily: Font.medium, fontSize: 14, lineHeight: 18, color: Color.white },
-});
+}));

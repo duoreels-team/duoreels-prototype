@@ -1,6 +1,6 @@
 /**
  * The one stripe header (prototype .mk-blinds, 2c64f23) behind the masthead on Projects,
- * Marketplace, Messages and the editor home: #2B2150 stripes 37 pt wide with a 40 pt gap,
+ * Marketplace, Messages and the editor home: #2B2150 stripes (#14284A in the editor view) 37 pt wide with a 40 pt gap,
  * leaning top-left to bottom-right 25° from vertical (CSS repeating-linear-gradient(65deg …)),
  * at 62% opacity, solid down to 150 pt and fading out by 240 pt.
  * It sits behind the content at the top of the ScrollView and scrolls away with it.
@@ -11,14 +11,16 @@
 import { useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 
+import { Color } from '@/constants/brand';
+
 export const STRIPE_HEIGHT = 240;
 const LEAN = (25 * Math.PI) / 180; // from vertical
 const WIDTH = 37 / Math.cos(LEAN); // 37 pt measured across the stripe
 const PERIOD = 77 / Math.cos(LEAN); // 37 stripe + 40 gap, across
-const INK = '#2B2150';
 
 export function StripeHeader({ height = STRIPE_HEIGHT }: { height?: number }) {
   const { width } = useWindowDimensions();
+  const INK = Color.stripe;
   const shift = height * Math.tan(LEAN); // how far a stripe moves right from top to bottom
   const stripes: string[] = [];
   for (let x = -shift - PERIOD; x < width + PERIOD; x += PERIOD) {

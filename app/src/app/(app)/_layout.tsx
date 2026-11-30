@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { Color } from '@/constants/brand';
 import { OverlayProvider } from '@/providers/overlay-provider';
 import { ProjectsProvider } from '@/providers/projects-provider';
-import { ViewRoleProvider } from '@/providers/view-role';
+import { ViewRoleProvider, useViewRole } from '@/providers/view-role';
 
 /** Screens with a timeline, cover strip or range handles: a drag must never pop the screen. */
 const NO_SWIPE_BACK = { gestureEnabled: false, fullScreenGestureEnabled: false } as const;
@@ -13,7 +13,18 @@ export default function SignedInLayout() {
     <ProjectsProvider>
       <ViewRoleProvider>
       <OverlayProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
+        <Screens />
+      </OverlayProvider>
+      </ViewRoleProvider>
+    </ProjectsProvider>
+  );
+}
+
+/** Drawn again from the start when you switch Creator / Editor, so every screen takes the new colour. */
+function Screens() {
+  const { role } = useViewRole();
+  return (
+        <Stack key={role} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen name="new-project" />
           <Stack.Screen name="project/[id]/index" options={NO_SWIPE_BACK} />
@@ -40,8 +51,5 @@ export default function SignedInLayout() {
           <Stack.Screen name="ed-project/[id]" options={NO_SWIPE_BACK} />
           <Stack.Screen name="soon" />
         </Stack>
-      </OverlayProvider>
-      </ViewRoleProvider>
-    </ProjectsProvider>
   );
 }

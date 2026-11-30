@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { person } from '@/lib/people';
 import { editorFull, type Message } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
@@ -91,7 +91,7 @@ export default function ThreadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   chat: { gap: 8, paddingVertical: 10, paddingHorizontal: 16 },
   bubble: { maxWidth: '78%', paddingVertical: 10, paddingHorizontal: 13, borderRadius: 16 },
@@ -102,4 +102,4 @@ const styles = StyleSheet.create({
   form: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingTop: 10, paddingHorizontal: 12 },
   input: { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: Color.surface, fontFamily: Font.regular, fontSize: 15, color: Color.white },
   send: { width: 40, height: 40, borderRadius: 20, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
-});
+}));

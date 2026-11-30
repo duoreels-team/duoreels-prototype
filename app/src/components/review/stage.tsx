@@ -12,7 +12,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Defs, Pattern, RadialGradient, Rect, Stop, Svg as InnerSvg, Path } from 'react-native-svg';
 
 import { LogoMark } from '@/components/brand/logo-mark';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 
 export type Clock = {
   playing: boolean;
@@ -155,7 +155,7 @@ function EmptyField({ editorName }: { editorName: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   vid: {
     height: '100%',
     aspectRatio: 9 / 16,
@@ -190,4 +190,4 @@ const styles = StyleSheet.create({
     color: Color.meta,
     textAlign: 'center',
   },
-});
+}));

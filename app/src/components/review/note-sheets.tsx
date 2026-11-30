@@ -14,7 +14,7 @@ import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip } from '@/components/review/attachments';
 import { DrawingOverlay } from '@/components/review/draw-layer';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { sendNotes as saveSend, unsendNotes } from '@/lib/flow';
 import { person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
@@ -506,7 +506,7 @@ export function ReplySheet({ projectId, note, onDone }: { projectId: string; not
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: {
     flex: 1,
     minWidth: 0,
@@ -823,4 +823,4 @@ const styles = StyleSheet.create({
     backgroundColor: Color.control,
     marginBottom: 10,
   },
-});
+}));

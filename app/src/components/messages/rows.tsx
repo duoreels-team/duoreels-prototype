@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import type { Chat } from '@/lib/chats';
 import { person } from '@/lib/people';
 import { EDITOR_LAST, inboxTime } from '@/lib/review';
@@ -63,7 +63,7 @@ export function FolderRow({ icon, title, sub, count, onPress, first = true }: { 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   mrow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   frow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   line: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },
@@ -80,4 +80,4 @@ const styles = StyleSheet.create({
   fold: { width: 48, height: 48, borderRadius: 12, backgroundColor: Color.control, alignItems: 'center', justifyContent: 'center' },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: Font.bold, fontSize: 14, lineHeight: 18, color: Color.black },
-});
+}));

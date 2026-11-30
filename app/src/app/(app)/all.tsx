@@ -14,7 +14,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { SearchBar } from '@/components/brand/search-bar';
 import { DeleteProjectsSheet } from '@/components/home/project-sheet';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { doneDate, metaLine, mmss, tagFor, useCover, type Project } from '@/lib/projects';
 import { gb, planOf, PLANS, useStorage } from '@/lib/me';
 import { useAuth } from '@/providers/auth-provider';
@@ -221,7 +221,7 @@ export default function AllProjectsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, letterSpacing: 0.24, color: Color.white },
@@ -247,4 +247,4 @@ const styles = StyleSheet.create({
   durText: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.white },
   gtitle: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white, marginTop: 6 },
   empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },
-});
+}));

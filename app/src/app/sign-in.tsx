@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
-import { Color, Font, Radius, Space, Type } from '@/constants/brand';
+import { Color, Font, Radius, Space, Type, themed } from '@/constants/brand';
 import { useAuth } from '@/providers/auth-provider';
 
 const CODE_LENGTH = 6;
@@ -172,7 +172,7 @@ export default function SignInWithEmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Color.black,
@@ -250,4 +250,4 @@ const styles = StyleSheet.create({
     paddingTop: Space.base,
     paddingBottom: Space.screenEdge,
   },
-});
+}));

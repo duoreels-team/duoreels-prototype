@@ -12,7 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { MainButton } from '@/components/brand/ui';
-import { Color, MinTap, Space, Type } from '@/constants/brand';
+import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -100,7 +100,7 @@ function ProfileErrorScreen({ onRetry, onSignOut }: { onRetry: () => void; onSig
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   centre: {
     flex: 1,
     backgroundColor: Color.black,
@@ -127,4 +127,4 @@ const styles = StyleSheet.create({
     ...Type.label,
     color: Color.violet,
   },
-});
+}));

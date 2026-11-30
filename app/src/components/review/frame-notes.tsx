@@ -17,7 +17,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { MediaViewer } from '@/components/project/files';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { fmt, fmtRange, type Note } from '@/lib/review';
 import { useSignedUrl } from '@/lib/storage';
 
@@ -129,7 +129,7 @@ export function FrameNotes({ notes, hasDrawing }: { notes: Note[]; hasDrawing: b
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: Color.violet, borderWidth: 2, borderColor: Color.white },
   ring: { position: 'absolute', width: 92, height: 62, borderRadius: 46, borderWidth: 2.5, borderColor: Color.violet, transform: [{ rotate: '-8deg' }] },
   call: {
@@ -175,4 +175,4 @@ const styles = StyleSheet.create({
   },
   imgPic: { width: '100%', height: 104 },
   imgText: { paddingVertical: 5, paddingHorizontal: 7, fontFamily: Font.medium, fontSize: 12, lineHeight: 15, color: Color.white },
-});
+}));

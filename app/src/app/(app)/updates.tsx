@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Tag } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { AskSheet } from '@/components/review/project-sheets';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { markProjectRead } from '@/lib/flow';
 import { dotDate } from '@/lib/projects';
 import type { Activity } from '@/lib/review';
@@ -64,7 +64,7 @@ export default function UpdatesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   list: { marginTop: 6, backgroundColor: Color.surface, borderRadius: 12, overflow: 'hidden' },
@@ -75,4 +75,4 @@ const styles = StyleSheet.create({
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, marginTop: 2 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Color.violet },
   empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },
-});
+}));

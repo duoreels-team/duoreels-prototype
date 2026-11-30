@@ -19,7 +19,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Avatar } from '@/components/brand/bits';
-import { Color } from '@/constants/brand';
+import { Color, themed } from '@/constants/brand';
 import { person } from '@/lib/people';
 
 export type Pin = { id: string; t: number; by: string };
@@ -275,7 +275,7 @@ function Frames({ frames, duration }: { frames: Props['frames']; duration: numbe
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   strip: { height: 56, borderRadius: 6 },
   frames: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 2, borderRadius: 6, overflow: 'hidden' },
   frame: { flex: 1, opacity: 0.85, overflow: 'hidden', backgroundColor: Color.surface },
@@ -338,4 +338,4 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 0 },
   },
-});
+}));

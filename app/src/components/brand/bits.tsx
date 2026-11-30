@@ -79,7 +79,9 @@ function SegButton({ label, on, height, onPress }: { label: string; on: boolean;
 export type AnyTagTone = TagTone | 'svip' | 'glass';
 
 const TAG_BG: Record<Exclude<AnyTagTone, 'svip'>, string> = {
-  violet: Color.violet,
+  get violet() {
+    return Color.violet; // blue in the editor view
+  },
   yellow: Color.yellow,
   grey: Color.control,
   glass: 'rgba(0,0,0,0.6)', // over video (compare v2 | v3)

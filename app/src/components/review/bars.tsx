@@ -11,7 +11,7 @@ import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
 
 import { Avatar } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { LiveWave } from '@/lib/voice';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
@@ -212,7 +212,7 @@ export function DrawSwatches({ colors, value, onChange }: { colors: string[]; va
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   tsep: { width: 1, alignSelf: 'stretch', marginVertical: 10, marginHorizontal: 4, backgroundColor: '#2A2A2E' },
   dsws: { flexDirection: 'row', gap: 10, marginTop: 6 },
   dswRing: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
@@ -392,4 +392,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: Color.black,
   },
-});
+}));

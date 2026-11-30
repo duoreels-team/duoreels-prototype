@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type View
 
 import { Chip } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 
 export function SearchBar({
   value,
@@ -59,10 +59,10 @@ export function SearchBar({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, marginTop: 16 },
   field: { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 8, backgroundColor: Color.surface },
   input: { flex: 1, minWidth: 0, fontFamily: Font.regular, fontSize: 15, color: Color.white },
   badge: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: Font.bold, fontSize: 14, lineHeight: 18, color: Color.black },
-});
+}));

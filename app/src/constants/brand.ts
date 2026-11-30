@@ -3,6 +3,19 @@
  * Use these instead of writing colours, sizes or fonts by hand.
  */
 
+/**
+ * Editor view is blue (prototype #phone.ed: --violet #3D8BFF, stripes #14284A);
+ * the creator view stays violet. ViewRoleProvider calls setEditorMode when the role
+ * changes, so Color.violet / violetDeep / stripe give the colour of the current view.
+ */
+let editorMode = false;
+export function setEditorMode(on: boolean) {
+  editorMode = on;
+}
+export function isEditorMode() {
+  return editorMode;
+}
+
 export const Color = {
   black: '#000000', // stage
   surface: '#1C1C1E', // cards, sheets
@@ -13,8 +26,19 @@ export const Color = {
   white: '#FFFFFF',
   text2: '#B0B0B8',
   meta: '#8A8A92',
-  violet: '#8E6CFF', // brand: main button, selected, links, the creator
-  violetDeep: '#6929D4', // brand graphics only (glows, gradients)
+  /** The accent: violet for the creator, blue (#3D8BFF) in the editor view. */
+  get violet(): string {
+    return editorMode ? '#3D8BFF' : '#8E6CFF';
+  },
+  /** Pressed main button, glows: deep violet, or deep blue in the editor view. */
+  get violetDeep(): string {
+    return editorMode ? '#1F5FD1' : '#6929D4';
+  },
+  /** Header stripes (.mk-blinds): #2B2150, or #14284A in the editor view. */
+  get stripe(): string {
+    return editorMode ? '#14284A' : '#2B2150';
+  },
+  brandViolet: '#8E6CFF', // the creator violet, whatever the view (brand art, the SVIP gradient)
   ink: '#100B19', // dark violet background (onboarding)
   green: '#3DE0A0', // done / new
   yellow: '#FFC94D', // waiting
@@ -72,4 +96,23 @@ export function cssAngle(deg: number) {
   const x = Math.sin(rad) / 2;
   const y = -Math.cos(rad) / 2;
   return { start: { x: 0.5 - x, y: 0.5 - y }, end: { x: 0.5 + x, y: 0.5 + y } };
+}
+
+/**
+ * StyleSheet.create runs once, so styles that use Color.violet would keep the colour
+ * the app started in. themed(() => StyleSheet.create({...})) makes the sheet again
+ * (once per view) when the creator / editor view changes; use it like a normal sheet.
+ */
+export function themed<T extends object>(make: () => T): T {
+  const cache: { creator?: T; editor?: T } = {};
+  const now = () => {
+    const k = editorMode ? 'editor' : 'creator';
+    return (cache[k] ??= make());
+  };
+  return new Proxy({} as T, {
+    get: (_t, key) => (now() as Record<string | symbol, unknown>)[key],
+    has: (_t, key) => key in now(),
+    ownKeys: () => Reflect.ownKeys(now()),
+    getOwnPropertyDescriptor: (_t, key) => Object.getOwnPropertyDescriptor(now(), key),
+  });
 }

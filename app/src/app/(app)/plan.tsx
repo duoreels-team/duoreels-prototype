@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton, Tag } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
-import { Color, Font, Space } from '@/constants/brand';
+import { Color, Font, Space, themed } from '@/constants/brand';
 import { downloadVersion } from '@/lib/download';
 import { gb, planOf, PLANS, useSaveProfile, useStorage, type PlanKey } from '@/lib/me';
 import type { Version } from '@/lib/review';
@@ -168,7 +168,7 @@ export default function PlanScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   stohero: { padding: 16, marginTop: 4 },
   big: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   bigNum: { fontFamily: Font.display, fontSize: 44, lineHeight: 46, paddingTop: 4, color: Color.white },
@@ -187,4 +187,4 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, backgroundColor: Color.surface, overflow: 'hidden' },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   sec: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta, marginTop: 22, marginBottom: 10 },
-});
+}));

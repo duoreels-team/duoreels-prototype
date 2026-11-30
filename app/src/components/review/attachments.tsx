@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
-import { Color, Font } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { fmt } from '@/lib/review';
 import { useSignedUrl } from '@/lib/storage';
 import { LiveWave } from '@/lib/voice';
@@ -151,7 +151,7 @@ export function RecordingBar({ seconds, levels, onStop }: { seconds: number; lev
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   thumb: {
     borderRadius: 8,
     overflow: 'hidden',
@@ -250,4 +250,4 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: Color.black,
   },
-});
+}));
