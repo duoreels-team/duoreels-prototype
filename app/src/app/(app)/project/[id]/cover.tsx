@@ -17,6 +17,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Seg } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font } from '@/constants/brand';
 import { fmt, versionPicture, versionVideoUrl } from '@/lib/review';
@@ -239,26 +240,15 @@ export default function CoverScreen() {
           </Pressable>
         }
       />
-      <View style={[styles.seg, { marginHorizontal: 16, marginTop: 4 }]}>
-        {(
-          [
-            ['v', 'Vertical 9:16'],
-            ['h', 'Horizontal 16:9'],
-          ] as const
-        ).map(([k, l]) => (
-          <Pressable
-            key={k}
-            accessibilityRole="button"
-            accessibilityState={{ selected: orient === k }}
-            onPress={() => {
-              setOrient(k);
-              setOffset(null);
-            }}
-            style={[styles.segBtn, orient === k && styles.segOn]}>
-            <Text style={[styles.segText, orient === k && { color: Color.black }]}>{l}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Seg
+        options={[['v', 'Vertical 9:16'], ['h', 'Horizontal 16:9']] as const}
+        value={orient}
+        onChange={(k) => {
+          setOrient(k);
+          setOffset(null);
+        }}
+        style={{ marginHorizontal: 16, marginTop: 4 }}
+      />
 
       <View style={styles.stage}>
         <View
@@ -342,10 +332,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   card: { height: 32, paddingHorizontal: 14, marginRight: 6, borderRadius: 12, borderWidth: 1.5, borderColor: Color.white, justifyContent: 'center' },
   cardText: { fontFamily: Font.display, fontSize: 16, lineHeight: 20, paddingTop: 2, letterSpacing: 0.5, color: Color.white },
-  seg: { flexDirection: 'row', backgroundColor: '#141416', borderRadius: 8, padding: 3, gap: 3 },
-  segBtn: { flex: 1, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Color.white },
-  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.text2 },
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 16 },
   cov: { maxWidth: '100%', borderRadius: 6, overflow: 'hidden', backgroundColor: Color.surface },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.4)' },

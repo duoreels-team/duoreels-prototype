@@ -10,7 +10,7 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-nati
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, IconButton } from '@/components/brand/bits';
+import { Avatar, BigButton, IconButton, Seg } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { ReelTile, Stars } from '@/components/market/bits';
@@ -161,18 +161,7 @@ export default function EditorProfile() {
           </View>
         </View>
 
-        <View style={styles.seg}>
-          {(
-            [
-              ['reels', 'Reels'],
-              ['reviews', `Reviews · ${reviews.length}`],
-            ] as const
-          ).map(([key, label]) => (
-            <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} style={[styles.segBtn, tab === key && styles.segOn]}>
-              <Text style={[styles.segText, tab === key && { color: Color.black }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Seg options={[['reels', 'Reels'], ['reviews', `Reviews · ${reviews.length}`]] as const} value={tab} onChange={setTab} />
 
         {tab === 'reels' ? (
           <View style={styles.grid}>
@@ -245,10 +234,6 @@ const styles = StyleSheet.create({
   prices: { flexDirection: 'row', gap: 10, marginTop: 14 },
   pricecard: { flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Color.surface },
   priceBig: { fontFamily: Font.display, fontSize: 30, lineHeight: 34, paddingTop: 2, color: Color.white, marginVertical: 2 },
-  seg: { flexDirection: 'row', width: 220, marginTop: 16, backgroundColor: '#141416', borderRadius: 8, padding: 3, gap: 3 },
-  segBtn: { flex: 1, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Color.white },
-  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.text2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   gridItem: { width: '31.9%' },
   revsum: { flexDirection: 'row', gap: 18, alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: Color.surface },

@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import Svg, { Ellipse, Path } from 'react-native-svg';
+import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
 
 import { Avatar } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
@@ -26,6 +26,7 @@ export function DecisionBar({
   sub,
   children,
   onHide,
+  onText,
 }: {
   who?: string;
   icon?: IconName;
@@ -33,6 +34,8 @@ export function DecisionBar({
   sub: ReactNode;
   children?: ReactNode;
   onHide?: () => void;
+  /** Tap the words (prototype dInfo): opens the same sheet as the button. */
+  onText?: () => void;
 }) {
   return (
     <Animated.View entering={barIn} style={styles.dbar}>
@@ -43,14 +46,18 @@ export function DecisionBar({
           <Icon name={icon} size={20} />
         </View>
       ) : null}
-      <View style={styles.flex}>
-        <Text style={styles.dTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={styles.dMeta} numberOfLines={1}>
-          {sub}
-        </Text>
-      </View>
+      {/* 2c64f23: full text, wrapping (no cut-off). */}
+      {onText ? (
+        <Pressable accessibilityRole="button" onPress={onText} style={styles.flex}>
+          <Text style={styles.dTitle}>{title}</Text>
+          {typeof sub === 'string' ? <Text style={styles.dMeta}>{sub}</Text> : sub}
+        </Pressable>
+      ) : (
+        <View style={styles.flex}>
+          <Text style={styles.dTitle}>{title}</Text>
+          {typeof sub === 'string' ? <Text style={styles.dMeta}>{sub}</Text> : sub}
+        </View>
+      )}
       {children}
       {onHide && (
         <Pressable accessibilityRole="button" accessibilityLabel="Hide" onPress={onHide} hitSlop={10} style={styles.dx}>
@@ -143,24 +150,25 @@ export function ToolBar({ enabled, voiceOn, notes, onTool, onNotes }: { enabled:
       })}
       <Pressable accessibilityRole="button" accessibilityLabel={`Notes, ${notes}`} onPress={onNotes} style={({ pressed }) => [styles.notesbtn, pressed && { backgroundColor: Color.controlPressed }]}>
         <Text style={styles.notesText}>NOTES</Text>
-        {notes > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{notes}</Text>
-          </View>
-        )}
+        {/* 8ee451a: the badge always shows; 0 is a quiet grey badge. */}
+        <View style={[styles.badge, notes === 0 && styles.badgeZero]}>
+          <Text style={[styles.badgeText, notes === 0 && { color: Color.text2 }]}>{notes}</Text>
+        </View>
       </Pressable>
     </View>
   );
 }
 
-type DrawKey = 'pen' | 'line' | 'circle' | 'check';
+type DrawKey = 'pen' | 'line' | 'arrow' | 'circle' | 'box';
 
 export function DrawToolBar({ tool, onTool, onUndo }: { tool: DrawKey; onTool: (t: DrawKey) => void; onUndo: () => void }) {
+  // prototype draw tools (d04cd7d): Pen · Line · Arrow · Circle · Box | Undo
   const items: [DrawKey, string][] = [
     ['pen', 'Pen'],
-    ['line', 'Arrow'],
+    ['line', 'Line'],
+    ['arrow', 'Arrow'],
     ['circle', 'Circle'],
-    ['check', 'Tick'],
+    ['box', 'Box'],
   ];
   return (
     <View style={styles.tools}>
@@ -171,11 +179,9 @@ export function DrawToolBar({ tool, onTool, onUndo }: { tool: DrawKey; onTool: (
           <Pressable key={k} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} onPress={() => onTool(k)} style={[styles.tl, on && styles.tlOn]}>
             {k === 'pen' ? (
               <Icon name="pen" size={24} strokeWidth={1.6} color={c} />
-            ) : k === 'check' ? (
-              <Icon name="check" size={24} strokeWidth={1.6} color={c} />
             ) : (
               <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={1.6} strokeLinecap="round">
-                {k === 'circle' ? <Ellipse cx={12} cy={12} rx={8} ry={6.5} /> : <Path d="M5 19 19 5M11 5h8v8" />}
+                {k === 'circle' ? <Ellipse cx={12} cy={12} rx={8} ry={6.5} /> : k === 'box' ? <Rect x={4.5} y={6.5} width={15} height={11} rx={1.5} /> : <Path d={k === 'line' ? 'M5 19 19 5' : 'M5 19 19 5M11 5h8v8'} />}
               </Svg>
             )}
             <Text style={[styles.tlText, on && { color: Color.violet }]} numberOfLines={1}>
@@ -184,6 +190,7 @@ export function DrawToolBar({ tool, onTool, onUndo }: { tool: DrawKey; onTool: (
           </Pressable>
         );
       })}
+      <View style={styles.tsep} />
       <Pressable accessibilityRole="button" accessibilityLabel="Undo" onPress={onUndo} style={({ pressed }) => [styles.tl, pressed && styles.tlOn]}>
         <Icon name="undo" size={24} strokeWidth={1.6} color="#DDDDDD" />
         <Text style={styles.tlText}>Undo</Text>
@@ -192,7 +199,25 @@ export function DrawToolBar({ tool, onTool, onUndo }: { tool: DrawKey; onTool: (
   );
 }
 
+/** prototype .dsws: colour swatches in the draw bar (22 pt, ringed white when picked). */
+export function DrawSwatches({ colors, value, onChange }: { colors: string[]; value: string; onChange: (c: string) => void }) {
+  return (
+    <View style={styles.dsws}>
+      {colors.map((c) => (
+        <Pressable key={c} accessibilityRole="button" accessibilityLabel="Color" accessibilityState={{ selected: value === c }} onPress={() => onChange(c)} hitSlop={6} style={[styles.dswRing, value === c && styles.dswOn]}>
+          <View style={[styles.dsw, { backgroundColor: c }]} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  tsep: { width: 1, alignSelf: 'stretch', marginVertical: 10, marginHorizontal: 4, backgroundColor: '#2A2A2E' },
+  dsws: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  dswRing: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  dswOn: { borderWidth: 2, borderColor: Color.white },
+  dsw: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   flex: {
     flex: 1,
     minWidth: 0,
@@ -265,7 +290,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Color.white,
+    backgroundColor: Color.violet,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: Color.white,
@@ -360,6 +385,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  badgeZero: { backgroundColor: '#3A3A42' },
   badgeText: {
     fontFamily: Font.bold,
     fontSize: 14,

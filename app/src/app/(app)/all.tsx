@@ -6,15 +6,16 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BigButton, Chip, Tag } from '@/components/brand/bits';
+import { BigButton, Chip, Seg, Tag } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
+import { SearchBar } from '@/components/brand/search-bar';
 import { DeleteProjectsSheet } from '@/components/home/project-sheet';
 import { Color, Font, Space } from '@/constants/brand';
-import { editorName, finishedLabel, mmss, tagFor, useCover, type Project } from '@/lib/projects';
+import { doneDate, metaLine, mmss, tagFor, useCover, type Project } from '@/lib/projects';
 import { gb, planOf, PLANS, useStorage } from '@/lib/me';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -43,7 +44,6 @@ function GCard({ p, selecting, picked, onToggle }: { p: Project; selecting: bool
       <View style={[styles.thumb, picked && styles.thumbPicked]}>
         {src && <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" />}
         {selecting && <View style={[styles.selc, picked && styles.selcOn]}>{picked && <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />}</View>}
-        {!tag.startsWith('WAITING') && p.status !== 'done' && <Tag label={tag} tone={tone} height={20} style={styles.gtag} />}
         <View style={styles.dur}>
           <Text style={styles.durText}>{mmss(p.duration_seconds)}</Text>
         </View>
@@ -52,8 +52,10 @@ function GCard({ p, selecting, picked, onToggle }: { p: Project; selecting: bool
         {p.name}
       </Text>
       <Text style={styles.meta} numberOfLines={1}>
-        {p.type} · {p.status === 'done' ? finishedLabel(p) : p.turn === 'me' ? 'Your turn' : `Waiting on ${editorName(p)}`}
+        {p.status === 'done' ? `${p.type} · Done ${doneDate(p)}` : metaLine(p)}
       </Text>
+      {/* The tag sits under the card (2c64f23), not on the cover. */}
+      {p.status !== 'done' && !tag.startsWith('WAITING') && <Tag label={tag} tone={tone} height={20} style={{ marginTop: 6, alignSelf: 'flex-start' }} />}
     </Pressable>
   );
 }
@@ -87,13 +89,7 @@ function FilterSheet({ projects, value, onShow }: { projects: Project[]; value: 
         )}
       </View>
       <Text style={styles.lbl}>SORT</Text>
-      <View style={styles.seg}>
-        {(['Newest', 'Deadline', 'Last change'] as const).map((s) => (
-          <Pressable key={s} accessibilityRole="button" accessibilityState={{ selected: f.sort === s }} onPress={() => setF({ ...f, sort: s })} style={[styles.segBtn, f.sort === s && styles.segOn]}>
-            <Text style={[styles.segText, f.sort === s && { color: Color.black }]}>{s}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Seg options={['Newest', 'Deadline', 'Last change'] as const} value={f.sort} onChange={(sort) => setF({ ...f, sort })} />
       <View style={{ marginTop: 20 }}>
         <BigButton label={`Show ${n} project${n === 1 ? '' : 's'}`} disabled={!n} onPress={() => onShow(f)} />
       </View>
@@ -157,40 +153,37 @@ export default function AllProjectsScreen() {
             <Text style={styles.lab}>
               {gb(storage.total)} of {PLANS[plan].gbLabel}
             </Text>
-            <Chip label="More space" on height={28} onPress={() => router.push('/plan')} />
+            <Chip label="More space" height={28} onPress={() => router.push('/plan')} />
           </View>
           <View style={styles.bar}>
             <View style={[styles.barFill, { width: `${Math.max(storage.total ? 1 : 0, Math.min(100, (storage.total / (PLANS[plan].gb * 1e9)) * 100))}%` }]} />
           </View>
+          <Text style={styles.meta}>Projects stay until your storage is full</Text>
         </View>
 
-        <View style={styles.search}>
-          <Icon name="search" size={18} color={Color.meta} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search your projects" placeholderTextColor={Color.meta} selectionColor={Color.violet} keyboardAppearance="dark" style={styles.searchInput} />
-        </View>
+        <SearchBar
+          value={q}
+          onChange={setQ}
+          placeholder="Search your projects"
+          filterCount={active.length}
+          onFilter={() =>
+            openSheet(
+              <FilterSheet
+                projects={projects}
+                value={f}
+                onShow={(next) => {
+                  setF(next);
+                  closeSheet();
+                }}
+              />,
+            )
+          }
+        />
 
         <View style={styles.sec}>
           <Text style={styles.lab}>
             {list.length} projects · {f.sort}
           </Text>
-          <Chip
-            icon="filter"
-            label={`Filter${active.length ? ` · ${active.length}` : ''}`}
-            on={active.length > 0}
-            height={30}
-            onPress={() =>
-              openSheet(
-                <FilterSheet
-                  projects={projects}
-                  value={f}
-                  onShow={(next) => {
-                    setF(next);
-                    closeSheet();
-                  }}
-                />,
-              )
-            }
-          />
         </View>
         {active.length > 0 && (
           <View style={[styles.chips, { marginTop: -2, marginBottom: 14 }]}>
@@ -237,27 +230,19 @@ const styles = StyleSheet.create({
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   lbl: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta, marginTop: 20, marginBottom: 8 },
   card: { padding: 14, marginTop: 16, borderRadius: 12, backgroundColor: Color.surface },
-  more: { height: 28, paddingHorizontal: 12, borderRadius: 8, backgroundColor: Color.white, flexDirection: 'row', alignItems: 'center', gap: 2 },
   bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden', marginTop: 12, marginBottom: 8 },
   barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, marginTop: 14, borderRadius: 8, backgroundColor: Color.surface },
-  searchInput: { flex: 1, minWidth: 0, fontFamily: Font.regular, fontSize: 15, color: Color.white },
-  sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20, marginBottom: 10 },
+  sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  seg: { flexDirection: 'row', backgroundColor: '#141416', borderRadius: 8, padding: 3, gap: 3 },
-  segBtn: { flex: 1, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Color.white },
-  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.text2 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 16 },
-  gcard: { width: '31.9%' },
-  thumb: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12, overflow: 'hidden', backgroundColor: Color.surface },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 20, alignItems: 'flex-start' },
+  gcard: { width: '48.6%' },
+  thumb: { width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: Color.surface },
   thumbPicked: { borderWidth: 2, borderColor: Color.violet },
   selc: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Color.white, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   selcOn: { backgroundColor: Color.violet, borderColor: Color.violet },
   selbar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 14, paddingHorizontal: 16, backgroundColor: 'rgba(10,10,12,0.94)', borderTopWidth: 1, borderTopColor: '#222' },
   delBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, paddingHorizontal: 22, borderRadius: 26, backgroundColor: Color.violet },
   delText: { fontFamily: Font.display, fontSize: 21, lineHeight: 26, paddingTop: 2, letterSpacing: 0.4, color: Color.black },
-  gtag: { position: 'absolute', left: 6, top: 8 },
   dur: { position: 'absolute', left: 6, bottom: 6, height: 20, paddingHorizontal: 5, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center' },
   durText: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.white },
   gtitle: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white, marginTop: 6 },

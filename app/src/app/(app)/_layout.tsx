@@ -22,6 +22,8 @@ export default function SignedInLayout() {
           <Stack.Screen name="project/[id]/cover" options={NO_SWIPE_BACK} />
           <Stack.Screen name="project/[id]/brief" />
           <Stack.Screen name="activity" />
+          <Stack.Screen name="mkinbox" />
+          <Stack.Screen name="updates" />
           <Stack.Screen name="thread/[k]" />
           <Stack.Screen name="all" />
           <Stack.Screen name="editor/[k]" />

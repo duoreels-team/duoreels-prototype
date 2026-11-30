@@ -32,12 +32,20 @@ let picking = false;
  * square crop, shown at once, then uploaded to "avatars" and saved on your profile.
  * Extra taps while the picker is open are ignored.
  */
-export async function changeMyPhoto(userId: string, onSaved: () => Promise<void> | void, onError: (msg: string) => void) {
+export async function changeMyPhoto(userId: string, onSaved: () => Promise<void> | void, onError: (msg: string) => void, source: 'library' | 'camera' = 'library') {
   if (picking) return;
   picking = true;
   let asset: ImagePicker.ImagePickerAsset | undefined;
   try {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+    if (source === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        onError('Allow the camera in Settings to take a photo');
+        return;
+      }
+    }
+    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 };
+    const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (r.canceled) return;
     asset = r.assets[0];
   } finally {
@@ -60,4 +68,11 @@ export async function changeMyPhoto(userId: string, onSaved: () => Promise<void>
     set(null);
     onError("Couldn't save your photo · try again");
   }
+}
+
+/** "Use my color": no photo, your colour circle with your initial again. */
+export async function clearMyPhoto(userId: string) {
+  set(null);
+  const { error } = await supabase.from('profiles').update({ avatar_url: null }).eq('id', userId);
+  return error ? "Couldn't change your photo · try again" : null;
 }

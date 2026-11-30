@@ -3,15 +3,16 @@
  * search that really filters, filter sheet with chips + badge, editor cards.
  * NEW: "Saved · N" entry and a "No editors match" empty state.
  */
-import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { Easing, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
+import { Avatar, BigButton, Chip } from '@/components/brand/bits';
+import { MAST, Masthead } from '@/components/brand/masthead';
+import { SearchBar } from '@/components/brand/search-bar';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/components/brand/icons';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -38,7 +39,6 @@ export default function MarketplaceScreen() {
   const [mf, setMf] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('Best match');
   const glass = useSharedValue(0);
-  const glassStyle = useAnimatedStyle(() => ({ opacity: withTiming(glass.value, { duration: 300 }) }));
 
   const list = useMemo(() => filterEditors(market.editors, q, mf, sort), [market.editors, q, mf, sort]);
 
@@ -46,69 +46,37 @@ export default function MarketplaceScreen() {
     <View style={styles.screen}>
       <StatusBar style="light" />
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 54, paddingBottom: 110 }}
+        contentContainerStyle={{ paddingTop: insets.top + MAST, paddingBottom: 110 }}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={(e) => {
           const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
-          if (glass.value !== on) glass.value = on;
+          if (glass.get() !== on) glass.set(on);
         }}>
         <StripeHeader />
         <View style={styles.pad}>
-          <Text style={styles.ptitle}>MARKETPLACE</Text>
-
-          <View style={styles.searchRow}>
-            <View style={styles.field}>
-              <Icon name="search" size={18} color={Color.meta} />
-              <TextInput
-                value={q}
-                onChangeText={setQ}
-                placeholder='Search a style, e.g. "cozy vlog"'
-                placeholderTextColor={Color.meta}
-                selectionColor={Color.violet}
-                keyboardAppearance="dark"
-                returnKeyType="search"
-                autoCorrect={false}
-                style={styles.input}
-              />
-              {q.length > 0 && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQ('')} hitSlop={10}>
-                  <Icon name="close" size={16} color={Color.meta} />
-                </Pressable>
-              )}
-            </View>
-            <View>
-              <Chip
-                accessibilityLabel="Filter"
-                icon="filter"
-                iconSize={18}
-                on={mf.length > 0}
-                height={48}
-                width={56}
-                onPress={() =>
-                  openSheet(
-                    <MarketFilterSheet
-                      editors={market.editors}
-                      q={q}
-                      value={mf}
-                      sort={sort}
-                      myTypes={profile?.my_types ?? []}
-                      onShow={(chips, s2) => {
-                        setMf(chips);
-                        setSort(s2);
-                        closeSheet();
-                      }}
-                    />,
-                  )
-                }
-              />
-              {mf.length > 0 && (
-                <View style={styles.badge} pointerEvents="none">
-                  <Text style={styles.badgeText}>{mf.length}</Text>
-                </View>
-              )}
-            </View>
-          </View>
+          <SearchBar
+            value={q}
+            onChange={setQ}
+            placeholder='Search a style, e.g. "cozy vlog"'
+            filterCount={mf.length}
+            onFilter={() =>
+              openSheet(
+                <MarketFilterSheet
+                  editors={market.editors}
+                  q={q}
+                  value={mf}
+                  sort={sort}
+                  myTypes={profile?.my_types ?? []}
+                  onShow={(chips, s2) => {
+                    setMf(chips);
+                    setSort(s2);
+                    closeSheet();
+                  }}
+                />,
+              )
+            }
+          />
 
           {mf.length > 0 && (
             <View style={styles.chips}>
@@ -186,16 +154,7 @@ export default function MarketplaceScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.fixedTop, { paddingTop: insets.top }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, glassStyle]} pointerEvents="none">
-          <BlurView intensity={50} tint="dark" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} />
-        </Animated.View>
-        <View style={styles.header}>
-          <View style={{ flex: 1 }} />
-          <IconButton name="chat" label="Messages" onPress={() => router.push('/activity')} />
-        </View>
-      </View>
+      <Masthead title="Marketplace" glass={glass} />
     </View>
   );
 }
@@ -203,14 +162,6 @@ export default function MarketplaceScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
-  fixedTop: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, overflow: 'hidden' },
-  header: { height: 54, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 10 },
-  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, letterSpacing: 0.24, color: Color.white },
-  searchRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  field: { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 8, backgroundColor: Color.surface },
-  input: { flex: 1, minWidth: 0, fontFamily: Font.regular, fontSize: 15, color: Color.white },
-  badge: { position: 'absolute', top: -6, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: Font.bold, fontSize: 14, lineHeight: 18, color: Color.black },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   savedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 14, marginTop: 12, borderRadius: 12, backgroundColor: Color.surface },
   card: { padding: 12, borderRadius: 12, backgroundColor: Color.surface },

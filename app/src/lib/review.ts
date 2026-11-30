@@ -42,6 +42,9 @@ export type Note = {
   link_url: string | null;
   reply_text: string | null;
   reply_by_key: string | null;
+  /** Where on the frame you tapped, 0–100 (012). Null on older notes. */
+  spot_x?: number | null;
+  spot_y?: number | null;
   created_at: string;
 };
 
@@ -63,14 +66,17 @@ export type Message = { id: string; editor_key: string; from_me: boolean; body: 
 const VERSION_COLS = 'id, project_id, number, video_path, thumb_path, media_kind, duration_seconds, by_key, created_at';
 const NOTE_COLS =
   'id, version_id, time_seconds, end_seconds, body, kind, status, done, by_key, drawing_svg, drawing_path, audio_path, image_path, link_url, reply_text, reply_by_key, created_at';
+const NOTE_COLS_SPOT = `${NOTE_COLS}, spot_x, spot_y`;
 
 export async function fetchReview(projectId: string) {
   const versions = await supabase.from('versions').select(VERSION_COLS).eq('project_id', projectId).order('number').returns<Version[]>();
   if (versions.error) return { error: versions.error };
   const ids = (versions.data ?? []).map((v) => v.id);
-  const notes = ids.length
-    ? await supabase.from('notes').select(NOTE_COLS).in('version_id', ids).order('time_seconds').returns<Note[]>()
+  let notes = ids.length
+    ? await supabase.from('notes').select(NOTE_COLS_SPOT).in('version_id', ids).order('time_seconds').returns<Note[]>()
     : { data: [] as Note[], error: null };
+  // 012 not run yet: read the notes without the tap spot.
+  if (notes.error && ids.length) notes = await supabase.from('notes').select(NOTE_COLS).in('version_id', ids).order('time_seconds').returns<Note[]>();
   if (notes.error) return { error: notes.error };
   return {
     versions: versions.data ?? [],

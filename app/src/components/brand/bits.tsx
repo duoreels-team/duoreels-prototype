@@ -29,6 +29,52 @@ function SlantFill({ width, height, slant, color }: { width: number; height: num
 
 /** Every tag leans the same way: 9 pt across for every 24 pt of height. */
 const SLANT_PER_PT = 9 / 24;
+/** Chips and segmented buttons lean like CSS skewX(-14deg): tan 14° across per pt of height. */
+const CHIP_SLANT = Math.tan((14 * Math.PI) / 180);
+
+/**
+ * The prototype's .seg (2c64f23): slanted buttons with 8 pt gaps, each a 1 pt
+ * #3A3A42 outline; the selected one is filled violet with black text. 32 pt high.
+ */
+export function Seg<T extends string>({ options, value, onChange, height = 32, style }: { options: readonly (readonly [T, string])[] | readonly T[]; value: T; onChange: (v: T) => void; height?: number; style?: StyleProp<ViewStyle> }) {
+  const list = (options as readonly (T | readonly [T, string])[]).map((o) => (typeof o === 'string' ? ([o, o] as const) : o));
+  return (
+    <View style={[styles.seg, style]}>
+      {list.map(([k, label]) => (
+        <SegButton key={k} label={label} on={value === k} height={height} onPress={() => onChange(k)} />
+      ))}
+    </View>
+  );
+}
+
+function SegButton({ label, on, height, onPress }: { label: string; on: boolean; height: number; onPress: () => void }) {
+  const [w, setW] = useState(0);
+  const slant = height * CHIP_SLANT;
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={{ top: Math.max(0, (44 - height) / 2), bottom: Math.max(0, (44 - height) / 2) }}
+      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
+      style={({ pressed }) => [styles.segBtn, { height }, pressed && { opacity: 0.8 }]}>
+      {w > 0 && (
+        <Svg width={w} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Polygon
+            points={`${slant + 0.5},0.5 ${w - 0.5},0.5 ${w - slant - 0.5},${height - 0.5} 0.5,${height - 0.5}`}
+            fill={on ? Color.violet : 'none'}
+            stroke={on ? Color.violet : '#3A3A42'}
+            strokeWidth={1}
+          />
+        </Svg>
+      )}
+      <Text style={[styles.segText, { color: on ? Color.black : Color.text2 }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 export type AnyTagTone = TagTone | 'svip' | 'glass';
 
@@ -73,9 +119,9 @@ export function Tag({ label, tone, height = 20, style }: { label: string; tone: 
 /* ---------- chip (.chip): slanted outline, same angle as Tag ---------- */
 
 /**
- * The prototype's .chip: a parallelogram (top edge shifted right) with a 1 pt grey
- * outline that follows the slanted sides; selected = filled white with black text.
- * Same lean as <Tag> (9 pt across for every 24 pt of height). 32 pt high, Geist 14.
+ * The prototype's .chip (2c64f23): a parallelogram leaning like CSS skewX(-14deg)
+ * with a 1 pt #3A3A42 outline; selected = white outline over a 10% white fill, white text.
+ * 32 pt high, Geist SemiBold 14.
  */
 export function Chip({
   label,
@@ -103,8 +149,8 @@ export function Chip({
   children?: ReactNode;
 }) {
   const [w, setW] = useState(width ?? 0);
-  const slant = height * SLANT_PER_PT;
-  const fg = on ? Color.black : Color.white;
+  const slant = height * CHIP_SLANT;
+  const fg = Color.white;
   return (
     <Pressable
       accessibilityRole="button"
@@ -114,12 +160,12 @@ export function Chip({
       onPress={onPress}
       hitSlop={{ top: Math.max(0, (44 - height) / 2), bottom: Math.max(0, (44 - height) / 2) }}
       onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
-      style={({ pressed }) => [styles.chip, { height, paddingHorizontal: Math.round(slant + 6) }, width !== undefined && { width, paddingHorizontal: 0 }, pressed && { opacity: 0.7 }, style]}>
+      style={({ pressed }) => [styles.chip, { height, paddingHorizontal: 15 }, width !== undefined && { width, paddingHorizontal: 0 }, pressed && { opacity: 0.7 }, style]}>
       {w > 0 && (
         <Svg width={w} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Polygon
             points={`${slant + 0.5},0.5 ${w - 0.5},0.5 ${w - slant - 0.5},${height - 0.5} 0.5,${height - 0.5}`}
-            fill={on ? Color.white : 'none'}
+            fill={on ? 'rgba(255,255,255,0.1)' : 'none'}
             stroke={on ? Color.white : '#3A3A42'}
             strokeWidth={1}
           />
@@ -141,7 +187,7 @@ export function Chip({
 
 /* ---------- avatar: coloured circle with the initial ---------- */
 
-export function Avatar({ k, size = 24 }: { k: string; size?: number }) {
+export function Avatar({ k, size = 24, ring }: { k: string; size?: number; ring?: string }) {
   const p = person(k);
   const { profile } = useAuth();
   const justPicked = usePendingPhoto();
@@ -150,7 +196,8 @@ export function Avatar({ k, size = 24 }: { k: string; size?: number }) {
   const photo = mine ? (justPicked ?? profile?.avatar_url) : null;
   const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k;
   return (
-    <View style={[styles.avatar, { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2 }]}>
+    // No ring on its own (2c64f23); stacked avatars get a 2 pt ring in the card colour.
+    <View style={[styles.avatar, ring ? { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2, backgroundColor: ring } : { margin: 0, backgroundColor: 'transparent' }]}>
       <View style={[styles.avatarFill, { width: size, height: size, borderRadius: size / 2, backgroundColor: p.color, overflow: 'hidden' }]}>
         {photo && <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />}
         {/* 13 is our smallest size, so the letter never goes below it. The 14 px dots in
@@ -181,12 +228,12 @@ function letterSize(size: number) {
   return Math.max(13, Math.round(size * 0.45));
 }
 
-export function AvatarStack({ keys, size = 24 }: { keys: string[]; size?: number }) {
+export function AvatarStack({ keys, size = 24, ring = Color.surface }: { keys: string[]; size?: number; ring?: string }) {
   return (
     <View style={styles.avatarStack}>
       {keys.map((k, i) => (
         <View key={k + i} style={i > 0 && { marginLeft: -7 }}>
-          <Avatar k={k} size={size} />
+          <Avatar k={k} size={size} ring={keys.length > 1 ? ring : undefined} />
         </View>
       ))}
     </View>
@@ -195,13 +242,13 @@ export function AvatarStack({ keys, size = 24 }: { keys: string[]; size?: number
 
 /* ---------- 3:4 cover with the time in the corner (.cv34) ---------- */
 
-export function Cover34({ project, width, radius = 8, showTime = true }: { project: Project; width: number; radius?: number; showTime?: boolean }) {
+export function Cover34({ project, width, radius = 8, showTime = true, small }: { project: Project; width: number; radius?: number; showTime?: boolean; small?: boolean }) {
   const source = useCover(project);
   return (
     <View style={[styles.cover, { width, height: (width * 4) / 3, borderRadius: radius }]}>
       {source && <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
       {showTime && (
-        <View style={styles.cut}>
+        <View style={[styles.cut, small && styles.cutSm]}>
           <Text style={styles.cutText}>{mmss(project.duration_seconds)}</Text>
         </View>
       )}
@@ -383,6 +430,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Centred exactly: line box = font size, no extra font padding (Android), centred by flex.
+  seg: { flexDirection: 'row', gap: 8, paddingHorizontal: 4 },
+  segBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18 },
   avatarStack: {
     flexDirection: 'row',
   },
@@ -400,6 +450,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
   },
+  // .cv34.sm .cut: tucked into the corner of the 48 pt list covers.
+  cutSm: { left: 3, bottom: 3, height: 18, paddingHorizontal: 4, borderRadius: 4 },
   cutText: {
     fontFamily: Font.mono,
     fontSize: 13,

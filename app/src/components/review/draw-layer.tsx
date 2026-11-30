@@ -1,5 +1,6 @@
 /**
- * Draw on the frame (prototype act.draw): pen, arrow, circle and tick in violet with a glow.
+ * Draw on the frame (prototype act.draw, d04cd7d): pen, line, arrow, circle and box, in the
+ * colour you pick (white by default), with a soft glow. No frame around the video.
  * Finger tracking runs through gesture-handler. When you tap Next, the drawing is
  * captured as a transparent PNG (react-native-view-shot) and saved with the note;
  * the SVG is kept too so it shows instantly.
@@ -13,8 +14,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Color } from '@/constants/brand';
 
-export type DrawTool = 'pen' | 'line' | 'circle' | 'check';
-export type Stroke = { tool: DrawTool; pts: [number, number][] };
+export type DrawTool = 'pen' | 'line' | 'arrow' | 'circle' | 'box';
+export type Stroke = { tool: DrawTool; color: string; pts: [number, number][] };
+
+/** prototype .dsws: the six colours in the draw bar. */
+export const DRAW_COLORS = ['#FFFFFF', '#8E6CFF', '#FFC94D', '#3DE0A0', '#3D8BFF', '#FF6B6B'];
 
 function strokeMarkup(s: Stroke) {
   const [a, b] = [s.pts[0], s.pts[s.pts.length - 1]];
@@ -25,14 +29,12 @@ function strokeMarkup(s: Stroke) {
     const ry = Math.max(1, Math.abs(b[1] - a[1]) / 2);
     return `<ellipse cx="${((a[0] + b[0]) / 2).toFixed(1)}" cy="${((a[1] + b[1]) / 2).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"/>`;
   }
-  if (s.tool === 'check') {
-    // A tick that fills the box you drag: short stroke down, long stroke up.
+  if (s.tool === 'box') {
     const x0 = Math.min(a[0], b[0]);
     const y0 = Math.min(a[1], b[1]);
-    const w = Math.max(12, Math.abs(b[0] - a[0]));
-    const h = Math.max(12, Math.abs(b[1] - a[1]));
-    return `<path d="M${x0.toFixed(1)} ${(y0 + h * 0.55).toFixed(1)}L${(x0 + w * 0.38).toFixed(1)} ${(y0 + h).toFixed(1)}L${(x0 + w).toFixed(1)} ${y0.toFixed(1)}"/>`;
+    return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(1, Math.abs(b[0] - a[0])).toFixed(1)}" height="${Math.max(1, Math.abs(b[1] - a[1])).toFixed(1)}" rx="4"/>`;
   }
+  if (s.tool === 'line') return `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"/>`;
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
   const L = 15;
   const h1 = [b[0] - L * Math.cos(ang - 0.5), b[1] - L * Math.sin(ang - 0.5)];
@@ -42,8 +44,15 @@ function strokeMarkup(s: Stroke) {
 
 /** The whole drawing as one SVG image (stretches over the frame it was drawn on). */
 export function strokesToSvg(strokes: Stroke[], w: number, h: number) {
-  const body = strokes.map(strokeMarkup).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.round(w)} ${Math.round(h)}" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${Color.violet}" stroke-opacity="0.35" stroke-width="10">${body}</g><g stroke="${Color.violet}" stroke-width="4.5">${body}</g></svg>`;
+  // Each stroke in its own colour: a soft wide glow under a crisp line.
+  const body = strokes
+    .map((s) => {
+      const m = strokeMarkup(s);
+      const c = s.color ?? Color.white;
+      return `<g stroke="${c}" stroke-opacity="0.3" stroke-width="10">${m}</g><g stroke="${c}" stroke-width="4.5">${m}</g>`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.round(w)} ${Math.round(h)}" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
 export function DrawingOverlay({ svg }: { svg: string }) {
@@ -66,12 +75,14 @@ export async function captureDrawing(ref: RefObject<ViewInstance | null>) {
 
 export function DrawLayer({
   tool,
+  color = Color.white,
   strokes,
   onStrokes,
   onSize,
   captureTarget,
 }: {
   tool: DrawTool;
+  color?: string;
   strokes: Stroke[];
   onStrokes: (s: Stroke[]) => void;
   onSize: (w: number, h: number) => void;
@@ -83,7 +94,7 @@ export function DrawLayer({
   const current = useRef<Stroke | null>(null);
 
   const begin = (x: number, y: number) => {
-    current.current = { tool, pts: [[x, y], [x, y]] };
+    current.current = { tool, color, pts: [[x, y], [x, y]] };
     setLive({ ...current.current });
   };
   const move = (x: number, y: number) => {
@@ -119,7 +130,7 @@ export function DrawLayer({
   return (
     <GestureDetector gesture={pan}>
       <View
-        style={[StyleSheet.absoluteFill, styles.layer]}
+        style={StyleSheet.absoluteFill}
         onLayout={(e: LayoutChangeEvent) => {
           const { width, height } = e.nativeEvent.layout;
           setSize({ w: width, h: height });
@@ -133,9 +144,3 @@ export function DrawLayer({
   );
 }
 
-const styles = StyleSheet.create({
-  layer: {
-    borderWidth: 2,
-    borderColor: Color.violet,
-  },
-});

@@ -1,9 +1,15 @@
 /**
+ * Plan and storage (prototype V.plan, 2c64f23): storage hero (big number, split bar,
+ * key), plan cards in one format with "Your plan", "Try SVIP free". Kept from 508576e:
+ * Free card, tap a plan for what you get + the 7-day trial, Compare table, cancel and
+ * refund help.
+ *
  * Plans (prototype V.plan, 508576e): your plan + storage, "Choose a plan" (Free, VIP,
  * SVIP — tap one for what you get and the 7-day trial), the Compare table, and on a
  * paid plan "Your subscription" (cancel, refund help). Nothing is ever charged here:
  * starting a trial only saves the plan and its trial end date on your profile.
  */
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
@@ -23,6 +29,14 @@ import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 
 const KEYS: PlanKey[] = ['free', 'vip', 'svip'];
+const WHO: Record<PlanKey, string> = { free: 'To start', vip: 'For creators', svip: 'For studios' };
+const MORE: Record<PlanKey, string> = { free: '1 seat · 3 active projects', vip: '1 seat · unlimited projects', svip: '3 seats · AI 4K included' };
+
+/** "12.4": when the trial or month ends. */
+function untilDot(iso?: string | null) {
+  const d = iso ? new Date(iso) : new Date(Date.now() + 30 * 86400000);
+  return `${d.getMonth() + 1}.${d.getDate()}`;
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Trials last 7 days. */
@@ -137,7 +151,6 @@ export default function PlanScreen() {
   const [saving, setSaving] = useState(false);
   const cur = planOf(profile);
   const P = PLANS[cur];
-  const pct = Math.min(100, (storage.total / (P.gb * 1e9)) * 100);
   const until = untilLabel(profile?.trial_ends_at);
 
   async function choose(k: PlanKey) {
@@ -191,45 +204,71 @@ export default function PlanScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title="Plans" sub={`You are on ${P.name}`} />
+      <PageTop title="Plan and storage" />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
-        <View style={[styles.card, { padding: 16, marginTop: 4 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={styles.rowTitle}>{P.name} plan</Text>
-            <Tag label={P.tier} tone={tierTone(cur)} height={22} />
-            <View style={styles.flex} />
-            <Text style={styles.meta}>
-              {storage.loading ? '…' : gb(storage.total)} of {P.gbLabel}
-            </Text>
+        <View style={[styles.card, styles.stohero]}>
+          <Text style={styles.meta}>Storage</Text>
+          <View style={styles.big}>
+            <Text style={styles.bigNum}>{storage.loading ? '…' : gb(storage.total)}</Text>
+            <Text style={styles.meta}>of {P.gbLabel}</Text>
           </View>
-          <View style={styles.bar}>
-            <View style={[styles.barFill, { width: `${Math.max(pct, storage.total ? 1 : 0)}%` }]} />
+          <View style={styles.stobar}>
+            {[
+              [storage.other, Color.violet],
+              [storage.footage, Color.text2],
+              [storage.notes, Color.meta],
+            ].map(([bytes, c], i) => (
+              <View key={i} style={{ width: `${Math.min(100, ((bytes as number) / (P.gb * 1e9)) * 100)}%`, minWidth: (bytes as number) > 0 ? 2 : 0, backgroundColor: c as string }} />
+            ))}
           </View>
-          <Text style={styles.meta}>{P.short}</Text>
+          <View style={styles.stokey}>
+            {(
+              [
+                ['Versions', storage.other, Color.violet],
+                ['Footage', storage.footage, Color.text2],
+                ['Notes and voice', storage.notes, Color.meta],
+              ] as const
+            ).map(([label, bytes, c]) => (
+              <View key={label} style={styles.key}>
+                <View style={[styles.keyDot, { backgroundColor: c }]} />
+                <Text style={styles.keyText}>
+                  {label} {gb(Math.max(0, bytes))}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text style={[styles.meta, { marginTop: 12 }]}>Projects stay until your storage is full.</Text>
         </View>
 
-        <Text style={styles.sec}>CHOOSE A PLAN</Text>
+        <Text style={styles.sec}>PLANS</Text>
         <View style={{ gap: 12 }}>
           {KEYS.map((k) => {
             const T = PLANS[k];
             const on = cur === k;
             return (
-              <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${T.name} plan`} onPress={() => info(k)} style={({ pressed }) => [styles.tiercard, on && styles.tierOn, pressed && { opacity: 0.85 }]}>
-                <View style={styles.tierHead}>
-                  <Tag label={T.tier} tone={tierTone(k)} height={22} />
-                  <Text style={[styles.rowTitle, { fontSize: 16 }]}>{T.name}</Text>
-                  <View style={styles.flex} />
-                  <Text style={styles.price}>
-                    {T.price}
-                    {k !== 'free' && <Text style={[styles.meta, { fontFamily: Font.medium }]}> / mo</Text>}
-                  </Text>
+              <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${T.tier} plan`} onPress={() => info(k)} style={({ pressed }) => [styles.plancard, on && styles.plancardOn, pressed && { opacity: 0.85 }]}>
+                {on && <LinearGradient colors={['#2A1D55', Color.surface]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.7 }} style={StyleSheet.absoluteFill} />}
+                <View style={styles.nm}>
+                  <Text style={styles.nmText}>{T.tier}</Text>
+                  {on && <Tag label="Your plan" tone="violet" height={22} />}
                 </View>
-                <Text style={[styles.meta, { marginTop: 8 }]}>{T.short}</Text>
-                <Text style={[styles.meta, { marginTop: 8, color: on ? Color.white : Color.violet }]}>{on ? 'Your plan' : 'See what you get ›'}</Text>
+                <Text style={styles.sub}>
+                  {WHO[k]} · {k === 'free' ? 'Free' : `${T.price}/mo`} · {T.gbLabel}
+                </Text>
+                <Text style={[styles.meta, { marginTop: 2 }]}>
+                  {MORE[k]} · {on ? (k === 'free' ? 'Your plan' : `Renews ${untilDot(profile?.trial_ends_at)}`) : k === 'free' ? 'Always free' : '7 days free'}
+                </Text>
               </Pressable>
             );
           })}
         </View>
+
+        {cur !== 'svip' && (
+          <>
+            <BigButton label="Try SVIP free" onPress={() => info('svip')} style={{ marginTop: 24 }} />
+            <Text style={[styles.meta, { textAlign: 'center', marginTop: 8 }]}>7 days, then $19.99/mo · cancel any time</Text>
+          </>
+        )}
 
         <Text style={styles.sec}>COMPARE</Text>
         <View style={styles.ptable}>
@@ -288,6 +327,19 @@ export default function PlanScreen() {
 }
 
 const styles = StyleSheet.create({
+  stohero: { padding: 16, marginTop: 4 },
+  big: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  bigNum: { fontFamily: Font.display, fontSize: 44, lineHeight: 46, paddingTop: 4, color: Color.white },
+  stobar: { flexDirection: 'row', gap: 2, height: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: Color.control, marginTop: 14, marginBottom: 12 },
+  stokey: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },
+  key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  keyDot: { width: 8, height: 8, borderRadius: 4 },
+  keyText: { fontFamily: Font.semibold, fontSize: 13, lineHeight: 18, color: Color.text2 },
+  plancard: { padding: 16, borderRadius: 16, backgroundColor: Color.surface, borderWidth: 1.5, borderColor: Color.control, overflow: 'hidden' },
+  plancardOn: { borderColor: Color.violet },
+  nm: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nmText: { fontFamily: Font.display, fontSize: 28, lineHeight: 30, paddingTop: 3, letterSpacing: 0.5, color: Color.white },
+  sub: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.text2, marginTop: 6 },
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
@@ -301,12 +353,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
   rowLine: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },
-  bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden', marginTop: 12, marginBottom: 8 },
-  barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
-  tiercard: { padding: 16, borderRadius: 14, backgroundColor: Color.surface, borderWidth: 1.5, borderColor: Color.control },
-  tierOn: { borderColor: Color.white },
-  tierHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  price: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, color: Color.white },
   bigPrice: { fontFamily: Font.display, fontSize: 32, lineHeight: 36, paddingTop: 2, color: Color.white },
   infoHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 6 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 14 },

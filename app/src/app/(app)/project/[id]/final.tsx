@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, IconButton, Tag } from '@/components/brand/bits';
+import { Avatar, BigButton, IconButton, Seg, Tag } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
@@ -67,14 +67,7 @@ export default function FinalScreen() {
           )}
         </View>
 
-        <View style={styles.seg}>
-          {['Original · 1080p', 'AI 4K'].map((label, i) => (
-            <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: quality === i }} onPress={() => setQuality(i)} style={[styles.segBtn, quality === i && styles.segOn]}>
-              {i === 1 && <Icon name="spark" size={12} color={quality === i ? Color.black : Color.text2} />}
-              <Text style={[styles.segText, quality === i && { color: Color.black }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Seg options={[['0', 'Original · 1080p'], ['1', 'AI 4K']] as const} value={String(quality) as '0' | '1'} onChange={(v) => setQuality(Number(v))} />
 
         <View style={{ marginTop: 12 }}>
           <BigButton label="Download" onPress={() => cur && setDownloading(true)} />
@@ -129,10 +122,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  seg: { flexDirection: 'row', backgroundColor: '#141416', borderRadius: 8, padding: 3, gap: 3, marginTop: 14 },
-  segBtn: { flex: 1, height: 30, borderRadius: 6, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Color.white },
-  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.text2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: Color.surface, marginTop: 12 },
   rowTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },

@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Avatar, BigButton, Chip, Tag } from '@/components/brand/bits';
+import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { InviteSheet } from '@/components/new-project/sheets';
 import { FootageSheet, VersionsSection } from '@/components/project/files';
@@ -163,20 +163,47 @@ export function AskSheet({ projectId }: { projectId: string }) {
 
 /* ---------- approve (approve / approveYes) ---------- */
 
-export function ApproveSheet({ projectId, onApprove }: { projectId: string; onApprove: () => void }) {
+/** prototype approve (2c64f23): one line of facts with the payment in bold; Approve / Keep reviewing. */
+export function ApproveSheet({ projectId, onApprove, onKeep }: { projectId: string; onApprove: () => void; onKeep?: () => void }) {
   const p = useProject(projectId);
   const { closeSheet } = useOverlay();
   if (!p) return null;
+  const ed = editorName(p);
   return (
     <View>
-      <Tag label={`Approve v${p.current_version}`} tone="violet" height={24} />
-      <Text style={styles.t28}>Make v{p.current_version} the final?</Text>
-      <Text style={[styles.t15, { color: Color.text2 }]}>
-        ${money(p).onApproval} goes to {editorName(p)} now. You can still download and post it any time.
+      <Text style={[styles.t20, { marginTop: 2, marginBottom: 8 }]}>Make v{p.current_version} the final?</Text>
+      <Text style={styles.facts}>
+        <Text style={styles.factsBold}>
+          You pay {ed} ${money(p).onApproval} now
+        </Text>{' '}
+        and get the final video. The project moves to Done. Can’t be undone.
       </Text>
       <View style={styles.pair}>
         <BigButton label="Approve" onPress={onApprove} style={styles.flex} />
-        <BigButton label="Not yet" tone="control" onPress={closeSheet} style={styles.flex} />
+        <BigButton label="Keep reviewing" tone="control" onPress={onKeep ?? closeSheet} style={styles.flex} />
+      </View>
+    </View>
+  );
+}
+
+/** prototype sendAsk (2c64f23): send your drafts? one line of facts; Send notes / Keep editing. */
+export function SendSheet({ projectId, count, onSend }: { projectId: string; count: number; onSend: () => void }) {
+  const p = useProject(projectId);
+  const { closeSheet } = useOverlay();
+  if (!p) return null;
+  const ed = editorName(p);
+  const left = Math.max(0, p.rounds - Math.max(p.round, 1));
+  return (
+    <View>
+      <Text style={[styles.t20, { marginTop: 2, marginBottom: 8 }]}>
+        Send {count} note{count > 1 ? 's' : ''} to {ed}?
+      </Text>
+      <Text style={styles.facts}>
+        {ed} starts v{p.current_version + 1}, due {dotDate(p.due_date)} · {left} round{left === 1 ? '' : 's'} left after this · <Text style={styles.factsBold}>nothing to pay now</Text>. Notes can’t be edited after sending.
+      </Text>
+      <View style={styles.pair}>
+        <BigButton label="Send notes" onPress={onSend} style={styles.flex} />
+        <BigButton label="Keep editing" tone="control" onPress={closeSheet} style={styles.flex} />
       </View>
     </View>
   );
@@ -418,17 +445,7 @@ export function DeadlineSheet({ projectId }: { projectId: string }) {
         ))}
       </View>
       <Text style={styles.lbl}>TIME</Text>
-      <View style={styles.seg}>
-        {[
-          [12, '12 pm'],
-          [18, '6 pm'],
-          [21, '9 pm'],
-        ].map(([h, l]) => (
-          <Pressable key={h} accessibilityRole="button" accessibilityState={{ selected: time === h }} onPress={() => setTime(h as number)} style={[styles.segBtn, time === h && styles.segOn]}>
-            <Text style={[styles.segText, time === h && { color: Color.black }]}>{l}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Seg options={[['12', '12 pm'], ['18', '6 pm'], ['21', '9 pm']] as const} value={String(time) as '12' | '18' | '21'} onChange={(h) => setTime(Number(h))} />
       <View style={{ marginTop: 18 }}>
         <BigButton
           label="Save"
@@ -448,6 +465,8 @@ export function DeadlineSheet({ projectId }: { projectId: string }) {
 }
 
 const styles = StyleSheet.create({
+  facts: { fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.meta },
+  factsBold: { fontFamily: Font.semibold, color: Color.white },
   flex: {
     flex: 1,
     minWidth: 0,
@@ -630,28 +649,5 @@ const styles = StyleSheet.create({
     paddingTop: 2,
     letterSpacing: 0.54,
     color: Color.white,
-  },
-  seg: {
-    flexDirection: 'row',
-    backgroundColor: '#141416',
-    borderRadius: 8,
-    padding: 3,
-    gap: 3,
-  },
-  segBtn: {
-    flex: 1,
-    height: 30,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segOn: {
-    backgroundColor: Color.white,
-  },
-  segText: {
-    fontFamily: Font.semibold,
-    fontSize: 14,
-    lineHeight: 18,
-    color: Color.text2,
   },
 });
