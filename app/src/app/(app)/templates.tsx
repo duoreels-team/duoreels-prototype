@@ -72,8 +72,9 @@ export default function TemplatesScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title="Brief templates" sub={list ? `${list.length} saved · swipe left to delete` : 'Loading…'} />
+      <PageTop title="Brief templates" sub={list ? `${list.length} saved` : 'Loading…'} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
+        <Text style={[styles.meta, { marginTop: 4, marginBottom: 14 }]}>Start a new project from a template so every editor gets the same brief. Swipe left to delete one.</Text>
         {error && <Text style={[styles.meta, { marginBottom: 10 }]}>Couldn&apos;t load templates. Run 009 in Supabase, then come back.</Text>}
         {list && list.length === 0 && !error && (
           <View style={styles.empty}>

@@ -66,6 +66,15 @@ export function mmss(total: number) {
 }
 
 /** "2026-11-28" → "11.28" */
+/** Done rail / grid date (prototype p.sub date, dotDate): "10.30", when it was approved or finished. */
+export function doneDate(p: Pick<Project, 'finished_at' | 'approved_at' | 'posted_at'>) {
+  const raw = p.approved_at ?? p.finished_at ?? p.posted_at;
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return dotDate(raw);
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}.${d.getDate()}`;
+}
+
 export function dotDate(iso: string | null | undefined) {
   if (!iso) return '';
   const [, m, d] = iso.slice(0, 10).split('-');

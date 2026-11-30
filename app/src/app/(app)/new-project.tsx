@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as VideoThumbnails from 'expo-video-thumbnails';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,6 +52,53 @@ type Clip = {
 };
 
 type Ref = { key: string; thumb: string; paths: string[]; footageId?: string };
+
+/* The clip list sheet reads the clips live (they keep uploading while it's open). */
+let clipSnap: Clip[] = [];
+const clipListeners = new Set<() => void>();
+function publishClips(list: Clip[]) {
+  clipSnap = list;
+  clipListeners.forEach((l) => l());
+}
+function useLiveClips() {
+  return useSyncExternalStore(
+    (l) => {
+      clipListeners.add(l);
+      return () => clipListeners.delete(l);
+    },
+    () => clipSnap,
+  );
+}
+
+const clipSrc = (c: Clip) => (c.thumb === null ? null : typeof c.thumb === 'string' ? { uri: c.thumb } : c.thumb);
+
+/** prototype clipList: every clip with its progress; ✕ removes it. */
+function ClipListSheet({ onRemove }: { onRemove: (c: Clip) => void }) {
+  const clips = useLiveClips();
+  return (
+    <View>
+      <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Footage · {clips.length}</Text>
+      <View style={styles.sheetList}>
+        {clips.map((c, i) => (
+          <View key={c.key} style={[styles.row, i > 0 && styles.rowLine]}>
+            <View style={[styles.clipThumb, { width: 36, height: 48 }]}>{clipSrc(c) && <Image source={clipSrc(c)!} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>
+            <View style={styles.flex}>
+              <Text style={styles.lab} numberOfLines={1}>
+                {c.name}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {c.state === 'up' ? `Uploading · ${c.percent}%` : c.meta}
+              </Text>
+            </View>
+            <IconButton name="close" label="Remove" size={18} color={Color.text2} onPress={() => onRemove(c)} />
+          </View>
+        ))}
+        {!clips.length && <Text style={[styles.meta, { padding: 14 }]}>No clips yet.</Text>}
+      </View>
+      <View style={{ height: 12 }} />
+    </View>
+  );
+}
 
 const clipIn = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: 20 }] },
@@ -118,6 +165,8 @@ export default function NewProjectScreen() {
   const [upfront, setUpfront] = useState(50);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [clips, setClips] = useState<Clip[]>([]);
+  // Keep the clip list sheet in step with the uploads.
+  useEffect(() => publishClips(clips), [clips]);
   const [link, setLink] = useState('');
   const [briefVoice, setBriefVoice] = useState<'idle' | 'hearing' | 'notHeard'>('idle');
   const [sending, setSending] = useState(false);
@@ -541,21 +590,34 @@ export default function NewProjectScreen() {
             />
 
             <Text style={styles.lbl}>FOOTAGE</Text>
-            {clips.map((c) => (
-              <Animated.View key={c.key} entering={clipIn} style={styles.clip}>
-                <View style={styles.clipThumb}>{c.thumb !== null && <Image source={typeof c.thumb === 'string' ? { uri: c.thumb } : c.thumb} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>
-                <View style={styles.flex}>
-                  <Text style={styles.lab} numberOfLines={1}>
-                    {c.name}
-                  </Text>
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {c.state === 'up' ? `Uploading · ${c.percent}%` : c.meta}
-                  </Text>
-                  <UploadBar percent={c.state === 'error' ? c.percent : c.percent} uploading={c.state === 'up'} />
-                </View>
-                <IconButton name="close" label="Remove" size={18} color={Color.text2} width={30} onPress={() => npDelClip(c)} style={{ height: 30 }} />
-              </Animated.View>
-            ))}
+            {/* prototype clipSum: one card for all clips (Uploading 3/11), tap = the list. */}
+            {clips.length > 0 &&
+              (() => {
+                const n = clips.length;
+                const up = clips.filter((c) => c.state === 'done').length;
+                const failed = clips.filter((c) => c.state === 'error').length;
+                const pct = Math.round(clips.reduce((a, c) => a + (c.state === 'done' ? 100 : c.percent), 0) / n);
+                const busy = up + failed < n;
+                return (
+                  <Animated.View entering={clipIn}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="See your clips" onPress={() => openSheet(<ClipListSheet onRemove={npDelClip} />)} style={({ pressed }) => [styles.clip, pressed && styles.pressed]}>
+                      <View style={styles.cstack}>
+                        {clips.slice(0, 3).map((c, i) => (
+                          <View key={c.key} style={[styles.cstackItem, { left: i * 12, zIndex: 3 - i }]}>
+                            {clipSrc(c) && <Image source={clipSrc(c)!} style={StyleSheet.absoluteFill} contentFit="cover" />}
+                          </View>
+                        ))}
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.lab}>{busy ? `Uploading ${up}/${n}` : `${up} clip${up === 1 ? '' : 's'} uploaded${failed ? ` · ${failed} failed` : ''}`}</Text>
+                        <Text style={styles.meta}>{busy ? `${pct}% · keep the app open` : 'Tap to see or remove clips'}</Text>
+                        <UploadBar percent={pct} uploading={busy} />
+                      </View>
+                      <Icon name="chev" size={18} />
+                    </Pressable>
+                  </Animated.View>
+                );
+              })()}
 
             <Pressable accessibilityRole="button" onPress={npUpload} style={({ pressed }) => [styles.upl, pressed && styles.pressed]}>
               <Icon name="up" size={22} strokeWidth={2} />
@@ -780,6 +842,11 @@ const styles = StyleSheet.create({
     backgroundColor: Color.surface,
     marginTop: 8,
   },
+  // prototype .cstack: up to three covers fanned out, each ringed in the card colour.
+  cstack: { width: 64, height: 54 },
+  cstackItem: { position: 'absolute', top: 0, width: 40, height: 54, borderRadius: 6, overflow: 'hidden', backgroundColor: Color.control, borderWidth: 2, borderColor: Color.surface },
+  sheetList: { backgroundColor: Color.control, borderRadius: 12, overflow: 'hidden' },
+  t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 24, color: Color.white },
   clipThumb: {
     width: 40,
     height: 54,

@@ -1,29 +1,28 @@
 /**
- * Home (prototype V.home): logo + bell, hero light behind "+ New project",
- * In progress (needs-you cards, then waiting rows), Marketplace link, Done rail.
+ * Home (prototype V.home, 2c64f23): DUOREELS masthead + Messages, stripes, slanted
+ * "+ New project", In progress as two blocks (needs you · with editors), Marketplace
+ * row, Done rail.
  */
-import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, Keyframe, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStack, Cover34, IconButton, Section, SlantButton, Tag } from '@/components/brand/bits';
+import { MAST, Masthead } from '@/components/brand/masthead';
 import { Icon } from '@/components/brand/icons';
 import { MainButton } from '@/components/brand/ui';
 import { EditorHome } from '@/components/editor/editor-home';
-import { LogoButton } from '@/components/brand/role-sheet';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { useViewRole } from '@/providers/view-role';
 import { ProjectSheet } from '@/components/home/project-sheet';
 import { Color, Font, Space, Type } from '@/constants/brand';
-import { finishedLabel, homeOrder, metaLine, needsYou, tagFor, type Project } from '@/lib/projects';
+import { doneDate, homeOrder, metaLine, needsYou, tagFor, type Project } from '@/lib/projects';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 
-const HEADER = 54;
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 
 /** .stag: each card slides in from the lower left, 40 ms apart. */
@@ -47,12 +46,11 @@ function HomeScreen() {
   // Done rail: 3 cards across with the 4th peeking (prototype .rail, 112 pt on a 390 phone).
   const { width: screenW } = useWindowDimensions();
   const railW = Math.floor((screenW - Space.screenEdge - 2 * 10 - 26) / 3);
-  const { status, error, projects, activity, reload, update, removeLater } = useProjects();
+  const { status, error, projects, reload, update, removeLater } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
   const [retrying, setRetrying] = useState(false);
 
   const glass = useSharedValue(0);
-  const glassStyle = useAnimatedStyle(() => ({ opacity: withTiming(glass.value, { duration: 300 }) }));
 
   const { prog, mine, rest, done } = useMemo(() => {
     const inProgress = projects.filter((p) => p.status === 'in_progress');
@@ -64,13 +62,10 @@ function HomeScreen() {
     };
   }, [projects]);
 
-  // The bell's dot: something new is waiting for you.
-  const unread = activity.some((a) => a.unread);
-
   const more = (p: Project) =>
     openSheet(<ProjectSheet project={p} actions={{ close: closeSheet, open: openSheet, toast, update, removeLater }} />);
 
-  const top = insets.top + HEADER;
+  const top = insets.top + MAST;
 
   return (
     <View style={styles.screen}>
@@ -83,7 +78,7 @@ function HomeScreen() {
           scrollEventThrottle={16}
           onScroll={(e) => {
             const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
-            if (glass.value !== on) glass.value = on;
+            if (glass.get() !== on) glass.set(on);
           }}>
           <StripeHeader />
           <View style={styles.pad}>
@@ -91,15 +86,23 @@ function HomeScreen() {
 
             <Section title={`In progress · ${prog.length}`} action="See all ›" onAction={() => router.push({ pathname: '/all', params: { status: 'progress' } })} style={{ marginTop: 24 }} />
 
-            {mine.map((p, i) => (
-              <Animated.View key={p.id} entering={slideIn(i)}>
-                <HomeRow project={p} onPress={() => openProject(p.id)} onMore={() => more(p)} />
-              </Animated.View>
-            ))}
+            {/* Block 1: the ones that need you, with their slanted tag. */}
+            {mine.length > 0 && (
+              <View style={styles.list}>
+                {mine.map((p, i) => (
+                  <Animated.View key={p.id} entering={slideIn(i)}>
+                    <PRow project={p} first={i === 0} tag onPress={() => openProject(p.id)} onMore={() => more(p)} />
+                  </Animated.View>
+                ))}
+              </View>
+            )}
 
-            <View style={[styles.list, { marginTop: mine.length ? 18 : 0 }]}>
+            {/* Block 2: with your editors, then "See all". */}
+            <View style={[styles.list, { marginTop: mine.length ? 12 : 0 }]}>
               {rest.map((p, i) => (
-                <WaitRow key={p.id} project={p} first={i === 0} onPress={() => openProject(p.id)} onMore={() => more(p)} />
+                <Animated.View key={p.id} entering={slideIn(mine.length + i)}>
+                  <PRow project={p} first={i === 0} onPress={() => openProject(p.id)} onMore={() => more(p)} />
+                </Animated.View>
               ))}
               <Pressable
                 accessibilityRole="button"
@@ -128,7 +131,7 @@ function HomeScreen() {
                     {p.name}
                   </Text>
                   <Text style={styles.meta} numberOfLines={1}>
-                    {finishedLabel(p)}
+                    {doneDate(p)}
                   </Text>
                 </Pressable>
               ))}
@@ -155,58 +158,22 @@ function HomeScreen() {
         </View>
       )}
 
-      {/* .fixedtop: logo + bell; turns to glass once you scroll. */}
-      <View style={[styles.fixedTop, { paddingTop: insets.top }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, glassStyle]} pointerEvents="none">
-          <BlurView intensity={50} tint="dark" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} />
-        </Animated.View>
-        <View style={styles.header}>
-          <View style={styles.flex}>
-            <LogoButton />
-          </View>
-          <IconButton name="bell" label="Messages" onPress={() => router.push('/activity')}>
-            {unread && <View style={styles.dot} />}
-          </IconButton>
-        </View>
-      </View>
+      <Masthead title="Duoreels" glass={glass} />
     </View>
   );
 }
 
-/* ---------- needs-you card (.prow.big) ---------- */
+/* ---------- one project row (.row.wrow): 48 pt cover with the time, title, meta, tag ---------- */
 
-function HomeRow({ project: p, onPress, onMore }: { project: Project; onPress: () => void; onMore: () => void }) {
-  const [tag, tone] = tagFor(p);
+function PRow({ project: p, first, tag, onPress, onMore }: { project: Project; first: boolean; tag?: boolean; onPress: () => void; onMore: () => void }) {
+  const [label, tone] = tagFor(p);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${p.name}, ${metaLine(p)}, ${tag.toLowerCase()}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.prow, pressed && { transform: [{ scale: 0.985 }] }]}>
-      <Cover34 project={p} width={76} />
-      <View style={styles.prowTx}>
-        <Text style={styles.prowTitle} numberOfLines={1}>
-          {p.name}
-        </Text>
-        <Text style={styles.meta}>{metaLine(p)}</Text>
-        <Tag label={tag} tone={tone} style={{ marginTop: 3 }} />
-      </View>
-      <IconButton name="more" label="More" size={20} color={Color.text2} width={30} onPress={onMore} style={{ alignSelf: 'flex-start', marginTop: 2 }} />
-    </Pressable>
-  );
-}
-
-/* ---------- waiting row (.row.wrow) ---------- */
-
-function WaitRow({ project: p, first, onPress, onMore }: { project: Project; first: boolean; onPress: () => void; onMore: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${p.name}, ${metaLine(p)}`}
+      accessibilityLabel={`${p.name}, ${metaLine(p)}${tag ? `, ${label.toLowerCase()}` : ''}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && styles.rowPressed]}>
-      <Cover34 project={p} width={40} radius={6} showTime={false} />
+      <Cover34 project={p} width={48} radius={6} small />
       <View style={styles.flex}>
         <Text style={styles.wrowTitle} numberOfLines={1}>
           {p.name}
@@ -214,6 +181,7 @@ function WaitRow({ project: p, first, onPress, onMore }: { project: Project; fir
         <Text style={[styles.meta, { marginTop: 2 }]} numberOfLines={1}>
           {metaLine(p)}
         </Text>
+        {tag && <Tag label={label} tone={tone} height={24} style={{ marginTop: 6, alignSelf: 'flex-start' }} />}
       </View>
       <AvatarStack keys={p.editor_keys.length ? p.editor_keys : ['L']} />
       <IconButton name="more" label="More" size={20} color={Color.text2} width={30} onPress={onMore} style={{ marginRight: -6 }} />
@@ -232,53 +200,6 @@ const styles = StyleSheet.create({
   },
   pad: {
     paddingHorizontal: Space.screenEdge,
-  },
-  fixedTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    overflow: 'hidden',
-  },
-  header: {
-    height: HEADER,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 10,
-  },
-  dot: {
-    position: 'absolute',
-    top: 9,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Color.white,
-  },
-  prow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 12,
-    backgroundColor: Color.surface,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 16,
-  },
-  prowTx: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    gap: 5,
-  },
-  prowTitle: {
-    fontFamily: Font.semibold,
-    fontSize: 17,
-    lineHeight: 22,
-    color: Color.white,
-    maxWidth: '100%',
   },
   meta: {
     fontFamily: Font.regular,

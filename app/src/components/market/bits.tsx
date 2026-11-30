@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BigButton, Chip } from '@/components/brand/bits';
+import { BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
 import { CATEGORIES, filterEditors, PRICES, type Editor, type Sort } from '@/lib/market';
@@ -64,13 +64,7 @@ export function MarketFilterSheet({ editors, q, value, sort, myTypes = [], onSho
       <Text style={styles.lbl}>PRICE PER VIDEO</Text>
       <View style={styles.chips}>{PRICES.map(chip)}</View>
       <Text style={styles.lbl}>SORT</Text>
-      <View style={styles.seg}>
-        {(['Best match', 'Cheapest', 'Top rated'] as Sort[]).map((x) => (
-          <Pressable key={x} accessibilityRole="button" accessibilityState={{ selected: s === x }} onPress={() => setS(x)} style={[styles.segBtn, s === x && styles.segOn]}>
-            <Text style={[styles.segText, s === x && { color: Color.black }]}>{x}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Seg options={['Best match', 'Cheapest', 'Top rated'] as const} value={s} onChange={setS} />
       <View style={{ marginTop: 18 }}>
         <BigButton label={`Show ${n} editor${n === 1 ? '' : 's'}`} onPress={() => onShow(mf, s)} />
       </View>
@@ -86,8 +80,4 @@ const styles = StyleSheet.create({
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
   lbl: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta, marginTop: 20, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  seg: { flexDirection: 'row', backgroundColor: '#141416', borderRadius: 8, padding: 3, gap: 3 },
-  segBtn: { flex: 1, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: Color.white },
-  segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.text2 },
 });

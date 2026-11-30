@@ -9,25 +9,25 @@ import { StatusBar } from 'expo-status-bar';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, IconButton, Tag } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
-import { DButton, DecisionBar, DrawToolBar, ToolBar, VoiceBar, type ToolKey } from '@/components/review/bars';
+import { FrameNotes } from '@/components/review/frame-notes';
+import { DButton, DecisionBar, DrawSwatches, DrawToolBar, ToolBar, VoiceBar, type ToolKey } from '@/components/review/bars';
 import { DownloadOverlay } from '@/components/review/download-overlay';
-import { captureDrawing, DrawingOverlay, DrawLayer, strokesToSvg, type DrawTool, type Stroke } from '@/components/review/draw-layer';
+import { captureDrawing, DRAW_COLORS, DrawingOverlay, DrawLayer, strokesToSvg, type DrawTool, type Stroke } from '@/components/review/draw-layer';
 import { NoteSheet, type Drawing, type NoteDraft } from '@/components/review/note-sheet';
 import { NotesSheet, PinChooser } from '@/components/review/note-sheets';
-import { ApproveSheet, DetailsSheet, EditProjectSheet, useAskActions, VersionsSheet } from '@/components/review/project-sheets';
+import { ApproveSheet, DetailsSheet, EditProjectSheet, SendSheet, useAskActions, VersionsSheet } from '@/components/review/project-sheets';
 import { ProjectSheet } from '@/components/home/project-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { useDemo } from '@/components/review/use-demo';
 import { Color, Font } from '@/constants/brand';
 import { approve as saveApprove } from '@/lib/flow';
-import { dotDate, editorName, weekday } from '@/lib/projects';
-import { addDays, canNote, fmt, fmtRange, money, reviewSubtitle, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
+import { dotDate, editorName } from '@/lib/projects';
+import { addDays, canNote, fmt, money, reviewSubtitle, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
 import { addNote, currentVersion, drafts as draftsOf, loadReview, pins as pinsOf, useReviewData } from '@/lib/review-store';
 import { useSignedUrl } from '@/lib/storage';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
@@ -91,6 +91,7 @@ export default function ReviewScreen() {
   const [mode, setMode] = useState<Mode>(null);
   const [range, setRange] = useState({ a: 12, b: 16 });
   const [tool, setTool] = useState<DrawTool>('pen');
+  const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const drawSize = useRef({ w: 1, h: 1 });
   const drawCapture = useRef<ViewInstance>(null);
@@ -100,7 +101,7 @@ export default function ReviewScreen() {
   const [split, setSplit] = useState(50);
   const [full, setFull] = useState(false);
   const [hideBar, setHideBar] = useState(false);
-  const [cd, setCd] = useState(10);
+  const [, setCd] = useState(10);
   const [voiceSecs, setVoiceSecs] = useState(0);
   const [voiceCount, setVoiceCount] = useState(0);
   // Video time when you started talking: each part is pinned at this + where it starts in the clip.
@@ -177,7 +178,7 @@ export default function ReviewScreen() {
 
   /* ---------- notes ---------- */
 
-  const openNote = (o: { t: number; b?: number | null; kind?: Note['kind']; drawing?: Drawing | null; draft?: NoteDraft | null; edit?: Note }) => {
+  const openNote = (o: { t: number; b?: number | null; kind?: Note['kind']; drawing?: Drawing | null; draft?: NoteDraft | null; edit?: Note; spot?: { x: number; y: number } }) => {
     pause();
     openSheet(
       <NoteSheet
@@ -189,6 +190,7 @@ export default function ReviewScreen() {
         draft={o.draft}
         picture={picture}
         edit={o.edit}
+        spot={o.spot}
         onSaved={(time) => seek(time)}
         onDraw={(draft) => {
           // Off to draw on this frame; Next brings you back to this note.
@@ -208,6 +210,10 @@ export default function ReviewScreen() {
     openSheet(
       <ApproveSheet
         projectId={id}
+        onKeep={() => {
+          closeSheet();
+          toast(`Still reviewing v${project.current_version} · nothing paid`);
+        }}
         onApprove={async () => {
           closeSheet();
           const res = await saveApprove(project);
@@ -222,13 +228,19 @@ export default function ReviewScreen() {
             turn: 'them',
           });
           refreshProject(id);
-          setTimeout(() => toast(`Approved · $${money(project).onApproval} sent to ${editorName(project)}`), 300);
+          setTimeout(() => toast(`Approved · $${money(project).onApproval} paid to ${editorName(project)} · final is ready to download`), 300);
         }}
       />,
     );
   };
 
-  const openNotes = (tab: 'send' | 'all' = 'send', focusId: string | null = null) => {
+  /* prototype sendAsk: "Send N notes to Leo?" then Send notes opens the list and sends. */
+  const openSend = () => {
+    if (!project) return;
+    openSheet(<SendSheet projectId={id} count={draftList.length} onSend={() => openNotes('send', null, true)} />);
+  };
+
+  const openNotes = (tab: 'send' | 'all' = 'send', focusId: string | null = null, autoSend = false) => {
     if (mode === 'voiceDone') setMode(null);
     const sheet = (initialTab: 'send' | 'all') => (
       <NotesSheet
@@ -236,6 +248,7 @@ export default function ReviewScreen() {
         picture={picture}
         initialTab={initialTab}
         focusId={focusId}
+        autoSend={autoSend}
         onSeekNote={(n) => {
           // Tap a note: close the sheet and show that moment.
           closeSheet();
@@ -410,11 +423,11 @@ export default function ReviewScreen() {
 
   /* ---------- what's on screen ---------- */
 
-  const nearPin = useMemo(() => pinList.find((p) => Math.abs(p.t - t) < 1.2), [pinList, t]);
-  const nearNote = useMemo(() => {
-    if (!nearPin || !cur) return null;
-    return data.notes.find((n) => n.version_id === cur.id && Math.abs(n.time_seconds - nearPin.t) < 0.01 && n.by_key === nearPin.by) ?? null;
-  }, [nearPin, data.notes, cur]);
+  const frameNotes = useMemo(
+    () => (cur ? data.notes.filter((n) => n.version_id === cur.id && !n.done && Math.abs(n.time_seconds - t) < 1.2 && (n.status === 'draft' ? n.by_key === 'M' : true)) : []),
+    [data.notes, cur, t],
+  );
+  const stageSize = useRef({ w: 1, h: 1 });
   const drawingHere = useMemo(() => {
     if (mode === 'draw' || !cur) return null;
     return data.notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && Math.abs(n.time_seconds - t) < 2) ?? null;
@@ -459,8 +472,7 @@ export default function ReviewScreen() {
     );
   else if (mode === 'range')
     decide = (
-      <DecisionBar icon="range" title={`${fmt(range.a)} – ${fmt(range.b)} · ${range.b - range.a} s`} sub="Drag the edges to set the part">
-        <DButton label="Cancel" tone="control" onPress={() => setMode(null)} />
+      <DecisionBar icon="range" title={`${fmt(range.a)} – ${fmt(range.b)} · ${range.b - range.a} s`} sub="Drag the edges to set the part" onHide={() => setMode(null)}>
         <DButton
           label="Add"
           onPress={() => {
@@ -472,17 +484,16 @@ export default function ReviewScreen() {
     );
   else if (mode === 'draw')
     decide = (
-      <DecisionBar icon="pen" title={`Draw on ${fmt(t)}`} sub="Circle it, point at it, scribble">
-        <DButton
-          label="Cancel"
-          tone="control"
-          onPress={() => {
-            setMode(null);
-            const back = pendingNote.current;
-            pendingNote.current = null;
-            if (back) openNote({ t: back.t, b: back.b, draft: back.draft, edit: back.edit });
-          }}
-        />
+      <DecisionBar
+        icon="pen"
+        title={`Draw on ${fmt(t)}`}
+        sub={<DrawSwatches colors={DRAW_COLORS} value={drawColor} onChange={setDrawColor} />}
+        onHide={() => {
+          setMode(null);
+          const back = pendingNote.current;
+          pendingNote.current = null;
+          if (back) openNote({ t: back.t, b: back.b, draft: back.draft, edit: back.edit });
+        }}>
         <DButton
           label="Next"
           onPress={async () => {
@@ -498,39 +509,41 @@ export default function ReviewScreen() {
     );
   else if (project.asks_extra_day)
     decide = (
-      <DecisionBar who={edKey} title="1 more day?" sub={`${dotDate(project.due_date)} → ${dotDate(addDays(project.due_date, 1))}`}>
-        <DButton label="Decline" tone="control" onPress={askNo} />
+      <DecisionBar who={edKey} title={`${ed} asks for 1 more day`} sub={`New due ${dotDate(addDays(project.due_date, 1))}, not ${dotDate(project.due_date)}`} onHide={askNo}>
         <DButton label="Accept" onPress={askYes} />
       </DecisionBar>
     );
   else if (project.status === 'done')
     decide = (
       <DecisionBar who="M" title={`v${v} is final`} sub={`$${m.onApproval} sent to ${ed}`}>
-        <DButton label="Save" tone="control" icon="dl" onPress={() => setDownloading(true)} />
+        <IconButton name="dl" size={20} label="Save" color={Color.text2} width={36} onPress={() => setDownloading(true)} />
         <DButton label="Post" onPress={() => router.push(`/project/${id}/post`)} />
       </DecisionBar>
     );
-  else if (!can)
+  else if (!can && !hideBar)
     decide = (
-      <DecisionBar who={edKey} title={`Waiting on ${ed} · v${v + 1}`} sub={`Due ${weekday(project.due_date)} · demo: ${Math.max(0, cd)} s`}>
-        <DButton label="Upload now" tone="control" icon="bolt" onPress={() => demo.upload(project)} />
-      </DecisionBar>
+      <DecisionBar who={edKey} title={`Waiting on ${ed} · v${v + 1}`} sub={`Due ${dotDate(project.due_date)}`} onHide={() => setHideBar(true)} />
     );
-  else if (hideBar) decide = null;
+  else if (hideBar || !can) decide = null;
   else if (n)
     decide = (
-      <DecisionBar who="M" title={`Send your ${n} note${n > 1 ? 's' : ''} to ${ed}`} sub={`He starts v${v + 1} after you send`} onHide={() => setHideBar(true)}>
-        <DButton label="Send" onPress={() => openNotes('send')} />
+      <DecisionBar
+        who="M"
+        title={`Send ${n} note${n > 1 ? 's' : ''} to ${ed}`}
+        sub={`${ed} makes v${v + 1} · ${Math.max(0, project.rounds - Math.max(project.round, 1))} round${project.rounds - Math.max(project.round, 1) === 1 ? '' : 's'} left`}
+        onText={openSend}
+        onHide={() => setHideBar(true)}>
+        <DButton label="Send" onPress={openSend} />
       </DecisionBar>
     );
   else
     decide = (
       <DecisionBar
         who="M"
-        title={v >= project.rounds ? `Last round · v${v}` : 'No new notes'}
-        sub={v >= project.rounds ? 'Approve it, or send notes for one more round' : `Happy with v${v}?`}
-        onHide={() => setHideBar(true)}
-      >
+        title={v >= project.rounds ? `Last round · v${v}` : `Happy with v${v}?`}
+        sub={`Approve pays ${ed} $${m.onApproval}`}
+        onText={openApprove}
+        onHide={() => setHideBar(true)}>
         <DButton label="Approve" onPress={openApprove} />
       </DecisionBar>
     );
@@ -604,23 +617,28 @@ export default function ReviewScreen() {
             ) : null}
             {/* Tap the video: pin a note at this moment (your turn), or play/pause. */}
             {v > 0 && mode !== 'draw' && !cmp && (
-              <Pressable accessibilityLabel={can ? 'Add a note here' : 'Play or pause'} style={StyleSheet.absoluteFill} onPress={() => (can ? openNote({ t }) : playpause())} />
+              <Pressable
+                accessibilityLabel={can ? 'Add a note here' : 'Play or pause'}
+                style={StyleSheet.absoluteFill}
+                onLayout={(e) => (stageSize.current = { w: e.nativeEvent.layout.width || 1, h: e.nativeEvent.layout.height || 1 })}
+                onPress={(e) => {
+                  if (!can) {
+                    playpause();
+                    return;
+                  }
+                  const sx = Math.round(Math.min(100, Math.max(0, (e.nativeEvent.locationX / stageSize.current.w) * 100)));
+                  const sy = Math.round(Math.min(100, Math.max(0, (e.nativeEvent.locationY / stageSize.current.h) * 100)));
+                  openNote({ t, spot: { x: sx, y: sy } });
+                }}
+              />
             )}
-            {nearPin && !clock.playing && mode !== 'draw' && !cmp && (
-              <Animated.View entering={ZoomIn.duration(400)} style={styles.pinb} pointerEvents="none">
-                <Avatar k={nearPin.by} size={22} />
-                <Text style={styles.pinbTime}>{nearNote ? fmtRange(nearNote) : fmt(nearPin.t)}</Text>
-                <Text style={styles.pinbText} numberOfLines={1}>
-                  {nearNote?.body ?? ''}
-                </Text>
-              </Animated.View>
-            )}
+            {!clock.playing && mode !== 'draw' && !cmp && frameNotes.length > 0 && <FrameNotes notes={frameNotes} hasDrawing={!!(drawingHere?.drawing_path || drawingHere?.drawing_svg)} />}
             {v > 0 && !clock.playing && mode !== 'draw' && !cmp && (
               <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={playpause} style={styles.pbtn}>
                 <Icon name="play" size={30} />
               </Pressable>
             )}
-            {mode === 'draw' && <DrawLayer tool={tool} strokes={strokes} onStrokes={setStrokes} onSize={(w, h) => (drawSize.current = { w, h })} captureTarget={drawCapture} />}
+            {mode === 'draw' && <DrawLayer tool={tool} color={drawColor} strokes={strokes} onStrokes={setStrokes} onSize={(w, h) => (drawSize.current = { w, h })} captureTarget={drawCapture} />}
             {cmp && (
               <View style={StyleSheet.absoluteFill} {...cmpPan.panHandlers}>
                 {cmpPics.b && <Image source={cmpPics.b} style={StyleSheet.absoluteFill} contentFit="cover" />}
@@ -808,33 +826,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pinb: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingVertical: 5,
-    paddingLeft: 5,
-    paddingRight: 9,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  pinbTime: {
-    fontFamily: Font.mono,
-    fontSize: 13,
-    lineHeight: 18,
-    color: Color.text2,
-  },
-  pinbText: {
-    flex: 1,
-    fontFamily: Font.medium,
-    fontSize: 14,
-    lineHeight: 18,
-    color: Color.white,
   },
   cmpDiv: {
     position: 'absolute',

@@ -167,17 +167,19 @@ function SheetHost({
   );
 }
 
+// 2c64f23: the notice drops from the top (under the status bar) and goes back up.
 const toastIn = new Keyframe({
-  0: { opacity: 0, transform: [{ translateX: -30 }, { translateY: 14 }] },
-  100: { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }], easing: ease },
-}).duration(500);
+  0: { opacity: 0, transform: [{ translateY: -90 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: ease },
+}).duration(450);
 
 const toastOut = new Keyframe({
-  0: { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }] },
-  100: { opacity: 0, transform: [{ translateX: 30 }, { translateY: -13 }] },
-}).duration(350);
+  0: { opacity: 1, transform: [{ translateY: 0 }] },
+  100: { opacity: 0, transform: [{ translateY: -90 }] },
+}).duration(300);
 
 function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
+  const insets = useSafeAreaInsets();
   const [out, setOut] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setOut(true), item.ms);
@@ -185,20 +187,30 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
   }, [item.ms]);
   if (out) return null;
   return (
-    <View style={styles.toastHost} pointerEvents="box-none">
-      <Animated.View entering={toastIn} exiting={toastOut} style={styles.toast} accessibilityLiveRegion="polite">
-        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
-        {item.icon && (
-          <View style={styles.check}>
-            <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
-          </View>
-        )}
-        <Text style={styles.toastText}>{item.text}</Text>
-        {item.undo && (
-          <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={12}>
-            <Text style={styles.undo}>Undo</Text>
-          </Pressable>
-        )}
+    <View style={[styles.toastHost, { top: insets.top + 7 }]} pointerEvents="box-none">
+      <Animated.View entering={toastIn} exiting={toastOut} style={styles.toastShadow} accessibilityLiveRegion="polite">
+        {/* Tap the notice to dismiss it. */}
+        <View style={styles.toast}>
+          <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,24,27,0.86)' }]} />
+          <Pressable accessibilityRole="button" accessibilityLabel={item.text} onPress={() => setOut(true)} style={StyleSheet.absoluteFill} />
+          {item.icon && (
+            <View style={styles.check}>
+              <View style={{ transform: [{ skewX: '14deg' }] }}>
+                <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
+              </View>
+            </View>
+          )}
+          <Text style={styles.toastText} pointerEvents="none">
+            {item.text}
+          </Text>
+          {item.undo && (
+            <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={8} style={styles.undoBtn}>
+              <View style={styles.undoOutline} />
+              <Text style={styles.undo}>Undo</Text>
+            </Pressable>
+          )}
+        </View>
       </Animated.View>
     </View>
   );
@@ -276,46 +288,15 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     shadowOffset: { width: 0, height: 12 },
   },
-  toastHost: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 100,
-    alignItems: 'center',
-  },
-  toast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(28,28,30,0.72)',
-    shadowColor: '#000',
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
-  },
-  check: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: Color.green,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toastText: {
-    fontFamily: Font.medium,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Color.white,
-    flexShrink: 1,
-  },
-  undo: {
-    fontFamily: Font.semibold,
-    fontSize: 14,
-    lineHeight: 20,
-    color: Color.violet,
-  },
+  // 2c64f23 .toast: top, 16 from the edges, 52+ high, 16 radius, frosted dark glass.
+  toastHost: { position: 'absolute', left: 16, right: 16, zIndex: 90 },
+  toastShadow: { borderRadius: 16, shadowColor: '#000', shadowOpacity: 0.55, shadowRadius: 20, shadowOffset: { width: 0, height: 14 } },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 16, overflow: 'hidden' },
+  // The slanted violet tick (26 × 22, skewX -14°).
+  check: { width: 26, height: 22, borderRadius: 3, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center', transform: [{ skewX: '-14deg' }] },
+  toastText: { flex: 1, minWidth: 0, paddingVertical: 6, fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
+  // Undo: a slanted outline, white text.
+  undoBtn: { height: 32, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  undoOutline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 1, borderColor: '#4A4A52', borderRadius: 3, transform: [{ skewX: '-14deg' }] },
+  undo: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.white },
 });

@@ -1,24 +1,27 @@
 /**
- * Me (prototype V.me, 55cab08): photo with camera badge (tap = change photo straight
- * away), name, role · city; the plan card FIRST; then Finance, Storage (storage bar +
- * AI credits), Settings, Sign out.
+ * Me (prototype V.me, 2c64f23): masthead without a title, photo with a pencil badge
+ * (Profile photo sheet), name + "Switch account", role · city; one plan card (plan,
+ * renew date, storage bar, AI credits); Payments, Brief templates, Notifications,
+ * Saved editors; plain "Sign out".
  */
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, Tag, Toggle } from '@/components/brand/bits';
+import { Avatar, Chip, Toggle } from '@/components/brand/bits';
+import { Masthead, MAST } from '@/components/brand/masthead';
+import { StripeHeader } from '@/components/brand/stripe-header';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space } from '@/constants/brand';
 import { useMarket } from '@/lib/market';
-import { creditsLine, gb, moneySummary, planOf, PLANS, tierTone, useSaveProfile, useStorage, usd } from '@/lib/me';
-import { changeMyPhoto } from '@/lib/my-photo';
+import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
+import { changeMyPhoto, clearMyPhoto } from '@/lib/my-photo';
+import { dotDate } from '@/lib/projects';
 import { editorFull } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -58,7 +61,8 @@ export default function MeScreen() {
   const { profile, session, signOut, reloadProfile } = useAuth();
   const { projects } = useProjects();
   const { role, setRole } = useViewRole();
-  const { toast } = useOverlay();
+  const { toast, openSheet, closeSheet } = useOverlay();
+  const glass = useSharedValue(0);
   const market = useMarket();
   const save = useSaveProfile();
   const storage = useStorage();
@@ -78,7 +82,98 @@ export default function MeScreen() {
   const pct = Math.min(100, (storage.total / (P.gb * 1e9)) * 100);
   const editorView = role === 'editor';
 
+  function pickPhoto(source: 'library' | 'camera') {
+    if (!session) return;
+    closeSheet();
+    changeMyPhoto(session.user.id, async () => {
+      await reloadProfile();
+      toast('Photo updated');
+    }, (msg) => toast(msg), source);
+  }
+
+  /* prototype meAvatar: the Profile photo sheet */
+  function photoSheet() {
+    openSheet(
+      <View>
+        <Text style={[styles.t20, { marginTop: 4, marginBottom: 4 }]}>Profile photo</Text>
+        <Text style={[styles.meta, { marginBottom: 14 }]}>Editors see it on every project.</Text>
+        <View style={styles.list}>
+          <Row first icon="image" title="Choose from your photos" onPress={() => onPhoto()} />
+          <Row icon="camera" title="Take a photo" onPress={() => pickPhoto('camera')} />
+          <Row
+            icon="close"
+            title="Use my color"
+            right={<View />}
+            onPress={async () => {
+              closeSheet();
+              if (!session) return;
+              const err = await clearMyPhoto(session.user.id);
+              await reloadProfile();
+              toast(err ?? 'Using your color');
+            }}
+          />
+        </View>
+        <View style={{ height: 12 }} />
+      </View>,
+    );
+  }
+
+  /* prototype accounts: Switch account (creator ↔ editor view of the same account) */
+  function accountsSheet() {
+    const me = editorView ? 'L' : 'M';
+    const other = editorView ? 'M' : 'L';
+    const nm = (k: string) => (k === 'M' ? profile?.name || 'You' : editorFull('L'));
+    const rl = (k: string) => (k === 'M' ? 'Creator' : 'Editor');
+    openSheet(
+      <View>
+        <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Switch account</Text>
+        <View style={styles.list}>
+          <View style={styles.row}>
+            <Avatar k={me} size={36} />
+            <View style={styles.flex}>
+              <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(me)}</Text>
+              <Text style={styles.meta}>{rl(me)} · signed in</Text>
+            </View>
+            <View style={styles.tick}>
+              <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              closeSheet();
+              setRole(editorView ? 'creator' : 'editor');
+              router.navigate('/');
+              toast(`Now in ${editorView ? 'creator' : 'editor'} view`, undefined, false);
+            }}
+            style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+            <Avatar k={other} size={36} />
+            <View style={styles.flex}>
+              <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
+              <Text style={styles.meta}>{rl(other)}</Text>
+            </View>
+            <Icon name="chev" size={18} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              closeSheet();
+              toast('To add another account, sign out and sign in with that email', undefined, false);
+            }}
+            style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+            <View style={styles.addAcct}>
+              <Icon name="plus" size={18} />
+            </View>
+            <Text style={[styles.rowTitle, styles.flex, { fontSize: 16 }]}>Add account</Text>
+          </Pressable>
+        </View>
+        <View style={{ height: 12 }} />
+      </View>,
+    );
+  }
+
   function onPhoto() {
+    closeSheet();
     if (!session) return;
     // Ask for Photos only once (the very first time); after that the library opens at once.
     if (perm && perm.status === 'undetermined' && perm.canAskAgain) {
@@ -102,97 +197,101 @@ export default function MeScreen() {
     if (err) toast(err);
   }
 
+  const credits = plan === 'svip' ? 'Unlimited' : String(profile?.ai_credits ?? P.credits ?? 0);
+  const used = storage.total / 1e9;
+  const usedLabel = used >= 10 ? Math.round(used) : used >= 1 ? used.toFixed(1) : used > 0 ? used.toFixed(2) : '0';
+
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={[styles.pad, { paddingTop: insets.top + 20, paddingBottom: 110 }]}>
-        <Animated.View entering={slide} style={styles.head}>
-          {editorView ? (
-            <Avatar k="L" size={64} />
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Change photo" onPress={onPhoto} hitSlop={6} style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
-              <Avatar k="M" size={64} />
-              <View style={styles.cam}>
-                <Icon name="camera" size={14} />
-              </View>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + MAST, paddingBottom: 110 }}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
+          if (glass.get() !== on) glass.set(on);
+        }}>
+        <StripeHeader />
+        <View style={styles.pad}>
+          <Animated.View entering={slide} style={styles.head}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change photo"
+              disabled={editorView}
+              onPress={photoSheet}
+              hitSlop={6}
+              style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
+              <Avatar k={editorView ? 'L' : 'M'} size={64} />
+              {!editorView && (
+                <View style={styles.pencil}>
+                  <Icon name="pen" size={13} strokeWidth={1.9} />
+                </View>
+              )}
             </Pressable>
-          )}
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" disabled={editorView} onPress={() => router.push('/profile-edit')} style={({ pressed }) => [styles.flex, pressed && { opacity: 0.6 }]}>
-            <Text style={styles.t28} numberOfLines={1}>
-              {editorView ? editorFull('L') : profile?.name || 'You'}
-            </Text>
-            <Text style={styles.meta}>
-              {editorView ? 'Editor' : 'Creator'}
-              {!editorView && profile?.city ? ` · ${profile.city}` : ''}
-            </Text>
-          </Pressable>
-        </Animated.View>
-
-        {/* plan card first (.plancard) */}
-        <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={({ pressed }) => [styles.plancard, plan !== 'free' && styles.plancardPaid, pressed && { opacity: 0.85 }]}>
-          <LinearGradient
-            colors={plan === 'free' ? [Color.surface, '#1A1430'] : ['#3A2590', '#221650', '#141218']}
-            start={plan === 'free' ? { x: 0, y: 0.3 } : { x: 0.9, y: 0.1 }}
-            end={plan === 'free' ? { x: 1, y: 0.7 } : { x: 0.1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.flex}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={[styles.rowTitle, { fontSize: 16 }]}>{P.name} plan</Text>
-              <Tag label={P.tier} tone={tierTone(plan)} height={22} />
+            <View style={styles.flex}>
+              <View style={styles.nameRow}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" disabled={editorView} onPress={() => router.push('/profile-edit')} style={({ pressed }) => [{ flexShrink: 1 }, pressed && { opacity: 0.6 }]}>
+                  <Text style={styles.t28} numberOfLines={1}>
+                    {editorView ? 'Leo' : profile?.name || 'You'}
+                  </Text>
+                </Pressable>
+                <Chip label="Switch account" height={26} onPress={accountsSheet} style={{ paddingHorizontal: 12 }} />
+              </View>
+              <Text style={styles.meta}>
+                {editorView ? 'Editor' : 'Creator'}
+                {profile?.city ? ` · ${profile.city}` : ''}
+              </Text>
             </View>
-            <Text style={styles.meta}>{P.short}</Text>
-          </View>
-          {plan === 'free' ? (
-            <View style={styles.upg}>
-              <Text style={styles.upgText}>UPGRADE</Text>
+          </Animated.View>
+
+          {/* .mecard: plan, storage, AI credits in one card */}
+          <View style={styles.mecard}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${P.tier} plan`} onPress={() => router.push('/plan')} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
+            <View style={styles.mtop}>
+              <View style={styles.flex}>
+                <Text style={styles.tier}>{P.tier}</Text>
+                <Text style={styles.meta}>{plan === 'free' ? P.short : profile?.trial_ends_at ? `Renews ${dotDate(profile.trial_ends_at)}` : 'Renews monthly'}</Text>
+              </View>
+              <View style={styles.mlink}>
+                <Text style={styles.mlinkText}>Plan</Text>
+                <Icon name="chev" size={16} color={Color.violet} />
+              </View>
             </View>
-          ) : (
-            <Icon name="chev" size={18} />
-          )}
-        </Pressable>
-
-        <Text style={styles.sec}>FINANCE</Text>
-        <View style={styles.card}>
-          <Row first title="Payments and earnings" sub={`${usd(m.paidTotal)} paid · ${usd(m.waitingAmount)} on approval`} onPress={() => router.push('/payments')} />
-        </View>
-
-        <Text style={styles.sec}>STORAGE</Text>
-        <View style={{ gap: 10 }}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={({ pressed }) => [styles.card, styles.storage, pressed && styles.rowPressed]}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={styles.rowTitle}>Storage</Text>
-              <Text style={styles.meta}>{storage.loading ? '…' : `${gb(storage.total)} of ${P.gbLabel}`}</Text>
+            <View style={styles.mrow}>
+              <Text style={styles.meta}>Storage</Text>
+              <Text style={styles.meta}>
+                <Text style={styles.mb}>{storage.loading ? '…' : usedLabel}</Text> of {P.gbLabel}
+              </Text>
             </View>
             <View style={styles.bar}>
               <View style={[styles.barFill, { width: `${Math.max(pct, storage.total ? 1 : 0)}%` }]} />
             </View>
           </Pressable>
-          <View style={styles.card}>
-            <Row first icon="spark" iconColor={Color.violet} title="AI credits" sub={creditsLine(plan, profile?.ai_credits)} onPress={() => router.push('/credits')} />
+            <Pressable accessibilityRole="button" accessibilityLabel="AI credits" onPress={() => router.push('/credits')} style={[styles.mrow, { marginTop: 12, marginBottom: 0 }]}>
+              <View style={styles.aiLabel}>
+                <Icon name="spark" size={16} color={Color.violet} />
+                <Text style={styles.meta}>AI credits</Text>
+              </View>
+              <Text style={styles.meta}>
+                <Text style={styles.mb}>{credits}</Text>
+                {plan === 'svip' ? '' : ' left'}
+              </Text>
+            </Pressable>
           </View>
-        </View>
 
-        <Text style={styles.sec}>SETTINGS</Text>
-        <View style={styles.card}>
-          <Row first title="Brief templates" sub={templates === null ? '…' : `${templates} saved`} onPress={() => router.push('/templates')} />
-          <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
-          <Row icon="heart" iconColor={Color.violet} title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />
-          <Row
-            icon="swap"
-            iconColor={Color.blue}
-            title={`Switch to ${editorView ? 'creator' : 'editor'} view`}
-            sub="Same app, the other side's wording"
-            onPress={() => {
-              setRole(editorView ? 'creator' : 'editor');
-              router.navigate('/');
-              toast(`Now in ${editorView ? 'creator' : 'editor'} view`, undefined, false);
-            }}
-          />
-        </View>
+          <View style={[styles.list, { marginTop: 24 }]}>
+            <Row first title={editorView ? 'Payments and earnings' : 'Payments'} sub={`${usd(m.paidTotal)} paid · ${usd(m.waitingAmount)} on approval`} onPress={() => router.push('/payments')} />
+            {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : `${templates} saved`} onPress={() => router.push('/templates')} />}
+            <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
+            {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}
+          </View>
 
-        <BigButton label="Sign out" tone="control" onPress={signOut} style={{ marginTop: 18 }} />
+          <Pressable accessibilityRole="button" onPress={signOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>
+            <Text style={[styles.rowTitle, { fontSize: 14, color: Color.text2, textAlign: 'center' }]}>Sign out</Text>
+          </Pressable>
+        </View>
       </ScrollView>
+      <Masthead glass={glass} />
     </View>
   );
 }
@@ -202,20 +301,28 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  cam: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: Color.control, borderWidth: 2, borderColor: Color.black, alignItems: 'center', justifyContent: 'center' },
+  // Pencil badge: 26 pt Control circle with a 3 pt black ring.
+  pencil: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: Color.control, borderWidth: 3, borderColor: Color.black, alignItems: 'center', justifyContent: 'center' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   t28: { fontFamily: Font.bold, fontSize: 28, lineHeight: 32, color: Color.white },
+  t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 24, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
-  plancard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: Color.control, overflow: 'hidden' },
-  plancardPaid: { borderColor: '#3B2A78' },
-  upg: { height: 36, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: Color.white, justifyContent: 'center' },
-  upgText: { fontFamily: Font.display, fontSize: 17, lineHeight: 21, paddingTop: 2, letterSpacing: 0.5, color: Color.white },
-  sec: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta, marginTop: 22, marginBottom: 10 },
-  card: { borderRadius: 12, backgroundColor: Color.surface, overflow: 'hidden' },
+  mecard: { marginTop: 22, padding: 16, borderRadius: 12, backgroundColor: Color.surface },
+  mtop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  tier: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, letterSpacing: 0.7, color: Color.white },
+  mlink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  mlinkText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
+  mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  mb: { fontFamily: Font.semibold, color: Color.white },
+  aiLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  list: { borderRadius: 12, backgroundColor: Color.surface, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   rowLine: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },
   rowPressed: { backgroundColor: '#26262A' },
   rowTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
-  storage: { padding: 14 },
-  bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden', marginTop: 10 },
+  bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden' },
   barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
+  tick: { width: 22, height: 22, borderRadius: 11, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
+  addAcct: { width: 36, height: 36, borderRadius: 18, backgroundColor: Color.control, alignItems: 'center', justifyContent: 'center' },
+  signOut: { marginTop: 24, paddingVertical: 14 },
 });

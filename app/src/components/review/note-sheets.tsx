@@ -10,14 +10,14 @@ import { Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type T
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
-import { Avatar, BigButton, Chip } from '@/components/brand/bits';
+import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip } from '@/components/review/attachments';
 import { DrawingOverlay } from '@/components/review/draw-layer';
 import { Color, Font } from '@/constants/brand';
 import { sendNotes as saveSend, unsendNotes } from '@/lib/flow';
 import { person } from '@/lib/people';
-import { editorName } from '@/lib/projects';
+import { editorName, type Project } from '@/lib/projects';
 import { fmt, fmtRange, type Note, type NoteKind } from '@/lib/review';
 import { deleteNoteLater, drafts as draftsOf, sentNotes, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
 import { spendCredits } from '@/lib/me';
@@ -208,16 +208,13 @@ function tidyText(s: string) {
   return t.replace(/^./, (c) => c.toUpperCase()).replace(/[.!?]*$/, '.');
 }
 
-export function NotesSheet({
-  projectId,
-  picture,
-  initialTab = 'send',
-  onEditDraft,
-  onApprove,
-  onSent,
-  focusId,
-  onSeekNote,
-}: {
+export function NotesSheet(props: NotesSheetProps) {
+  const project = useProject(props.projectId);
+  if (!project) return null;
+  return <NotesBody {...props} />;
+}
+
+type NotesSheetProps = {
   projectId: string;
   picture: ImageSource | null;
   initialTab?: 'send' | 'all';
@@ -228,8 +225,22 @@ export function NotesSheet({
   focusId?: string | null;
   /** Tap a sent note: jump the video to it. */
   onSeekNote?: (n: Note) => void;
-}) {
-  const project = useProject(projectId);
+  /** Opened from "Send notes": the drafts fly out right away (prototype sendNotes). */
+  autoSend?: boolean;
+};
+
+function NotesBody({
+  projectId,
+  picture,
+  initialTab = 'send',
+  onEditDraft,
+  onApprove,
+  onSent,
+  focusId,
+  onSeekNote,
+  autoSend,
+}: NotesSheetProps) {
+  const project = useProject(projectId) as Project;
   const data = useReviewData(projectId);
   const { refreshProject, setLocal } = useProjects();
   const { closeSheet, openSheet, toast } = useOverlay();
@@ -239,13 +250,13 @@ export function NotesSheet({
   const [doneOpen, setDoneOpen] = useState(!!focus?.done);
   const [tidying, setTidying] = useState(false);
   const [flying, setFlying] = useState(false);
+  const autoSent = useRef(false);
   const swipes = useRef(new Map<string, SwipeableMethods>());
   const register = (rowId: string, m: SwipeableMethods | null) => {
     if (m) swipes.current.set(rowId, m);
     else swipes.current.delete(rowId);
   };
 
-  if (!project) return null;
   const ed = editorName(project);
   const send = draftsOf(data);
   const allSent = sentNotes(data);
@@ -295,17 +306,21 @@ export function NotesSheet({
     });
   }
 
+  // Opened from "Send notes" (prototype sendNotes): the drafts fly out right away.
+  useEffect(() => {
+    if (!autoSend || autoSent.current) return;
+    autoSent.current = true;
+    const t = setTimeout(() => sendAll(), 450);
+    return () => clearTimeout(t);
+    // Runs once when the sheet opens from "Send notes".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend]);
+
   return (
     <View>
       <View style={styles.nhead}>
         <Text style={styles.nheadTitle}>Notes</Text>
-        <View style={styles.nseg}>
-          {(['send', 'all'] as const).map((k) => (
-            <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={[styles.nsegBtn, tab === k && styles.nsegOn]}>
-              <Text style={[styles.nsegText, tab === k && { color: Color.black }]}>{k === 'send' ? `To send ${send.length}` : `All ${allSent.length}`}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Seg options={[['send', `To send ${send.length}`], ['all', `All ${allSent.length}`]] as const} value={tab} onChange={setTab} />
       </View>
 
       {tab === 'send' ? (
@@ -620,28 +635,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 28,
     color: Color.white,
-  },
-  nseg: {
-    flexDirection: 'row',
-    borderRadius: 20,
-    padding: 3,
-    gap: 3,
-    backgroundColor: '#2A2A2E',
-  },
-  nsegBtn: {
-    height: 32,
-    borderRadius: 17,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  nsegOn: {
-    backgroundColor: Color.white,
-  },
-  nsegText: {
-    fontFamily: Font.medium,
-    fontSize: 15,
-    lineHeight: 20,
-    color: Color.text2,
   },
   nsw: {
     overflow: 'hidden',

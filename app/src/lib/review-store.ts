@@ -53,12 +53,15 @@ const NOTE_COLS =
 
 export async function addNote(projectId: string, fields: Partial<Note> & { version_id: string; time_seconds: number; body: string }) {
   const { data: user } = await supabase.auth.getUser();
-  const { data, error } = await supabase
-    .from('notes')
-    .insert({ author_id: user.user?.id, status: 'draft', by_key: 'M', kind: 'text', ...fields })
-    .select(NOTE_COLS)
-    .single<Note>();
+  const row = { author_id: user.user?.id, status: 'draft', by_key: 'M', kind: 'text', ...fields };
+  let { data, error } = await supabase.from('notes').insert(row).select(NOTE_COLS).single<Note>();
+  // 012 not run yet: save the note without the tap spot.
+  if (error && ('spot_x' in fields || 'spot_y' in fields)) {
+    const { spot_x: _x, spot_y: _y, ...rest } = row as typeof row & { spot_x?: number; spot_y?: number };
+    ({ data, error } = await supabase.from('notes').insert(rest).select(NOTE_COLS).single<Note>());
+  }
   if (error || !data) return null;
+  data = { ...data, spot_x: fields.spot_x ?? null, spot_y: fields.spot_y ?? null };
   const note = { ...data, time_seconds: Number(data.time_seconds), end_seconds: data.end_seconds === null ? null : Number(data.end_seconds) };
   const cur = getReview(projectId);
   set(projectId, { ...cur, notes: [...cur.notes, note].sort((a, b) => a.time_seconds - b.time_seconds) });

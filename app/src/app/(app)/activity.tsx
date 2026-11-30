@@ -1,20 +1,24 @@
 /**
- * The bell → Messages (prototype V.activity): project updates and chats with editors.
+ * Messages (prototype V.activity, 2c64f23), Messenger style: big MESSAGES title, one
+ * search bar, All / Unread chips, the Marketplace folder (editors you only asked about),
+ * your chats (newest first, tap = open the chat), and a quiet "Project updates" link.
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/brand/bits';
+import { Chip } from '@/components/brand/bits';
+import { Icon } from '@/components/brand/icons';
+import { SearchBar } from '@/components/brand/search-bar';
+import { StripeHeader } from '@/components/brand/stripe-header';
 import { PageTop } from '@/components/brand/top-bar';
-import { AskSheet } from '@/components/review/project-sheets';
+import { ChatRow, FolderRow } from '@/components/messages/rows';
 import { Color, Font, Space } from '@/constants/brand';
+import { openChat, useChats } from '@/lib/chats';
 import { person } from '@/lib/people';
-import { EDITOR_LAST, inboxTime, type Activity } from '@/lib/review';
-import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 
 const slideIn = (i: number) =>
@@ -25,69 +29,69 @@ const slideIn = (i: number) =>
     .duration(550)
     .delay(Math.min(i, 7) * 40);
 
-export default function ActivityScreen() {
+export default function MessagesScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
-  const { openSheet } = useOverlay();
-  const unread = activity.filter((a) => a.unread).length;
+  const { loading, chats } = useChats(projects, activity);
+  const [tab, setTab] = useState<'all' | 'unread'>('all');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     reloadActivity();
   }, [reloadActivity]);
 
-  function open(a: Activity) {
-    const project = projects.find((p) => p.id === a.project_id);
-    if (a.action === 'ask' && project?.asks_extra_day) {
-      openSheet(<AskSheet projectId={project.id} />);
-      return;
-    }
-    if (a.project_id && project) {
-      router.push(`/project/${a.project_id}`);
-      return;
-    }
-    router.push(`/thread/${a.by_key}`);
-  }
+  const mine = chats.filter((c) => c.hired);
+  const mk = chats.filter((c) => !c.hired);
+  const updates = activity.filter((a) => a.action !== 'thread' && a.unread).length;
+  const needle = q.trim().toLowerCase();
+  const list = mine
+    .filter((c) => tab === 'all' || c.unread)
+    .filter((c) => !needle || `${person(c.k).name} ${c.project ?? ''} ${c.last.body}`.toLowerCase().includes(needle));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title="Messages" sub={unread ? `${unread} unread` : 'All caught up'} />
-      <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
-        <View style={styles.list}>
-          {activity.map((a, i) => {
-            const who = person(a.by_key);
-            const proj = projects.find((p) => p.id === a.project_id)?.name;
-            const last = EDITOR_LAST[a.by_key] ?? '';
-            return (
-              <Animated.View key={a.id} entering={slideIn(i)}>
-                <Pressable accessibilityRole="button" onPress={() => open(a)} style={({ pressed }) => [styles.mrow, i > 0 && styles.rowLine, pressed && { backgroundColor: '#26262A' }]}>
-                  <Avatar k={a.by_key} size={44} />
-                  <View style={styles.tx}>
-                    <View style={styles.ml1}>
-                      <Text style={styles.name}>
-                        {a.by_key === 'M' ? 'You' : `${who.name}${last ? ` ${last}` : ''}`}
-                      </Text>
-                      {proj && (
-                        <Text style={styles.mproj} numberOfLines={1}>
-                          · {proj}
-                        </Text>
-                      )}
-                    </View>
-                    <Text style={[styles.mtxt, a.unread && { color: '#EEEEEE' }]} numberOfLines={1}>
-                      {a.body}
-                    </Text>
-                  </View>
-                  <View style={styles.mr}>
-                    <Text style={styles.mtime}>{inboxTime(a.created_at)}</Text>
-                    <View style={[styles.dot, !a.unread && { opacity: 0 }]} />
-                  </View>
-                </Pressable>
-              </Animated.View>
-            );
-          })}
-          {!activity.length && <Text style={styles.empty}>Nothing needs you now.</Text>}
+      <PageTop title="" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 + insets.bottom }} keyboardShouldPersistTaps="handled">
+        <StripeHeader />
+        <View style={styles.pad}>
+          <Text style={styles.ptitle}>MESSAGES</Text>
+          <SearchBar value={q} onChange={setQ} placeholder="Search people and projects" />
+          <View style={styles.chips}>
+            <Chip label="All" on={tab === 'all'} onPress={() => setTab('all')} />
+            <Chip label={`Unread · ${mine.filter((c) => c.unread).length}`} on={tab === 'unread'} onPress={() => setTab('unread')} />
+          </View>
+
+          <View style={[styles.list, { marginTop: 14 }]}>
+            <FolderRow
+              icon="bag"
+              title="Marketplace"
+              sub={mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
+              count={mk.filter((c) => c.unread).length}
+              onPress={() => router.push('/mkinbox')}
+            />
+          </View>
+
+          <View style={[styles.list, { marginTop: 12 }]}>
+            {loading ? (
+              <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+            ) : list.length ? (
+              list.map((c, i) => (
+                <Animated.View key={c.k} entering={slideIn(i)}>
+                  <ChatRow chat={c} first={i === 0} onPress={() => openChat(c, reloadActivity)} />
+                </Animated.View>
+              ))
+            ) : (
+              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Message an editor from a project.'}</Text>
+            )}
+          </View>
+
+          <Pressable accessibilityRole="button" onPress={() => router.push('/updates')} style={({ pressed }) => [styles.updrow, pressed && { opacity: 0.6 }]}>
+            <Icon name="bell" size={16} color={Color.meta} />
+            <Text style={styles.updText}>Project updates{updates ? ` · ${updates} new` : ''}</Text>
+            <Icon name="chev" size={14} color={Color.meta} />
+          </Pressable>
         </View>
-        <Text style={[styles.meta, { marginTop: 14 }]}>Project updates and chats with editors, in one place.</Text>
       </ScrollView>
     </View>
   );
@@ -96,17 +100,10 @@ export default function ActivityScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
-  list: { marginTop: 6, backgroundColor: Color.surface, borderRadius: 12, overflow: 'hidden' },
-  mrow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  rowLine: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },
-  tx: { flex: 1, minWidth: 0, gap: 3 },
-  ml1: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: 0 },
-  name: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.white, flexShrink: 0 },
-  mproj: { flex: 1, minWidth: 0, fontFamily: Font.regular, fontSize: 14, lineHeight: 18, color: Color.text2 },
-  mtxt: { fontFamily: Font.regular, fontSize: 15, lineHeight: 20, color: Color.text2 },
-  mr: { alignItems: 'flex-end', justifyContent: 'center', gap: 8, alignSelf: 'stretch' },
-  mtime: { fontFamily: Font.regular, fontSize: 14, lineHeight: 18, color: Color.text2 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Color.violet },
-  meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
-  empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },
+  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, letterSpacing: 0.24, color: Color.white },
+  chips: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  list: { backgroundColor: Color.surface, borderRadius: 12, overflow: 'hidden' },
+  empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30, paddingHorizontal: 10 },
+  updrow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 8, marginTop: 18, paddingVertical: 8, paddingHorizontal: 4 },
+  updText: { fontFamily: Font.medium, fontSize: 14, lineHeight: 18, color: Color.meta },
 });

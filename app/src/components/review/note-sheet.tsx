@@ -49,6 +49,7 @@ export function NoteSheet({
   draft,
   picture,
   edit,
+  spot,
   onSaved,
   onDraw,
 }: {
@@ -61,6 +62,8 @@ export function NoteSheet({
   picture: ImageSource | null;
   edit?: Note;
   onSaved: (t: number) => void;
+  /** Where on the frame you tapped (0–100), so the note shows right there. */
+  spot?: { x: number; y: number };
   /** Leave the sheet to draw on the frame; the screen brings you back with the drawing. */
   onDraw: (draft: NoteDraft) => void;
 }) {
@@ -196,7 +199,7 @@ export function NoteSheet({
         toast('Note saved');
         return;
       }
-      const note = await addNote(projectId, { version_id: cur!.id, time_seconds: t, end_seconds: rangeEnd, ...fields });
+      const note = await addNote(projectId, { version_id: cur!.id, time_seconds: t, end_seconds: rangeEnd, ...(spot ? { spot_x: spot.x, spot_y: spot.y } : {}), ...fields });
       if (!note) throw new Error('note');
       closeSheet();
       onSaved(t);
