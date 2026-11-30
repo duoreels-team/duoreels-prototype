@@ -18,7 +18,6 @@ import { Color, Font, Space } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
 import { money, versionPicture, versionVideoUrl } from '@/lib/review';
 import { currentVersion, loadReview, useReviewData } from '@/lib/review-store';
-import { useOverlay } from '@/providers/overlay-provider';
 import { useProject } from '@/providers/projects-provider';
 
 function FinalVideo({ url }: { url: string }) {
@@ -31,7 +30,6 @@ export default function FinalScreen() {
   const insets = useSafeAreaInsets();
   const p = useProject(id);
   const data = useReviewData(id);
-  const { toast } = useOverlay();
   const cur = currentVersion(data);
   const [pic, setPic] = useState<ImageSource | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -98,7 +96,7 @@ export default function FinalScreen() {
           </View>
         </View>
       </ScrollView>
-      {downloading && cur && <DownloadOverlay version={cur} projectName={p.name} onClose={() => setDownloading(false)} onError={(msg) => toast(msg)} />}
+      {downloading && cur && <DownloadOverlay version={cur} projectName={p.name} onClose={() => setDownloading(false)} />}
     </View>
   );
 }

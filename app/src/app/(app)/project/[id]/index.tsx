@@ -737,7 +737,7 @@ export default function ReviewScreen() {
         </View>
       )}
 
-      {downloading && cur && <DownloadOverlay version={cur} projectName={project.name} onClose={() => setDownloading(false)} onError={(msg) => toast(msg)} />}
+      {downloading && cur && <DownloadOverlay version={cur} projectName={project.name} onClose={() => setDownloading(false)} />}
       {voice.micSheet}
     </View>
   );

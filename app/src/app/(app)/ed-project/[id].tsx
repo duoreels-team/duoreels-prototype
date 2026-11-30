@@ -23,7 +23,8 @@ import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
-import { saveFileToPhotos } from '@/lib/download';
+import { saveFileToPhotos, SaveError } from '@/lib/download';
+import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
 import { editorName, finishedLabel, weekday, type Project } from '@/lib/projects';
@@ -293,6 +294,7 @@ export default function EditorProject() {
   const { profile } = useAuth();
   const { refreshProject } = useProjects();
   const { openSheet, closeSheet, toast, banner } = useOverlay();
+  const saveFailed = useSaveFailed();
   const cur = currentVersion(data);
   const { picture, videoUrl } = useMedia(cur);
   const [t, setT] = useState(3);
@@ -421,19 +423,19 @@ export default function EditorProject() {
       return;
     }
     let ok = 0;
+    let lastError: unknown = null;
     for (let i = 0; i < list.length; i++) {
-      toast(`Saving ${i + 1} of ${list.length} clips to Photos`, undefined, false);
+      toast(`Saving ${i + 1} of ${list.length}…`, undefined, false, 60000);
       try {
         await saveFileToPhotos(list[i].file_path, list[i].title ?? `clip_${i + 1}.mov`);
         ok += 1;
       } catch (e) {
-        if ((e as Error).message === 'permission') {
-          toast('Allow Photos in Settings to save clips', undefined, false);
-          return;
-        }
+        lastError = e;
+        if (e instanceof SaveError && ['permission', 'web', 'storage'].includes(e.code)) break;
       }
     }
-    toast(`Saved ${ok} clip${ok === 1 ? '' : 's'} to Photos`);
+    if (!ok && lastError) saveFailed(lastError);
+    else toast(ok === list.length ? `Saved ${ok} clip${ok === 1 ? '' : 's'} to Photos` : `Saved ${ok} of ${list.length} clips to Photos`);
   }
 
   // Same Footage / Brief and references sections as the creator's project details.

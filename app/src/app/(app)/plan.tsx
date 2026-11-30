@@ -12,11 +12,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BigButton, Tag } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space, themed } from '@/constants/brand';
-import { downloadVersion } from '@/lib/download';
+import { downloadVersion, SaveError } from '@/lib/download';
 import { gb, planOf, PLANS, useSaveProfile, useStorage, type PlanKey } from '@/lib/me';
 import type { Version } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
+import { useSaveFailed } from '@/lib/save-feedback';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 
@@ -47,6 +48,7 @@ export default function PlanScreen() {
   const { profile } = useAuth();
   const { projects } = useProjects();
   const { toast } = useOverlay();
+  const saveFailed = useSaveFailed();
   const save = useSaveProfile();
   const storage = useStorage();
   const [saving, setSaving] = useState(false);
@@ -80,20 +82,20 @@ export default function PlanScreen() {
       .map((p) => ({ p, v: ((data as Version[]) ?? []).filter((v) => v.project_id === p.id).sort((a, b) => b.number - a.number)[0] }))
       .filter((x) => x.v);
     let ok = 0;
+    let lastError: unknown = null;
     for (let i = 0; i < finals.length; i++) {
-      toast(`Saving ${i + 1} of ${finals.length} · ${finals[i].p.name}`, undefined, false);
+      toast(`Saving ${i + 1} of ${finals.length}… · ${finals[i].p.name}`, undefined, false, 60000);
       try {
         if ((await downloadVersion(finals[i].v, finals[i].p.name, () => {}).done) === 'saved') ok += 1;
       } catch (e) {
-        if ((e as Error).message === 'permission') {
-          toast('Allow Photos in Settings to save videos', undefined, false);
-          setSaving(false);
-          return;
-        }
+        lastError = e;
+        // No access / not on a phone / phone full: the rest would fail the same way.
+        if (e instanceof SaveError && ['permission', 'web', 'storage'].includes(e.code)) break;
       }
     }
     setSaving(false);
-    toast(`Saved ${ok} final${ok === 1 ? '' : 's'} to Photos`);
+    if (!ok && lastError) saveFailed(lastError);
+    else toast(ok === finals.length ? `Saved ${ok} final${ok === 1 ? '' : 's'} to Photos` : `Saved ${ok} of ${finals.length} finals to Photos`);
   }
 
 

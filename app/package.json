@@ -60,7 +60,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "sync-videos": "node scripts/sync-sample-videos.mjs"
   },
   "private": true
 }

@@ -9,13 +9,15 @@ import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 
 import { Icon } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
-import { downloadVersion, fileName } from '@/lib/download';
+import { downloadVersion, fileName, versionFile } from '@/lib/download';
 import type { Version } from '@/lib/review';
+import { useSaveFailed } from '@/lib/save-feedback';
 
 const R = 44;
 const C = 2 * Math.PI * R;
 
-export function DownloadOverlay({ version, projectName, onClose, onError }: { version: Version; projectName: string; onClose: () => void; onError: (msg: string) => void }) {
+export function DownloadOverlay({ version, projectName, onClose }: { version: Version; projectName: string; onClose: () => void }) {
+  const saveFailed = useSaveFailed();
   const [pct, setPct] = useState(0);
   const [saved, setSaved] = useState(false);
   const [task] = useState(() => downloadVersion(version, projectName, setPct));
@@ -29,15 +31,15 @@ export function DownloadOverlay({ version, projectName, onClose, onError }: { ve
         await new Promise((res) => setTimeout(res, 1100));
         if (live) onClose();
       })
-      .catch((e: Error) => {
+      .catch((e: unknown) => {
         if (!live) return;
         onClose();
-        onError(e.message === 'permission' ? 'Allow Photos in Settings to save videos' : e.message.includes('phone') ? e.message : "Couldn't save · check your connection");
+        saveFailed(e);
       });
     return () => {
       live = false;
     };
-  }, [task, onClose, onError]);
+  }, [task, onClose, saveFailed]);
 
   return (
     <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={styles.overlay}>
@@ -72,7 +74,7 @@ export function DownloadOverlay({ version, projectName, onClose, onError }: { ve
             </Svg>
             <Text style={styles.title}>Saving v{version.number} to Photos</Text>
             <Text style={styles.mono}>
-              {fileName(projectName, version.number, version.media_kind === 'image' ? 'jpg' : 'mp4')} · 1080p
+              {fileName(projectName, version.number, versionFile(version, projectName).ext)} · 1080p
             </Text>
             <Pressable
               accessibilityRole="button"

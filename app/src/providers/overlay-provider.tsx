@@ -13,13 +13,13 @@ import { Color, Font, themed } from '@/constants/brand';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 
-type Toast = { id: number; text: string; undo?: () => void; icon: boolean; ms: number };
+type Toast = { id: number; text: string; undo?: () => void; icon: boolean; ms: number; label: string };
 
 type OverlayValue = {
   openSheet: (content: ReactNode) => void;
   closeSheet: () => void;
-  /** ms: how long it stays (default 2.8 s; 5 s for a delete you can undo). */
-  toast: (text: string, undo?: () => void, icon?: boolean, ms?: number) => void;
+  /** ms: how long it stays (default 2.8 s; 5 s for a delete you can undo). label: the button's word (default "Undo"). */
+  toast: (text: string, undo?: () => void, icon?: boolean, ms?: number, label?: string) => void;
   /** Top banner (prototype #banner): slides down, tap it to open what it's about. */
   banner: (content: ReactNode, onTap: () => void) => void;
   /** Scroll the open sheet so this row sits near its top. */
@@ -57,9 +57,9 @@ export function OverlayProvider({ children }: PropsWithChildren) {
     closeTimer.current = setTimeout(() => setSheet(null), 450);
   }, []);
 
-  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = 2800) => {
+  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = 2800, label = 'Undo') => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToastItem({ id: Date.now(), text, undo, icon, ms });
+    setToastItem({ id: Date.now(), text, undo, icon, ms, label });
     toastTimer.current = setTimeout(() => setToastItem(null), ms + 360);
   }, []);
 
@@ -204,7 +204,7 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
           </Text>
           {item.undo && (
             <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={8} style={styles.undoBtn}>
-              <Text style={styles.undo}>Undo</Text>
+              <Text style={styles.undo}>{item.label}</Text>
             </Pressable>
           )}
         </View>
