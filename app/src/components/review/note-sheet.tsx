@@ -16,7 +16,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type T
 import { Avatar, Chip } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip, normaliseLink, RecordingBar } from '@/components/review/attachments';
-import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
+import { LiveCaption, transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
 import { DrawingOverlay } from '@/components/review/draw-layer';
 import { Color, Font, themed } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
@@ -70,7 +70,7 @@ export function NoteSheet({
   const project = useProject(projectId);
   const data = useReviewData(projectId);
   const { closeSheet, toast } = useOverlay();
-  const mic = useVoiceRecorder();
+  const mic = useVoiceRecorder({ live: true });
   const input = useRef<TextInputInstance>(null);
   const linkInput = useRef<TextInputInstance>(null);
 
@@ -120,15 +120,36 @@ export function NoteSheet({
     // Upload now and turn it into text; the text lands in this note for you to edit.
     setHearing(true);
     const { path, segments } = await transcribeClip(clip.uri, `${projectId}/notes`);
-    setHearing(false);
     // The clip stays attached either way (it uploads again on save if this upload failed).
     if (path) setVoice({ uri: clip.uri, path, seconds: clip.seconds });
-    const said = (segments ?? []).map((x) => x.text.trim()).join(' ').trim();
+    takeFinal(segments, () => retryText(clip.uri, path));
+  }
+
+  /** The full transcription replaces the live words; it lands in the note in white. */
+  function takeFinal(segments: { text: string }[] | null, retry: () => void) {
+    setHearing(false);
+    mic.clearLive();
+    if (segments === null) {
+      toast('Couldn’t turn this into text · tap to try again', retry, false, 8000, 'Try again');
+      return;
+    }
+    const said = segments.map((x) => x.text.trim()).join(' ').trim();
     if (!said) {
       setNotHeard(true);
       return;
     }
     setText((prev) => (prev.trim() ? `${prev.trim()} ${said}` : said));
+  }
+
+  async function retryText(uri: string, path: string | null) {
+    setHearing(true);
+    if (path) {
+      takeFinal(await transcribePath(path), () => retryText(uri, path));
+      return;
+    }
+    const again = await transcribeClip(uri, `${projectId}/notes`);
+    if (again.path) setVoice((v) => (v ? { ...v, path: again.path! } : v));
+    takeFinal(again.segments, () => retryText(uri, again.path));
   }
 
   /* ---------- picture ---------- */
@@ -262,10 +283,13 @@ export function NoteSheet({
           <View style={{ gap: 8, flex: 1, minWidth: 0 }}>
             {voice && <AudioChip uri={voice.uri} path={voice.path} seconds={voice.seconds} onRemove={() => setVoice(null)} />}
             {hearing && (
-              <View style={styles.hearing}>
-                <ActivityIndicator size="small" color={Color.violet} />
-                <Text style={styles.meta}>Turning your voice into text…</Text>
-              </View>
+              <>
+                <LiveCaption text={mic.liveText} busy={false} />
+                <View style={styles.hearing}>
+                  <ActivityIndicator size="small" color={Color.violet} />
+                  <Text style={styles.meta}>Turning your voice into text…</Text>
+                </View>
+              </>
             )}
             {notHeard && !hearing && !recording && (
               <Pressable accessibilityRole="button" onPress={startRecording} style={styles.hearing}>
@@ -283,6 +307,7 @@ export function NoteSheet({
       {recording && (
         <View style={{ marginTop: 12 }}>
           <RecordingBar seconds={mic.seconds} levels={mic.levels} onStop={stopRecording} />
+          <LiveCaption text={mic.liveText} busy={mic.liveBusy} />
         </View>
       )}
       {mic.micSheet}

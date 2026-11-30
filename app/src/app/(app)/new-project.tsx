@@ -20,7 +20,7 @@ import { NewTypeSheet } from '@/components/new-project/new-type-sheet';
 import { Icon } from '@/components/brand/icons';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { RecordingBar } from '@/components/review/attachments';
-import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
+import { LiveCaption, transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
 import { InviteSheet, PickEditorSheet, editorFullName } from '@/components/new-project/sheets';
 import { FirstCutSheet, PaymentSheet, paymentLabel } from '@/components/new-project/terms-sheets';
 import { Color, Font, Space } from '@/constants/brand';
@@ -175,7 +175,7 @@ export default function NewProjectScreen() {
   const sent = useRef(false);
   const inviteMade = useRef(false);
   const linkInput = useRef<TextInputInstance>(null);
-  const mic = useVoiceRecorder();
+  const mic = useVoiceRecorder({ live: true });
   const listening = mic.recording;
 
   const ed = person(editor).name;
@@ -389,7 +389,18 @@ export default function NewProjectScreen() {
     }
     const { path, segments } = await transcribeClip(clip.uri, `${pid}/voice`);
     if (path) await supabase.from('projects').update({ brief_audio_path: path }).eq('id', pid);
-    const said = (segments ?? []).map((x) => x.text.trim()).join(' ').trim();
+    briefFinal(segments, () => retryBrief(clip.uri, pid, path));
+  }
+
+  /** The full transcription replaces the live words and goes into the brief field (white). */
+  function briefFinal(segments: { text: string }[] | null, retry: () => void) {
+    mic.clearLive();
+    if (segments === null) {
+      setBriefVoice('idle');
+      toast('Couldn’t turn this into text · tap to try again', retry, false, 8000, 'Try again');
+      return;
+    }
+    const said = segments.map((x) => x.text.trim()).join(' ').trim();
     if (!said) {
       setBriefVoice('notHeard');
       return;
@@ -397,6 +408,17 @@ export default function NewProjectScreen() {
     // Into the brief field, where you can edit it.
     setBrief((prev) => (prev.trim() ? `${prev.trim()} ${said}` : said));
     setBriefVoice('idle');
+  }
+
+  async function retryBrief(uri: string, pid: string, path: string | null) {
+    setBriefVoice('hearing');
+    if (path) {
+      briefFinal(await transcribePath(path), () => retryBrief(uri, pid, path));
+      return;
+    }
+    const again = await transcribeClip(uri, `${pid}/voice`);
+    if (again.path) await supabase.from('projects').update({ brief_audio_path: again.path }).eq('id', pid);
+    briefFinal(again.segments, () => retryBrief(uri, pid, again.path));
   }
 
   /* ---------- Who edits? (pickEditor / setEd / shareLink) ---------- */
@@ -687,8 +709,10 @@ export default function NewProjectScreen() {
             {listening && (
               <View style={{ marginTop: 10 }}>
                 <RecordingBar seconds={mic.seconds} levels={mic.levels} onStop={voiceBrief} />
+                <LiveCaption text={mic.liveText} busy={mic.liveBusy} />
               </View>
             )}
+            {briefVoice === 'hearing' && <LiveCaption text={mic.liveText} busy={false} />}
             {briefVoice === 'hearing' && (
               <View style={styles.voiceLine}>
                 <ActivityIndicator size="small" color={Color.violet} />

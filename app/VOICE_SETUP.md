@@ -20,7 +20,30 @@ Don't paste the key anywhere else: not in the app, not in GitHub, not in chat.
    - Value: paste the key from step 1
 4. Click **Save**.
 
-## 3. That's it
+## 3. Put the two functions online (once, and again after code changes)
+
+Both live in `app/supabase/functions/`: **transcribe** (the full text with times, when you
+stop) and **transcribe-chunk** (the live words while you talk).
+
+In Terminal, in the `app` folder:
+
+```bash
+npx supabase login
+```
+
+(A browser opens: click **Authorize**. Only the first time.)
+
+```bash
+npx supabase functions deploy transcribe --project-ref tmdnakzbkwitdvxfjxpy
+```
+
+```bash
+npx supabase functions deploy transcribe-chunk --project-ref tmdnakzbkwitdvxfjxpy
+```
+
+Check: Supabase dashboard → **Edge Functions** → both names are in the list.
+
+## 4. That's it
 
 Open the app in **Expo Go** and try it:
 
@@ -28,6 +51,10 @@ Open the app in **Expo Go** and try it:
   You get one note per sentence, pinned where you said it.
 - **Voice brief:** New project → the mic next to the brief → talk → tap the mic again.
 - **Add note:** tap the video → the mic in the note → talk → stop.
+
+In **Add note** and the **voice brief**, the words appear in grey under the waveform
+while you talk (about every 3 seconds, on iPhone). When you stop, the whole recording is
+turned into text once more and the exact text replaces the grey words.
 
 English and Chinese both work.
 
