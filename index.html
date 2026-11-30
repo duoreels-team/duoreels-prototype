@@ -72,6 +72,7 @@ img{display:block}
 .mkprof{display:flex;align-items:center;gap:12px}.mkprof .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mkhead{display:flex;align-items:center;gap:12px;margin:30px 0 12px}.mkhead .tx{flex:1;display:flex;flex-direction:column}
 .num2{font:900 56px/.9 var(--disp)}
+.weblink{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;padding:2px 2px;color:var(--grey);font:500 14px var(--ui);text-align:left}.weblink span{flex:1;min-width:0}.weblink b{color:var(--violet);font-weight:600;white-space:nowrap}
 .mkme{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mkme .who{display:flex;align-items:center;gap:8px;min-width:0}.mkme .who b{font:600 15px var(--ui);white-space:nowrap}
 .mkme .meta{white-space:nowrap}
@@ -1222,12 +1223,13 @@ const edp=id=>EDP().find(x=>x.id===id);
 function edOpen(id){const p=edp(id);if(!p)return;if(id==='mr'&&p.st!=='done')return go('ed-project');go(p.st==='done'?'ed-done':'ed-proj',{id});}
 const edRow=p=>`<div class="row wrow" data-act="edOpen" data-id="${p.id}" role="button" tabindex="0"><div class="cv34 sm" style="${bg(p.img)}"><span class="cut">${mmss(p.dur)}</span></div><span class="tx"><b class="lab">${p.t}</b><div class="meta">${p.line}</div>${p.tag?`<span class="tag ${p.tag[1]}">${p.tag[0]}</span>`:''}</span>${av('M',24)}<button class="ib" style="width:30px;margin-right:-6px;color:var(--grey)" data-act="edMore" data-id="${p.id}" aria-label="More">${I('more',20)}</button></div>`;
 V['ed-home']=()=>{const E=S.ed;const L=EDP();const a1=L.filter(p=>p.tag&&p.st!=='done'),a2=L.filter(p=>!p.tag&&p.st!=='done'),done=L.filter(p=>p.st==='done');
- return {tab:'ed-home',html:`${mast('Duoreels',{web:1})}
+ return {tab:'ed-home',html:`${mast('Duoreels')}
  <div class="scroll mk-scroll" style="padding-top:111px;padding-bottom:110px"><div class="mk-blinds" aria-hidden="true"></div><div class="pad">
   ${!E.accepted?`<button class="card slide24" style="width:100%;text-align:left;padding:14px;display:flex;gap:12px;align-items:center;background:linear-gradient(120deg,#1C1C1E,#13203a)" data-act="go" data-to="join">${av('M',40)}<span class="tx" style="flex:1"><b class="lab" style="font-size:15px">Maya invited you</b><div class="meta">${E.invite.title} · $${E.invite.price} · 3 rounds</div></span>${I('chev',18)}</button>`:''}
   <div class="sec" style="margin-top:24px"><span>In progress · ${a1.length+a2.length}</span><button data-act="go" data-to="ed-all">See all ›</button></div>
   ${a1.length?`<div class="list stag">${a1.map(edRow).join('')}</div>`:''}
   ${a2.length?`<div class="list" style="margin-top:${a1.length?12:0}px">${a2.map(edRow).join('')}</div>`:''}
+  <button class="weblink" data-act="edWeb" data-id="mr">${I('laptop',18)}<span>Also on a computer · duoreels.com</span><b>Get link ›</b></button>
   <div class="sec"><span>Done · ${done.length}</span><span class="meta" style="text-transform:none;letter-spacing:0">$412 this month</span></div>
   <div class="rail">${done.map(p=>`<button data-act="edOpen" data-id="${p.id}"><div class="cv34" style="${bg(p.img)}"><span class="dur">${fmt(p.dur)}</span></div><div class="lab" style="margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.t}</div><div class="meta">${p.line}</div></button>`).join('')}</div>
   ${S.ed.webTip===false?'':''}
@@ -1503,19 +1505,18 @@ function edPlansSheet(){const k=S.edPick||'vip';
  ${EDPL.map(([id,n,pr,d])=>{const on=S.ed.plan===id||(id==='week'&&S.ed.top);return `<button class="opt ${k===id?'on':''}" data-act="edPickPlan" data-p="${id}"><span class="rad">${k===id?I('check',13,2.6):''}</span><span class="tx" style="flex:1;min-width:0"><span style="display:flex;align-items:center;gap:8px"><b class="lab" style="font-size:16px">${n}</b>${on?'<span class="tag grey" style="height:20px;font-size:13px">ON</span>':''}<span class="pr" style="margin-left:auto">${pr}</span></span><div class="meta" style="margin-top:3px">${d}</div></span></button>`}).join('')}
  <div style="margin-top:16px"><button class="btn-main" data-act="edBuy">${k==='week'?'Boost for $9.99':(S.ed.plan===k?'Keep '+(k==='vip'?'VIP':'SVIP'):'Try 7 days free')}</button></div><button class="meta" style="display:block;margin:12px auto 0;padding:6px" data-act="closeSheet">Not now</button>`);}
 const edPct=()=>Math.min(100,10+S.ed.reels*15);
-function edMarket(){const E=S.ed;const vip=E.plan!=='free';const n=E.top?71:46;const rank=E.plan==='svip'||E.top?1:14;const left=6-E.reels;const mk=INB().filter(isMk);const nu=mk.filter(m=>m.u).length;
+function edMarket(){const E=S.ed;const vip=E.plan!=='free';const n=E.top?71:46;const bars=[18,22,25,24,30,34,n];const rank=E.plan==='svip'||E.top?1:14;const left=6-E.reels;
  return {tab:'market',html:`${mast('Marketplace')}<div class="scroll mk-scroll" style="padding-top:111px;padding-bottom:110px"><div class="mk-blinds" aria-hidden="true"></div><div class="pad">
- <div class="mkprof slide24"><button data-act="go" data-to="editor" data-k="L" aria-label="Preview my page">${av('L',52)}</button><span class="tx"><b class="t17">Leo Park</b><span class="meta" style="display:flex;align-items:center;gap:6px"><i class="odot ${E.open?'':'off'}"></i>${E.open?'Open for work':'Paused'}</span></span><button class="chip" data-act="go" data-to="ed-page" style="height:34px">${I('pen',14)}Edit page</button></div>
- <div class="mkhead"><b class="num2">${mk.length}</b><span class="tx"><b class="t17">creators reached out</b><span class="meta">${nu?nu+' new · reply within a day to rank higher':'All caught up'}</span></span><button class="mlink" data-act="go" data-to="mkinbox">All ${I('chev',16)}</button></div>
- <div class="list stag">${mk.slice(0,3).map(mrow).join('')||'<div class="empty">No messages yet. A full page gets 3× more.</div>'}</div>
- <div class="sec" style="margin-top:28px"><span>This week</span><button data-act="edViewed">Who viewed you ›</button></div>
- <div class="kpis" style="margin-top:0;border-top:0;padding-top:0">${[[n,'saw you','edViewed'],['5','saved you','edViewed'],[mk.length,'messaged','edInvites'],['2','hired you','edHired']].map(([v,l,a])=>`<button data-act="${a}"><b>${v}</b><span>${l}</span></button>`).join('')}</div>
+ <div class="mkme slide24"><button class="who" data-act="go" data-to="ed-page">${av('L',28)}<b>Leo Park</b><i class="odot ${E.open?'':'off'}"></i><span class="meta">${E.open?'Open for work':'Paused'}</span></button><button class="mlink" data-act="go" data-to="ed-page">Edit page ${I('chev',16)}</button></div>
+ <button class="edhero big" data-act="edViewed"><span class="tx"><span class="num">${n}</span><b class="t17">creators saw you this week</b><span class="meta">Up ${n-34} from last week${E.top?' · top for 7 days':''}</span></span><span class="spark7">${bars.map(h=>`<i style="height:${Math.round(h/n*100)}%"></i>`).join('')}</span></button>
+ <div class="kpis">${[['2','invites','edInvites'],['5','saved you','edViewed'],['#'+rank,'in Vlog search','edRank']].map(([v,l,a])=>`<button data-act="${a}"><b>${v}</b><span>${l}</span></button>`).join('')}</div>
  ${left>0?`<button class="pagebar" data-act="go" data-to="ed-page"><span class="pt"><span>Add ${left} reel${left>1?'s':''} to finish your page</span><span>${edPct()}% ${I('chev',14)}</span></span><span class="prog"><i style="width:${edPct()}%"></i></span></button>`:''}
  <div class="sec" style="margin-top:30px"><span>Get seen more</span></div>
  ${vip?`<button class="vipcard" data-act="edPlans" data-p="${E.plan}"><div class="vh"><span class="crownc">${I('crown',18)}</span><b>EDITOR ${E.plan.toUpperCase()}</b><span class="mlink">Plan ${I('chev',16)}</span></div><div class="meta" style="margin-top:10px">Renews 12.30 · fee ${E.plan==='svip'?3:5}% on new clients · you can see who viewed you</div></button>`
  :`<div class="vipcard"><div class="vh"><span class="crownc">${I('crown',18)}</span><b>EDITOR VIP</b><span class="meta">from $29 / mo</span></div>${['Fee on new clients 10% → 5%','See which creators viewed you','AI to-do list from every note'].map(t=>`<div class="bul">${I('check',16,2.2)}${t}</div>`).join('')}<button class="btn-main" style="margin-top:16px" data-act="edPlans" data-p="vip">See plans</button></div>`}
  <div class="list" style="margin-top:12px">
   <button class="row" data-act="edPlans" data-p="week">${I('bolt',22)}<span class="tx"><b class="lab" style="font-size:15px">Top for 7 days${E.top?' · on':''}</b><div class="meta">Show first when a brief matches you · $9.99</div></span>${I('chev',18)}</button>
+  <button class="row" data-act="edViewed"><span class="avs ${vip?'':'blur3'}">${['M','A','R'].map(k=>av(k,24)).join('')}</span><span class="tx"><b class="lab" style="font-size:15px">Who viewed you</b><div class="meta">${vip?'Maya, Ava and '+(n-2)+' more':'With Editor VIP'}</div></span>${vip?I('chev',18):I('lock',18)}</button>
   <button class="row" data-act="edInviteFriends">${I('people',22)}<span class="tx"><b class="lab" style="font-size:15px">Invite editor friends</b><div class="meta">You both get a month of Editor VIP</div></span>${I('chev',18)}</button>
  </div>
  <p class="meta" style="margin:14px 2px 0">Fee only on clients who find you here. Clients you bring: 0%.</p></div></div>`};}
