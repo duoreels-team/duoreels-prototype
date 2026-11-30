@@ -16,10 +16,12 @@ import { SearchBar } from '@/components/brand/search-bar';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/components/brand/icons';
 import { StripeHeader } from '@/components/brand/stripe-header';
+import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
 import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { useOverlay } from '@/providers/overlay-provider';
+import { useViewRole } from '@/providers/view-role';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 const slideIn = (i: number) =>
@@ -30,7 +32,13 @@ const slideIn = (i: number) =>
     .duration(550)
     .delay(i * 40);
 
-export default function MarketplaceScreen() {
+/** Editor view: your own marketplace page (prototype edMarket); the creator tab is unchanged. */
+export default function MarketTab() {
+  const { role } = useViewRole();
+  return role === 'editor' ? <EdMarket /> : <MarketplaceScreen />;
+}
+
+function MarketplaceScreen() {
   const insets = useSafeAreaInsets();
   const market = useMarket();
   const { profile } = useAuth();

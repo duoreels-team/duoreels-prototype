@@ -20,6 +20,7 @@ import { DButton, DecisionBar } from '@/components/review/bars';
 import { FocusRow, PinChooser } from '@/components/review/note-sheets';
 import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
+import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
@@ -541,6 +542,7 @@ export default function EditorProject() {
             </Text>
           </View>
         </View>
+        <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p} />)} />
         <IconButton name="dl" size={22} label="Download footage" onPress={saveFootage} />
         <IconButton name="more" label="Project details" onPress={detailsSheet} />
       </View>

@@ -1,6 +1,8 @@
 /**
  * Payments and earnings (prototype V.payments), from your real projects:
  * this month, waiting on approval, history (tap → receipt), Pay with.
+ * Editor view (2edde01): the creator's avatar on history, Get paid to (bank sheet) and
+ * the editor fee line instead of Pay with.
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,27 +12,53 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
+import { edStyles, List, Row } from '@/components/editor/ed-bits';
 import { Color, Font, Space } from '@/constants/brand';
+import { edFee, useEd } from '@/lib/ed-state';
 import { moneySummary, usd } from '@/lib/me';
 import { shortDate } from '@/lib/review';
+import { useAuth } from '@/providers/auth-provider';
+import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
+import { useViewRole } from '@/providers/view-role';
 
 export default function PaymentsScreen() {
   const insets = useSafeAreaInsets();
   const { projects } = useProjects();
   const m = moneySummary(projects);
   const split = projects.find((p) => p.price && !p.is_sample)?.upfront_percent ?? 50;
+  const editorView = useViewRole().role === 'editor';
+  const ed = useEd();
+  const { profile } = useAuth();
+  const { openSheet, closeSheet } = useOverlay();
+  const creator = profile?.name || 'the creator';
+
+  /* prototype edBank */
+  function bankSheet() {
+    openSheet(
+      <View>
+        <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 12 }]}>Get paid to</Text>
+        <List inSheet>
+          <Row first icon="money" title="Bank account ·· 4821" sub="Default · 2 days" right={<Icon name="check" size={18} />} chevron={false} onPress={closeSheet} />
+          <Row icon="money" title="PayPal" sub="Same day · 1% fee" chevron={false} onPress={closeSheet} />
+        </List>
+        <View style={{ height: 12 }} />
+      </View>,
+    );
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title="Payments and earnings" sub={split === 50 ? 'Half up front, half on approval' : `${split}% up front, ${100 - split}% on approval`} />
+      <PageTop title="Payments and earnings" sub={editorView ? 'Paid per round' : split === 50 ? 'Half up front, half on approval' : `${split}% up front, ${100 - split}% on approval`} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={[styles.card, { padding: 16, marginTop: 4 }]}>
           <Text style={styles.meta}>This month</Text>
           <Text style={styles.big}>{usd(m.paidThisMonth)}</Text>
           <Text style={styles.meta}>
-            {usd(m.waitingAmount)} waiting on your approval · {m.waitingCount} project{m.waitingCount === 1 ? '' : 's'}
+            {editorView
+              ? `${usd(m.waitingAmount)} on its way · ${m.waitingCount} project${m.waitingCount === 1 ? '' : 's'} waiting on approval`
+              : `${usd(m.waitingAmount)} waiting on your approval · ${m.waitingCount} project${m.waitingCount === 1 ? '' : 's'}`}
           </Text>
         </View>
 
@@ -39,7 +67,7 @@ export default function PaymentsScreen() {
           {m.list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>Nothing paid yet. Payments show up here when a project starts.</Text>}
           {m.list.map((x, i) => (
             <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/payment/[id]', params: { id: x.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
-              <Avatar k={x.editorKey} size={32} />
+              <Avatar k={editorView ? 'M' : x.editorKey} size={32} />
               <View style={styles.flex}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {x.project.name}
@@ -54,6 +82,21 @@ export default function PaymentsScreen() {
           ))}
         </View>
 
+        {editorView ? (
+          <>
+            <Text style={styles.sec}>GET PAID TO</Text>
+            <Pressable accessibilityRole="button" onPress={bankSheet} style={({ pressed }) => [styles.card, styles.row, pressed && styles.rowPressed]}>
+              <Icon name="money" size={22} />
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>Bank account ·· 4821</Text>
+                <Text style={styles.meta}>Arrives 2 days after {creator} approves</Text>
+              </View>
+              <Icon name="chev" size={18} />
+            </Pressable>
+            <Text style={[styles.meta, { marginTop: 14 }]}>Paid per round, the moment it is approved. Fee on new clients from the marketplace: {edFee(ed)}%. Clients you bring: 0%.</Text>
+          </>
+        ) : (
+          <>
         <Text style={styles.sec}>PAY WITH</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push('/pay-with')} style={({ pressed }) => [styles.card, styles.row, pressed && styles.rowPressed]}>
           <Icon name="money" size={22} />
@@ -64,6 +107,8 @@ export default function PaymentsScreen() {
           <Icon name="chev" size={18} />
         </Pressable>
         <Text style={[styles.meta, { marginTop: 14 }]}>Duoreels holds the money and releases it the moment a round is approved. Service fee 5%.</Text>
+          </>
+        )}
       </ScrollView>
     </View>
   );

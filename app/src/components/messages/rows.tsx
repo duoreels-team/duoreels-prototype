@@ -12,8 +12,9 @@ import type { Chat } from '@/lib/chats';
 import { person } from '@/lib/people';
 import { EDITOR_LAST, inboxTime } from '@/lib/review';
 
-export function ChatRow({ chat: c, first, onPress }: { chat: Chat; first: boolean; onPress: () => void }) {
-  const last = EDITOR_LAST[c.k];
+/** lastName / time: the editor view's demo inbox (ed-state ED_INBOX) gives its own surname and time. */
+export function ChatRow({ chat: c, first, onPress, lastName, time }: { chat: Chat; first: boolean; onPress: () => void; lastName?: string; time?: string }) {
+  const last = lastName ?? EDITOR_LAST[c.k];
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.mrow, !first && styles.line, pressed && styles.pressed]}>
       <Avatar k={c.k} size={44} />
@@ -34,7 +35,7 @@ export function ChatRow({ chat: c, first, onPress }: { chat: Chat; first: boolea
         </Text>
       </View>
       <View style={styles.mr}>
-        <Text style={styles.mtime}>{inboxTime(c.last.created_at)}</Text>
+        <Text style={styles.mtime}>{time ?? inboxTime(c.last.created_at)}</Text>
         <View style={[styles.dot, !c.unread && { opacity: 0 }]} />
       </View>
     </Pressable>

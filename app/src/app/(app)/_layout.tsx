@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { Color } from '@/constants/brand';
+import { useWebOpen } from '@/lib/web-open';
 import { OverlayProvider } from '@/providers/overlay-provider';
 import { ProjectsProvider } from '@/providers/projects-provider';
 import { ViewRoleProvider, useViewRole } from '@/providers/view-role';
@@ -9,6 +10,7 @@ import { ViewRoleProvider, useViewRole } from '@/providers/view-role';
 const NO_SWIPE_BACK = { gestureEnabled: false, fullScreenGestureEnabled: false } as const;
 
 export default function SignedInLayout() {
+  useWebOpen();
   return (
     <ProjectsProvider>
       <ViewRoleProvider>
@@ -49,6 +51,11 @@ function Screens() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="join/[invite]" />
           <Stack.Screen name="ed-project/[id]" options={NO_SWIPE_BACK} />
+          <Stack.Screen name="ed-all" />
+          <Stack.Screen name="ed-proj/[id]" />
+          <Stack.Screen name="ed-brief/[id]" />
+          <Stack.Screen name="ed-done/[id]" />
+          <Stack.Screen name="ed-page" />
           <Stack.Screen name="soon" />
         </Stack>
   );

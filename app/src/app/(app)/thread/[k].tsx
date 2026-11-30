@@ -1,5 +1,7 @@
 /**
  * Chat with an editor (prototype V.thread): bubbles, send, the demo editor answers.
+ * Editor view (2edde01): the demo chat with a creator (ED_THREAD / ED_INBOX), kept on
+ * this phone only, with the editor-side demo reply.
  */
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -11,36 +13,56 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, themed } from '@/constants/brand';
+import { edFullName } from '@/lib/ed-inbox';
+import { ED_INBOX, ED_REPLY, ED_THREAD, setEd } from '@/lib/ed-state';
 import { person } from '@/lib/people';
 import { editorFull, type Message } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useOverlay } from '@/providers/overlay-provider';
+import { useViewRole } from '@/providers/view-role';
 
 const AUTO_REPLY = 'Sounds good! Send me the brief and I can start Friday.';
 // Leo, Sara, Jon… aren't real people yet, so they answer with the prototype's demo reply.
 const DEMO_EDITORS = ['L', 'S', 'J', 'F', 'K', 'D'];
 
+/** Editor view: the seeded chat (prototype msgs.M), else that person's inbox lines. */
+function edSeed(k: string): Message[] {
+  const seed = ED_THREAD[k] ?? ED_INBOX.filter((m) => m.by === k).map((m) => ({ me: false, t: m.t }));
+  return seed.map((x, i) => ({ id: `ed-${k}-${i}`, editor_key: k, from_me: x.me, body: x.t, created_at: '' }));
+}
+
 export default function ThreadScreen() {
   const { k = 'L' } = useLocalSearchParams<{ k: string }>();
   const insets = useSafeAreaInsets();
   const { toast } = useOverlay();
-  const [msgs, setMsgs] = useState<Message[]>([]);
+  const editorView = useViewRole().role === 'editor';
+  const [msgs, setMsgs] = useState<Message[]>(() => (editorView ? edSeed(k) : []));
   const [text, setText] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
+    if (editorView) {
+      setEd((s) => ({ read: { ...s.read, [k]: true } }));
+      return;
+    }
     supabase
       .from('messages')
       .select('id, editor_key, from_me, body, created_at')
       .eq('editor_key', k)
       .order('created_at')
       .then(({ data }) => setMsgs((data as Message[]) ?? []));
-  }, [k]);
+  }, [k, editorView]);
 
   async function send() {
     const v = text.trim();
     if (!v) return;
     setText('');
+    if (editorView) {
+      // Demo chat: stays on this phone; the creator answers with the prototype's line.
+      setMsgs((m) => [...m, { id: `ed-me-${Date.now()}`, editor_key: k, from_me: true, body: v, created_at: '' }]);
+      setTimeout(() => setMsgs((m) => [...m, { id: `ed-re-${Date.now()}`, editor_key: k, from_me: false, body: ED_REPLY, created_at: '' }]), 1400);
+      return;
+    }
     const { data, error } = await supabase.from('messages').insert({ editor_key: k, from_me: true, body: v }).select('id, editor_key, from_me, body, created_at').single();
     if (error || !data) {
       setText(v);
@@ -58,7 +80,7 @@ export default function ThreadScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title={editorFull(k)} sub="Usually replies in 1–2 h" subAvatar={k} />
+      <PageTop title={editorView ? edFullName(k) : editorFull(k)} sub="Usually replies in 1–2 h" subAvatar={k} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {msgs.map((m) => (
@@ -66,7 +88,7 @@ export default function ThreadScreen() {
               <Animated.View entering={ZoomIn.duration(350)} style={[styles.bubble, m.from_me ? styles.me : styles.them]}>
                 <Text style={[styles.bubbleText, m.from_me && { color: Color.black }]}>{m.body}</Text>
               </Animated.View>
-              {!m.from_me && m.body === AUTO_REPLY && <Text style={styles.demo}>Demo reply</Text>}
+              {!m.from_me && (editorView ? m.body === ED_REPLY && m.id.startsWith('ed-re-') : m.body === AUTO_REPLY) && <Text style={styles.demo}>Demo reply</Text>}
             </View>
           ))}
         </ScrollView>

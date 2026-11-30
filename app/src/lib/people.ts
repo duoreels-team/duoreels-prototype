@@ -10,6 +10,10 @@ export const PEOPLE = {
   K: { name: 'Kai', last: '', color: '#C08BFF' },
   S: { name: 'Sara', last: 'Kim', color: '#2EC4B6' },
   D: { name: 'Dani', last: '', color: '#2EC4B6' },
+  // Creators who find the editor in the marketplace (prototype 2edde01).
+  A: { name: 'Ava', last: 'Brooks', color: '#FF9A4D' },
+  R: { name: 'Rina', last: 'Sato', color: '#C08BFF' },
+  T: { name: 'Tess', last: 'Ng', color: '#2EC4B6' },
 } as const;
 
 export type PersonKey = keyof typeof PEOPLE;

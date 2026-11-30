@@ -4,6 +4,7 @@
  * on the right (violet dot when something is unread). In the editor view everything
  * violet turns blue and a small EDITOR tag sits after the title (2c6a4bd). It stays fixed; once you scroll it
  * turns into the soft top blur (.fixedtop.glass).
+ * web: a laptop button left of Messages that opens "Work on a computer" (editor home, 5abbea3).
  */
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,13 +15,16 @@ import Animated, { useAnimatedStyle, withTiming, type SharedValue } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton, Tag } from '@/components/brand/bits';
+import { WebSheet } from '@/components/editor/web-sheet';
 import { Color, Font, themed } from '@/constants/brand';
+import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
 
 export const MAST = 64;
 
-export function Masthead({ title, glass, right }: { title?: string; glass: SharedValue<number>; right?: ReactNode }) {
+export function Masthead({ title, glass, right, web }: { title?: string; glass: SharedValue<number>; right?: ReactNode; web?: boolean }) {
+  const { openSheet } = useOverlay();
   const insets = useSafeAreaInsets();
   const { activity, projects } = useProjects();
   const { role } = useViewRole();
@@ -39,6 +43,7 @@ export function Masthead({ title, glass, right }: { title?: string; glass: Share
           {title && role === 'editor' ? <Tag label="Editor" tone="violet" height={20} style={styles.roleTag} /> : null}
         </View>
         {right}
+        {web && <IconButton name="laptop" label="Open on a computer" onPress={() => openSheet(<WebSheet />)} />}
         <IconButton name="chat" label="Messages" onPress={() => router.push('/activity')}>
           {unread && <View style={styles.dot} />}
         </IconButton>

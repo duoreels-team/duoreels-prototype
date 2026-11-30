@@ -14,6 +14,10 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } 
 import { MainButton } from '@/components/brand/ui';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
+import { captureWebOpen } from '@/lib/web-open';
+
+// Web: remember "?open=…" before the sign-in redirect drops it.
+captureWebOpen();
 
 SplashScreen.preventAutoHideAsync();
 

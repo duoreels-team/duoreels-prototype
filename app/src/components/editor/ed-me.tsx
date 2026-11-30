@@ -1,0 +1,140 @@
+/**
+ * Editor view · Me (prototype edMe, 2edde01): same layout as the creator Me — photo with
+ * a pencil badge, "Leo" + Switch account, Editor · Los Angeles — then the editor plan card
+ * (plan, page done, fee on new clients), Payouts, My page, Packages, Work on a computer,
+ * Notifications, Sign out. Switch account / sign out / notifications come from Me.
+ */
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Avatar, Chip, Toggle } from '@/components/brand/bits';
+import { Icon } from '@/components/brand/icons';
+import { MAST, Masthead } from '@/components/brand/masthead';
+import { StripeHeader } from '@/components/brand/stripe-header';
+import { List, Row } from '@/components/editor/ed-bits';
+import { EdPlansSheet } from '@/components/editor/ed-plans';
+import { WebSheet } from '@/components/editor/web-sheet';
+import { Color, Font, Space, themed } from '@/constants/brand';
+import { edFee, edPct, useEd } from '@/lib/ed-state';
+import { useOverlay } from '@/providers/overlay-provider';
+
+const slide = new Keyframe({
+  0: { opacity: 0, transform: [{ translateX: -44 }, { translateY: 20 }] },
+  100: { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }], easing: Easing.bezier(0.2, 0.8, 0.2, 1) },
+}).duration(550);
+
+export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwitchAccount: () => void; onSignOut: () => void; notifyOn: boolean; onNotify: (on: boolean) => void }) {
+  const insets = useSafeAreaInsets();
+  const glass = useSharedValue(0);
+  const ed = useEd();
+  const { openSheet, toast } = useOverlay();
+  const vip = ed.plan !== 'free';
+  const pct = edPct(ed);
+
+  return (
+    <View style={styles.screen}>
+      <StatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + MAST, paddingBottom: 110 }}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
+          if (glass.get() !== on) glass.set(on);
+        }}>
+        <StripeHeader />
+        <View style={styles.pad}>
+          <Animated.View entering={slide} style={styles.head}>
+            {/* prototype edPhoto: Leo is a demo editor, so this only confirms */}
+            <Pressable accessibilityRole="button" accessibilityLabel="Change photo" onPress={() => toast('Photo updated')} hitSlop={6} style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
+              <Avatar k="L" size={64} />
+              <View style={styles.pencil}>
+                <Icon name="pen" size={13} strokeWidth={1.9} />
+              </View>
+            </Pressable>
+            <View style={styles.flex}>
+              <View style={styles.nameRow}>
+                <Text style={styles.t28} numberOfLines={1}>
+                  Leo
+                </Text>
+                <Chip label="Switch account" height={26} onPress={onSwitchAccount} style={{ paddingHorizontal: 12 }} />
+              </View>
+              <Text style={styles.meta}>Editor · Los Angeles</Text>
+            </View>
+          </Animated.View>
+
+          {/* .mecard */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Plan"
+            onPress={() => openSheet(<EdPlansSheet pick={ed.plan === 'svip' ? 'svip' : 'vip'} />)}
+            style={({ pressed }) => [styles.mecard, pressed && { opacity: 0.7 }]}>
+            <View style={styles.mtop}>
+              <View style={styles.flex}>
+                <Text style={styles.tier}>{vip ? `EDITOR ${ed.plan.toUpperCase()}` : 'FREE'}</Text>
+                <Text style={styles.meta}>{vip ? 'Renews 12.30' : 'Editor VIP from $29 / mo'}</Text>
+              </View>
+              <View style={styles.mlink}>
+                <Text style={styles.mlinkText}>Plan</Text>
+                <Icon name="chev" size={16} color={Color.violet} />
+              </View>
+            </View>
+            <View style={styles.mrow}>
+              <Text style={styles.meta}>My page</Text>
+              <Text style={styles.meta}>
+                <Text style={styles.mb}>{pct}%</Text> done
+              </Text>
+            </View>
+            <View style={styles.bar}>
+              <View style={[styles.barFill, { width: `${pct}%` }]} />
+            </View>
+            <View style={[styles.mrow, { marginTop: 12, marginBottom: 0 }]}>
+              <Text style={styles.meta}>Fee on new clients</Text>
+              <Text style={[styles.meta, styles.mb]}>{edFee(ed)}%</Text>
+            </View>
+          </Pressable>
+
+          <List style={{ marginTop: 24 }}>
+            <Row first title="Payouts and earnings" sub="$37.50 on its way · arrives 12.1" right={<Text style={styles.money}>$412</Text>} onPress={() => router.push('/payments')} />
+            <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
+            <Row title="Packages and prices" sub={ed.pk.map((x) => `${x[0]} $${x[2]}`).join(' · ')} onPress={() => router.push('/ed-page')} />
+            <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />
+            <Row title="Notifications" sub="Notes, approvals, payouts" right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
+          </List>
+
+          <Pressable accessibilityRole="button" onPress={onSignOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>
+            <Text style={styles.signOutText}>Sign out</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+      <Masthead glass={glass} />
+    </View>
+  );
+}
+
+const styles = themed(() =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: Color.black },
+    pad: { paddingHorizontal: Space.screenEdge },
+    flex: { flex: 1, minWidth: 0 },
+    head: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+    pencil: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: Color.control, borderWidth: 3, borderColor: Color.black, alignItems: 'center', justifyContent: 'center' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+    t28: { fontFamily: Font.bold, fontSize: 28, lineHeight: 32, color: Color.white },
+    meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
+    mecard: { marginTop: 22, padding: 16, borderRadius: 12, backgroundColor: Color.surface },
+    mtop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+    tier: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, letterSpacing: 0.7, color: Color.white },
+    mlink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    mlinkText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
+    mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    mb: { fontFamily: Font.semibold, color: Color.white },
+    bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden' },
+    barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
+    money: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, color: Color.white },
+    signOut: { marginTop: 24, paddingVertical: 14 },
+    signOutText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.text2, textAlign: 'center' },
+  }),
+);

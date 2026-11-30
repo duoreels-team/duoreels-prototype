@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
+import { EdMe } from '@/components/editor/ed-me';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useMarket } from '@/lib/market';
@@ -196,6 +197,9 @@ export default function MeScreen() {
     const err = await save({ notify_on: on });
     if (err) toast(err);
   }
+
+  // Editor view: the editor's own Me (prototype edMe); switch account, sign out, notifications stay real.
+  if (editorView) return <EdMe onSwitchAccount={accountsSheet} onSignOut={signOut} notifyOn={profile?.notify_on ?? true} onNotify={toggleNotify} />;
 
   const credits = plan === 'svip' ? 'Unlimited' : String(profile?.ai_credits ?? P.credits ?? 0);
   const used = storage.total / 1e9;

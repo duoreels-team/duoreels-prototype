@@ -2,6 +2,8 @@
  * Messages (prototype V.activity, 2c64f23), Messenger style: big MESSAGES title, one
  * search bar, All / Unread chips, the Marketplace folder (editors you only asked about),
  * your chats (newest first, tap = open the chat), and a quiet "Project updates" link.
+ * Editor view (prototype INB / isMk, 2edde01): the demo editor inbox — chats with your
+ * creator, and creators who asked about you in the Marketplace folder.
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -18,8 +20,11 @@ import { PageTop } from '@/components/brand/top-bar';
 import { ChatRow, FolderRow } from '@/components/messages/rows';
 import { Color, Font, Space } from '@/constants/brand';
 import { openChat, useChats } from '@/lib/chats';
+import { edChat, edFullName, ED_LAST, edUnread, openEdChat } from '@/lib/ed-inbox';
+import { ED_ACTIVITY, ED_INBOX, useEd } from '@/lib/ed-state';
 import { person } from '@/lib/people';
 import { useProjects } from '@/providers/projects-provider';
+import { useViewRole } from '@/providers/view-role';
 
 const slideIn = (i: number) =>
   new Keyframe({
@@ -35,6 +40,8 @@ export default function MessagesScreen() {
   const { loading, chats } = useChats(projects, activity);
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [q, setQ] = useState('');
+  const editorView = useViewRole().role === 'editor';
+  const ed = useEd();
 
   useEffect(() => {
     reloadActivity();
@@ -44,6 +51,15 @@ export default function MessagesScreen() {
   const mk = chats.filter((c) => !c.hired);
   const updates = activity.filter((a) => a.action !== 'thread' && a.unread).length;
   const needle = q.trim().toLowerCase();
+
+  // Editor view: the demo inbox (every chat with the creator stays a row, like the prototype).
+  const edMine = ED_INBOX.map((m, i) => ({ m, i })).filter(({ m }) => !m.mk);
+  const edMk = ED_INBOX.filter((m) => m.mk);
+  const edList = edMine
+    .filter(({ m }) => tab === 'all' || edUnread(m, ed))
+    .filter(({ m }) => !needle || `${edFullName(m.by)} ${m.proj ?? ''} ${m.t}`.toLowerCase().includes(needle));
+  const edUpdates = ED_ACTIVITY.filter((a) => a.unread).length;
+
   const list = mine
     .filter((c) => tab === 'all' || c.unread)
     .filter((c) => !needle || `${person(c.k).name} ${c.project ?? ''} ${c.last.body}`.toLowerCase().includes(needle));
@@ -59,21 +75,31 @@ export default function MessagesScreen() {
           <SearchBar value={q} onChange={setQ} placeholder="Search people and projects" />
           <View style={styles.chips}>
             <Chip label="All" on={tab === 'all'} onPress={() => setTab('all')} />
-            <Chip label={`Unread · ${mine.filter((c) => c.unread).length}`} on={tab === 'unread'} onPress={() => setTab('unread')} />
+            <Chip label={`Unread · ${editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : mine.filter((c) => c.unread).length}`} on={tab === 'unread'} onPress={() => setTab('unread')} />
           </View>
 
           <View style={[styles.list, { marginTop: 14 }]}>
             <FolderRow
               icon="bag"
               title="Marketplace"
-              sub={mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
-              count={mk.filter((c) => c.unread).length}
+              sub={editorView ? `${edMk.length} creators asked about you` : mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
+              count={editorView ? edMk.filter((m) => edUnread(m, ed)).length : mk.filter((c) => c.unread).length}
               onPress={() => router.push('/mkinbox')}
             />
           </View>
 
           <View style={[styles.list, { marginTop: 12 }]}>
-            {loading ? (
+            {editorView ? (
+              edList.length ? (
+                edList.map(({ m, i }, j) => (
+                  <Animated.View key={i} entering={slideIn(j)}>
+                    <ChatRow chat={edChat(m, i, ed)} first={j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />
+                  </Animated.View>
+                ))
+              ) : (
+                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : 'No chats match.'}</Text>
+              )
+            ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
             ) : list.length ? (
               list.map((c, i) => (
@@ -88,7 +114,7 @@ export default function MessagesScreen() {
 
           <Pressable accessibilityRole="button" onPress={() => router.push('/updates')} style={({ pressed }) => [styles.updrow, pressed && { opacity: 0.6 }]}>
             <Icon name="bell" size={16} color={Color.meta} />
-            <Text style={styles.updText}>Project updates{updates ? ` · ${updates} new` : ''}</Text>
+            <Text style={styles.updText}>Project updates{(editorView ? edUpdates : updates) ? ` · ${editorView ? edUpdates : updates} new` : ''}</Text>
             <Icon name="chev" size={14} color={Color.meta} />
           </Pressable>
         </View>
