@@ -31,6 +31,10 @@ img{display:block}
 #map .sim{border:1px dashed #3a3a42;margin-top:6px}
 @media (max-width:820px){#map{display:none}#stage{padding:0}}
 /* ---------- phone ---------- */
+
+#phone.ed{--violet:#3D8BFF;--stripe:#14284A}
+#phone.ed .tag.violet,#phone.ed .tag.green{background:#3D8BFF}
+.roletag{display:inline-flex;align-items:center;height:20px;padding:0 9px;margin-left:10px;vertical-align:middle;font:900 13px var(--disp);letter-spacing:.06em;color:#000;background:#3D8BFF;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 #phone{position:relative;width:390px;height:844px;background:#000;border-radius:54px;overflow:hidden;overflow:clip;transform-origin:center center;box-shadow:0 0 0 10px #18181B,0 0 0 11px #2a2a2f,0 40px 120px rgba(105,41,212,.25);flex:none}
 @media (max-width:500px){#phone{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}}
 .sbar{position:absolute;top:0;left:0;right:0;height:47px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 34px;z-index:60;pointer-events:none;font:600 16px var(--ui)}
@@ -176,18 +180,19 @@ textarea.field{resize:none;min-height:92px;line-height:1.45}
 #sheet-host.open .backdrop{opacity:1}
 #sheet-host.open .sheet{transform:none}
 /* toast drops from the top (under the status bar) so it never covers the tool bar */
-#toast-host{position:absolute;top:54px;left:16px;right:16px;z-index:90;display:flex;justify-content:center;pointer-events:none}
+#toast-host{position:absolute;top:52px;left:8px;right:8px;z-index:90;display:flex;justify-content:center;pointer-events:none}
 .toast{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--control);color:var(--white);font:600 15px/1.3 var(--ui);pointer-events:auto;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:toastIn .45s var(--ease) both;cursor:pointer}
 .toast>span:not(.check){flex:1;min-width:0;padding:6px 0}
 .toast:not(:has(button)){padding-right:16px}
 .toast .check{width:24px;height:24px}
 .toast button{flex:none;height:36px;padding:0 14px;border-radius:999px;background:var(--control);color:var(--violet);font:600 15px var(--ui)}
 .toast.out{animation:toastOut .3s ease both}
-.toast,#banner .in{background:rgba(24,24,27,.86)!important;backdrop-filter:blur(24px) saturate(170%)!important;-webkit-backdrop-filter:blur(24px) saturate(170%)!important;border:0!important;border-radius:16px!important;box-shadow:0 14px 40px rgba(0,0,0,.55)!important}
-.toast .check{width:26px;height:22px;border-radius:3px;background:var(--violet);transform:skewX(-14deg);color:#000}
-.toast .check svg{transform:skewX(14deg)}
+.toast,#banner .in{background:rgba(44,44,50,.55)!important;backdrop-filter:blur(30px) saturate(180%)!important;-webkit-backdrop-filter:blur(30px) saturate(180%)!important;border:.5px solid rgba(255,255,255,.12)!important;border-radius:22px!important;box-shadow:0 10px 30px rgba(0,0,0,.35)!important;min-height:56px}
+.toast .check{width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--violet) 22%,transparent);color:var(--violet);transform:none;flex:none}
+.toast .check svg{transform:none}
 .toast button{position:relative;isolation:isolate;background:transparent!important;border-radius:0!important;color:#fff!important;font:600 14px var(--ui)!important;height:32px!important;padding:0 14px!important}
-.toast button::before{content:"";position:absolute;inset:0;z-index:-1;border:1px solid #4a4a52;border-radius:3px;transform:skewX(-14deg)}
+.toast button::before{display:none}
+.toast button{color:var(--violet)!important;font-weight:600!important}
 #banner .in{position:relative;overflow:hidden;padding-left:16px!important}
 @keyframes toastIn{from{opacity:0;transform:translateY(-120%)}to{opacity:1;transform:none}}
 @keyframes toastOut{to{opacity:0;transform:translateY(-120%)}}
@@ -557,7 +562,7 @@ textarea.field{resize:none;min-height:92px;line-height:1.45}
 /* marketplace header: Blinds photo, fades out under the title */
 .mk-scroll{position:relative}
 .mk-scroll>.pad{position:relative;z-index:1}
-.mk-blinds{position:absolute;left:0;right:0;top:0;height:240px;pointer-events:none;opacity:.62;filter:blur(2px);background:repeating-linear-gradient(65deg,#2B2150 0 37px,transparent 37px 77px);-webkit-mask-image:linear-gradient(to bottom,#000 0px,#000 150px,transparent 240px);mask-image:linear-gradient(to bottom,#000 0px,#000 150px,transparent 240px)}
+.mk-blinds{position:absolute;left:0;right:0;top:0;height:240px;pointer-events:none;opacity:.62;filter:blur(2px);background:repeating-linear-gradient(65deg,var(--stripe,#2B2150) 0 37px,transparent 37px 77px);-webkit-mask-image:linear-gradient(to bottom,#000 0px,#000 150px,transparent 240px);mask-image:linear-gradient(to bottom,#000 0px,#000 150px,transparent 240px)}
 </style>
 </head>
 <body>
@@ -725,6 +730,7 @@ const stack=[]; let curEl=null; let cleanup=null;
 const TABS=['home','market','me','ed-home'];
 function render(name,params={}){ return V[name](params||{}); }
 function mount(entry,how){
+  {const ph=$('#phone');if(ph)ph.classList.toggle('ed',S&&S.role==='editor');}
   const host=$('#views'); const out=curEl;
   if(cleanup){try{cleanup()}catch(e){} cleanup=null;}
   const r=render(entry.name,entry.params);
@@ -764,7 +770,8 @@ function closeSheet(instant){ const host=$('#sheet-host'); if(!host.classList.co
 function toast(text,undo,icon=true){
   const host=$('#toast-host'); host.innerHTML='';
   const t=document.createElement('div'); t.className='toast';
-  t.innerHTML=`${icon?`<span class="check">${I('check',14,2.6)}</span>`:''}<span>${text}</span>${undo?'<button>Undo</button>':''}`;
+  const ic=/sav|download/i.test(text)?'dl':/upload/i.test(text)?'upload':/sent|send/i.test(text)?'up':/photo/i.test(text)?'camera':/delet|remov/i.test(text)?'trash':'check';
+  t.innerHTML=`${icon?`<span class="check">${I(ic,17,2.1)}</span>`:''}<span>${text}</span>${undo?'<button>Undo</button>':''}`;
   const hide=()=>{if(t.classList.contains('out'))return; t.classList.add('out'); setTimeout(()=>t.remove(),310);};
   if(undo) t.querySelector('button').onclick=e=>{e.stopPropagation(); undo(); hide();};
   t.onclick=hide; // tap to dismiss early
@@ -847,7 +854,7 @@ V.profile=()=>({html:`<div class="scroll"><div class="topbar">${back_()}</div><d
 
 /* ---- creator home ---- */
 function sbar(ph,fAct,n,id){return `<div style="display:flex;gap:8px;margin-top:16px"><div class="field" style="display:flex;align-items:center;gap:8px;color:var(--meta);flex:1">${I('search',18)}<input ${id?`id="${id}"`:''} style="background:none;border:0;outline:none;flex:1;min-width:0" placeholder='${ph}'></div>${fAct?`<button class="chip" data-act="${fAct}" aria-label="Filter" style="height:48px;width:48px;justify-content:center;padding:0;position:relative;flex:none">${I('filter',18)}${n?`<span class="badge" style="position:absolute;top:-6px;right:-6px">${n}</span>`:''}</button>`:''}</div>`;}
-function mast(t){const un=(S.inbox||[]).filter(m=>m.u).length;return `<div class="fixedtop"><div style="display:flex;align-items:center;height:64px;padding:0 10px 0 16px"><span style="flex:1;min-width:0">${t?`<h1 class="ptitle" style="font-size:40px">${t}</h1>`:''}</span><button class="ib" data-act="go" data-to="messages" aria-label="Messages" style="position:relative">${I('chat')}${un?`<i style="position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--violet)"></i>`:''}</button></div></div>`;}
+function mast(t){const un=(S.inbox||[]).filter(m=>m.u).length;return `<div class="fixedtop"><div style="display:flex;align-items:center;height:64px;padding:0 10px 0 16px"><span style="flex:1;min-width:0">${t?`<h1 class="ptitle" style="font-size:40px;display:flex;align-items:center">${t}${S.role==='editor'?'<span class="roletag">Editor</span>':''}</h1>`:''}</span><button class="ib" data-act="go" data-to="messages" aria-label="Messages" style="position:relative">${I('chat')}${un?`<i style="position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--violet)"></i>`:''}</button></div></div>`;}
 function homeRow(p){const [tg,c]=tagFor(p);return pRow(p,`<span class="tag ${c}">${tg}</span>`);}
 function waitRow(p){return pRow(p,'');}
 function pRow(p,tag){return `<div class="row wrow" data-act="openProject" data-id="${p.id}" role="button" tabindex="0"><div class="cv34 sm" style="${bg(p.img)}"><span class="cut">${mmss(p.dur)}</span></div><span class="tx"><b class="lab">${p.title}</b><div class="meta">${metaLine(p)}</div>${tag?`<div style="margin-top:6px">${tag}</div>`:''}</span>${p.eds?`<span class="avs">${p.eds.map(k=>av(k,24)).join('')}</span>`:av(p.ed,24)}<button class="ib" style="width:30px;margin-right:-6px;color:var(--grey)" data-act="more" data-id="${p.id}" aria-label="More">${I('more',20)}</button></div>`;}
