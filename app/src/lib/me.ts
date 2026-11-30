@@ -40,24 +40,6 @@ export function tierTone(k: PlanKey) {
   return k === 'svip' ? 'svip' : k === 'vip' ? 'violet' : 'grey';
 }
 
-/** What each plan gets (prototype act.planInfo). */
-export const PLAN_LIST: Record<PlanKey, string[]> = {
-  free: ['3 active projects at a time', '10 GB storage', 'Voice, text, draw and range notes', 'Compare versions', '3 AI credits a month'],
-  vip: ['Everything in Free', 'Unlimited projects', '100 GB storage', '30 AI credits a month for Tidy up and AI write', 'Priority uploads'],
-  svip: ['Everything in Creator', '1 TB storage', '3 team seats', 'Unlimited AI credits', 'AI 4K upscale on finals'],
-};
-
-/** The Compare table (prototype V.plan FEAT): label, Free, VIP, SVIP. */
-export const PLAN_COMPARE: [string, string, string, string][] = [
-  ['Active projects', '3', 'Unlimited', 'Unlimited'],
-  ['Storage', '10 GB', '100 GB', '1 TB'],
-  ['Voice, text, draw and range notes', '✓', '✓', '✓'],
-  ['Compare versions', '✓', '✓', '✓'],
-  ['AI credits (Tidy up, AI write)', '3 a month', '30 a month', 'Unlimited'],
-  ['AI 4K upscale', '—', '—', '✓'],
-  ['Team seats', '1', '1', '3'],
-  ['Price', 'Free', '$7.99 / month', '$19.99 / month'],
-];
 
 export function planOf(p?: { plan?: string } | null): PlanKey {
   return p?.plan === 'vip' || p?.plan === 'svip' ? p.plan : 'free';
