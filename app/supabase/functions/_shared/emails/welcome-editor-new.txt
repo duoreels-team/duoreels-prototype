@@ -1,0 +1,17 @@
+You’re in, {{first_name}}.
+
+When a creator adds you to a project, here’s how it goes:
+
+1. Read the brief — References and terms are on the project. About 3 minutes.
+2. Upload v1 — From your phone, or on a computer at duoreels.com.
+3. Fix the notes — Each note sits on its second. Tick it when it’s fixed. You’re paid when a round is approved.
+
+Who sees what: The creator owns the footage and the final video. You see them while you work on the project.
+
+Open Duoreels: {{project_url}}
+
+—
+Duoreels · Make the video together.
+You’re getting this because you made a Duoreels account with {{email}}.
+Notification settings: {{settings_url}}
+hello@duoreels.com

@@ -13,7 +13,7 @@ import { BigButton, Toggle } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space } from '@/constants/brand';
 import { useSaveProfile } from '@/lib/me';
-import type { Profile } from '@/lib/supabase';
+import { supabase, type Profile } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 
@@ -62,6 +62,34 @@ function TimeSheet({ title, value, onDone }: { title: string; value: Date; onDon
       )}
       <BigButton label="Done" onPress={() => onDone(v)} style={{ marginTop: 16 }} />
     </View>
+  );
+}
+
+/** Demo only (Expo Go, hidden in the web build): sends "Nudge · creator" for your latest version right now. */
+function TestNudgeRow() {
+  const { toast } = useOverlay();
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke<{ sent: boolean; to?: string; message?: string }>('send-email', { body: { event: 'test-nudge' } });
+    setBusy(false);
+    if (__DEV__) console.log('[email] test nudge', error ?? data);
+    if (error) toast("Couldn't send · is send-email deployed?", undefined, false);
+    else if (data?.sent) toast(`Sent to ${data.to}`);
+    else toast(data?.message ?? "Couldn't send", undefined, false, 6000);
+  }
+  return (
+    <>
+      <Text style={styles.sec}>DEMO</Text>
+      <View style={styles.card}>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={send} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+          <View style={styles.flex}>
+            <Text style={styles.rowTitle}>{busy ? 'Sending…' : 'Send test nudge now'}</Text>
+            <Text style={styles.meta}>The “v3 is ready” email, to you</Text>
+          </View>
+        </Pressable>
+      </View>
+    </>
   );
 }
 
@@ -139,6 +167,7 @@ export default function NotificationsScreen() {
             </View>
           ))}
         </View>
+        {__DEV__ && <TestNudgeRow />}
       </ScrollView>
     </View>
   );

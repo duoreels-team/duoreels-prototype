@@ -62,6 +62,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "sync-videos": "node scripts/sync-sample-videos.mjs",
+    "build:emails": "python3 scripts/build-emails.py",
     "build:web": "EXPO_WEB_BASE_URL=/duoreels-prototype/app-web expo export -p web --output-dir ../app-web --clear && touch ../.nojekyll"
   },
   "private": true

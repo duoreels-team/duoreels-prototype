@@ -1,0 +1,13 @@
+Two minutes for {{project_name}}
+
+{{editor_name}} sent v{{version}} {{sent}}. Leave your notes by {{notes_by}} and v{{next_version}} still lands on {{due}}.
+
+Review v{{version}}: {{project_url}}
+
+This is the only reminder for v{{version}}.
+
+—
+Duoreels · Make the video together.
+You’re getting this because you’re on {{project_name}}. Turn reminders off in Me › Notifications.
+Notification settings: {{settings_url}}
+hello@duoreels.com

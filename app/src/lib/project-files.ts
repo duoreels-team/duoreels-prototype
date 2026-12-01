@@ -103,12 +103,18 @@ export function isVideoRow(r: Pick<FileRow, 'mime_type' | 'duration_seconds'>) {
 
 /* ---------- add ---------- */
 
+/** Supabase free plan: 50 MB per file. */
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const TOO_BIG_LINE = 'Over 50 MB · try a shorter clip or paste a link';
+/** iPhone videos are re-encoded to 720p when picked (iOS), so most clips fit under 50 MB. */
+export const SMALLER_VIDEO = ImagePicker.VideoExportPreset.H264_1280x720;
+
 let seq = 0;
 const newKey = () => `up${Date.now()}${seq++}`;
 
 /** "+ Add footage" / "+ Add reference" → Photos (several at once). Returns how many were picked. */
 export async function addFromLibrary(pid: string, kind: FileKind, me: { id?: string; name: string }) {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos', 'images'], allowsMultipleSelection: true, quality: 1 });
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos', 'images'], allowsMultipleSelection: true, quality: 1, videoExportPreset: SMALLER_VIDEO });
   if (result.canceled) return 0;
   const jobs = result.assets.map((asset) => {
     const key = newKey();
@@ -127,6 +133,10 @@ export async function addFromLibrary(pid: string, kind: FileKind, me: { id?: str
 }
 
 async function uploadOne(pid: string, kind: FileKind, key: string, asset: ImagePicker.ImagePickerAsset, name: string, isVideo: boolean, uid?: string) {
+  if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) {
+    patchUp(pid, key, { state: 'error', task: undefined, meta: TOO_BIG_LINE });
+    return false;
+  }
   const mimeType = asset.mimeType ?? (isVideo ? 'video/quicktime' : 'image/jpeg');
   let thumbUri: string | null = isVideo ? null : asset.uri;
   if (isVideo) {
@@ -168,8 +178,9 @@ async function uploadOne(pid: string, kind: FileKind, key: string, asset: ImageP
     return true;
   } catch (e) {
     if (e instanceof UploadError && e.message === 'Cancelled') return false;
+    if (__DEV__) console.warn('[upload] failed', name, asset.fileSize, e instanceof Error ? e.message : e);
     const tooBig = e instanceof UploadError && e.tooBig;
-    patchUp(pid, key, { state: 'error', task: undefined, meta: tooBig ? 'Too big to upload here · try a shorter clip or a link' : "Couldn't upload · check your connection" });
+    patchUp(pid, key, { state: 'error', task: undefined, meta: tooBig ? TOO_BIG_LINE : "Couldn't upload · check your connection" });
     return false;
   }
 }

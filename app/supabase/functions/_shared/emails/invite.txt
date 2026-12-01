@@ -1,0 +1,19 @@
+{{creator_name}} added you to {{project_name}}
+
+Hi {{editor_first}}, {{creator_full}} wants you to edit this one on Duoreels.
+
+Brief: {{brief}}
+Price: {{price}}
+Rounds: {{rounds}}
+First cut due: {{due}}
+You get paid: {{pay_split}}
+
+Open the project: {{project_url}}
+
+The link signs you in and opens the project. Nothing to fill in.
+
+—
+Duoreels · Make the video together.
+You’re getting this because {{creator_full}} added {{email}} to a project on Duoreels.
+Notification settings: {{settings_url}}
+hello@duoreels.com

@@ -1,0 +1,15 @@
+{{creator_name}}’s notes are in
+
+{{note_count}} on v{{version}}. v{{next_version}} is due {{due}}.
+
+{{NOTES_TEXT}}
+
+Open the notes: {{project_url}}
+
+One email per round of notes, then quiet.
+
+—
+Duoreels · Make the video together.
+You’re getting this because you edit {{project_name}}. Turn these off in Me › Notifications.
+Notification settings: {{settings_url}}
+hello@duoreels.com

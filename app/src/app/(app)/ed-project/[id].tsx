@@ -28,6 +28,7 @@ import { saveFileToPhotos, SaveError } from '@/lib/download';
 import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
+import { SMALLER_VIDEO } from '@/lib/project-files';
 import { editorName, finishedLabel, weekday, type Project } from '@/lib/projects';
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
@@ -383,7 +384,7 @@ export default function EditorProject() {
 
   async function pickVideo() {
     closeSheet();
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1, videoExportPreset: SMALLER_VIDEO });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
     setPending({ uri: a.uri, name: a.fileName ?? `${p!.name.toLowerCase().replace(/[^a-z]+/g, '_')}_v${v + 1}.mov`, mime: a.mimeType ?? 'video/quicktime', seconds: a.duration ? a.duration / 1000 : 0, size: a.fileSize ?? null });
