@@ -204,7 +204,7 @@ def block_html(b, accent):
         out = ''
         for i, (t, d) in enumerate(b[1], 1):
             pad = 0 if i == 1 else 24
-            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/29px {DSP};color:{accent}">{T(f'{i:02d}')}</td>'
+            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/29px {DSP};color:{accent}">{i:02d}</td>'
                     f'<td style="padding:{pad}px 0 0;vertical-align:top"><div style="font:600 16px/26px {TXT};color:#FFFFFF">{T(e(t))}</div>'
                     f'<div style="padding-top:5px;font:14px/23px {TXT};color:{K_META}">{T(e(d))}</div></td></tr>')
         return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{out}</table>'
@@ -241,7 +241,7 @@ def notes_rows(notes, more, accent):
 def shell(m):
     a = m['accent']
     blue = a == BLUE
-    hd, hd_phone = (f'{ART}/header-600-blue.png', f'{ART}/header-351-blue.png') if blue else (f'{ART}/header-600.png', f'{ART}/header-351.png')
+    hd, hd_phone = (f'{ART}/header-600-blue-tall.png', f'{ART}/header-351-blue-tall.png') if blue else (f'{ART}/header-600-tall.png', f'{ART}/header-351-tall.png')
     card = stack([block_html(b, a) for b in m['blocks']], 26)
     body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
             f'<tr><td class="card" style="padding:32px 28px">{card}</td></tr></table>']
@@ -268,9 +268,11 @@ body{{margin:0;padding:0;background:{K_PAGE}}}
 a{{color:{K_META};text-decoration:none}}
 u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block;vertical-align:top}}
 u + .body .gw2{{background:#000;mix-blend-mode:difference;display:block}}
+u + .body .hw{{line-height:68px;margin:-9.5px 0}}
 @media (max-width:480px){{
+  u + .body .hw{{line-height:53px !important;margin:-7.5px 0 !important}}
   .outer{{padding:12px !important}}
-  .hd{{height:220px !important;background-image:url({hd_phone}) !important;background-size:351px 220px !important}}
+  .hd{{height:220px !important;background-image:url({hd_phone}) !important;background-size:351px 340px !important}}
   .hdin{{padding:20px 20px 24px !important}}
   .wm{{font-size:26px !important;line-height:31px !important}}
   .tgw{{padding-top:45px !important}}
@@ -290,12 +292,12 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:block}}
 <tr><td class="outer" align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;{BG('#000000')}border-radius:16px;overflow:hidden;border-collapse:separate">
-<tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 250px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
+<tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 370px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
 <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 25px">
 <div class="wm" style="font:900 30px/36px {DSP};color:#FFFFFF">{T('DUOREELS')}</div>
 <div class="tgw" style="padding-top:46px">{tag}</div>
-<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/49px {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{T(e(m['heading']))}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/49px {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly"><!--hw-->{e(m['heading'])}<!--/hw--></div>
 </td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
 </td></tr>
@@ -332,13 +334,22 @@ def plain(m):
     return '\n'.join(out) + '\n'
 
 
+HW = '<span class="gw1 hw"><span class="gw2">{w}</span></span>'
+
+
+def headline_words(s):
+    """<!--hw-->Maya added you…<!--/hw--> → one protected box per word (send-email does the same)."""
+    return re.sub(r'<!--hw-->(.*?)<!--/hw-->', lambda mo: ' '.join(HW.replace('{w}', w) for w in mo.group(1).split()), s, flags=re.S)
+
+
 def fill(s, data, accent, is_html):
     if '{{NOTES_TABLE}}' in s:
         s = s.replace('{{NOTES_TABLE}}', notes_rows(data['NOTES'], '', accent))
     if '{{NOTES_TEXT}}' in s:
         s = s.replace('{{NOTES_TEXT}}', '\n'.join(f'{t}  {x}' for t, x in data['NOTES']))
     s = re.sub(r'<!--if:(\w+)-->(.*?)<!--endif:\1-->', lambda mo: mo.group(2) if data.get(mo.group(1)) else '', s, flags=re.S)
-    return re.sub(r'\{\{(\w+)\}\}', lambda mo: (e if is_html else str)(data.get(mo.group(1), mo.group(0))), s)
+    s = re.sub(r'\{\{(\w+)\}\}', lambda mo: (e if is_html else str)(data.get(mo.group(1), mo.group(0))), s)
+    return headline_words(s) if is_html else s
 
 
 # ── Sign-in code: its own dark design (Figma 10352:19324 "Email · Sign-in code") ──────
@@ -462,6 +473,7 @@ def main():
         f'export const NOTE_TR = {json.dumps(NOTE_TR)};\n'
         f'export const MORE_TR = {json.dumps(MORE_TR)};\n'
         f'export const NOTES_WRAP = {json.dumps(NOTES_WRAP)};\n'
+        f'export const HEADLINE_WORD = {json.dumps(HW)};\n'
         '// The new sign-in code email with sample code 482913 (event test-sign-in: a preview before it goes live).\n'
         f'export const SIGNIN_SAMPLE = {json.dumps(SIGNIN_SAMPLE_MAIL, ensure_ascii=False)};\n'
         '// Every product email filled with the sample data (event test-email: a preview in your inbox).\n'

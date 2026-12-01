@@ -27,7 +27,7 @@ CARD = (0x1C, 0x1C, 0x1E)
 SLANT = (0x2C, 0x2C, 0x30)
 
 
-def header(w, h, name, stripe=STRIPE):
+def header(w, h, name, stripe=STRIPE, extra=0):
     """Stripes 26 wide every 54, slope 0.4663 (Figma Frame), then a black fade 15% → 95%."""
     s = X * AA
     im = Image.new('RGB', (w * s, h * s), (0, 0, 0))
@@ -43,6 +43,10 @@ def header(w, h, name, stripe=STRIPE):
         t = (y / (h * X) - 0.15) / 0.80
         fade.putpixel((0, y), round(255 * min(1, max(0, t))))
     im.paste(Image.new('RGB', im.size, (0, 0, 0)), (0, 0), fade.resize(im.size))
+    if extra:  # black below the stripes: a taller header (2–3 line headline) stays black in Gmail dark mode
+        tall = Image.new('RGB', (w * X, (h + extra) * X), (0, 0, 0))
+        tall.paste(im, (0, 0))
+        im = tall
     im.save(os.path.join(OUT, name), optimize=True)
 
 
@@ -84,6 +88,11 @@ if __name__ == '__main__':
     header(351, 220, 'header-351.png')
     header(600, 250, 'header-600-blue.png', STRIPE_BLUE)
     header(351, 220, 'header-351-blue.png', STRIPE_BLUE)
+    # product emails: same stripes + 120 px of black below (sign-in keeps the plain ones)
+    header(600, 250, 'header-600-tall.png', STRIPE, 120)
+    header(351, 220, 'header-351-tall.png', STRIPE, 120)
+    header(600, 250, 'header-600-blue-tall.png', STRIPE_BLUE, 120)
+    header(351, 220, 'header-351-blue-tall.png', STRIPE_BLUE, 120)
     for t in TILES:
         tile(t)
     for h, lean, color in CAPS:

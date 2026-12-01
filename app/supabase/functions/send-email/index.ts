@@ -30,7 +30,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { ASSET_BASE, DEMO_PEOPLE, EMAIL_FROM, TIME_ZONE, webOpen } from '../_shared/emails/config.ts';
-import { MORE_TR, NOTE_TR, NOTES_WRAP, SAMPLES, SIGNIN_SAMPLE, TEMPLATES } from '../_shared/emails/templates.ts';
+import { HEADLINE_WORD, MORE_TR, NOTE_TR, NOTES_WRAP, SAMPLES, SIGNIN_SAMPLE, TEMPLATES } from '../_shared/emails/templates.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -78,7 +78,10 @@ function render(name: string, data: Data, notes?: { rows: [string, string][]; mo
     html = html.replace('{{NOTES_TABLE}}', NOTES_WRAP.replace('{{rows}}', rows));
     text = text.replace('{{NOTES_TEXT}}', notes.rows.map(([tm, x]) => `${tm}  ${x}`).join('\n') + (notes.more ? `\n${notes.more}` : ''));
   }
-  return { subject: fill(t.subject, false), html: fill(html, true), text: fill(text, false) };
+  // The headline: one protected box per word, so Gmail's dark mode can't misalign a 2-line box.
+  const words = (h: string) =>
+    h.replace(/<!--hw-->([\s\S]*?)<!--\/hw-->/g, (_, inner: string) => inner.split(/\s+/).filter(Boolean).map((w) => HEADLINE_WORD.replace('{w}', w)).join(' '));
+  return { subject: fill(t.subject, false), html: words(fill(html, true)), text: fill(text, false) };
 }
 
 // ── the sender ───────────────────────────────────────────────────────
