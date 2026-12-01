@@ -421,9 +421,11 @@ Deno.serve(async (req) => {
         // Previews of the product emails with sample data (name, or 'all'). Only the database can ask.
         const names = body.name === 'all' ? Object.keys(SAMPLES) : [String(body.name)];
         const out: Result[] = [];
+        // A different subject every time, so Gmail doesn't fold a new test into the last one ("•••").
+        const stamp = new Date().toLocaleTimeString('en-US', { timeZone: TIME_ZONE, hour: 'numeric', minute: '2-digit' });
         for (const n of names) {
           if (!SAMPLES[n]) return json({ error: `No sample for ${n}` }, 400);
-          out.push(await send(db, { key: `test-email:${n}:${Date.now()}`, kind: 'test-sign-in', template: '', toUser: null, toEmail: String(body.to ?? ''), data: {}, raw: SAMPLES[n] }));
+          out.push(await send(db, { key: `test-email:${n}:${Date.now()}`, kind: 'test-sign-in', template: '', toUser: null, toEmail: String(body.to ?? ''), data: {}, raw: { ...SAMPLES[n], subject: `${SAMPLES[n].subject} · ${stamp}` } }));
         }
         return json(out);
       }

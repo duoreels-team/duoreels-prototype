@@ -157,13 +157,21 @@ TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#8A8A92', '#5A5A62'
 
+# Gmail's iPhone app in dark mode recolours every colour in an email (dark cards turn light, white text
+# turns black) but never images. So: every background is also a tiny image of that colour (BG), lines
+# are 1 px image rows (LINE), and light text sits in two spans that Gmail's recolouring cancels out (T;
+# CSS gw1/gw2 below, only Gmail matches "u + .body"). Black text on chips/buttons can't be protected.
+BG = lambda c: f'background-color:{c};background-image:url({ART}/bg-{c[1:].lower()}.png);background-repeat:repeat;'
+T = lambda t: f'<span class="gw1"><span class="gw2">{t}</span></span>'
+LINE = lambda span=1: f'<tr><td colspan="{span}" height="1" style="height:1px;padding:0;font-size:0;line-height:1px;{BG(K_CTRL)}">&nbsp;</td></tr>'
+
 
 def chip(text, color, h, size, track, fg, lean, pad, cls='ch'):
     """Slanted chip: left end · colour with the text · right end (fits any text)."""
     c = color.lstrip('#').lower()
     end = lambda side: (f'<td class="{cls}e" width="{lean}" style="width:{lean}px;padding:0;line-height:0;font-size:0;vertical-align:top">'
                         f'<img class="{cls}i" src="{ART}/cap-{side}-{h}-{c}.png" width="{lean}" height="{h}" alt="" style="display:block;width:{lean}px;height:{h}px;border:0"></td>')
-    mid = (f'<td class="{cls}m" bgcolor="{color}" style="background:{color};background-image:linear-gradient({color},{color});height:{h}px;padding:0 {pad}px;font:900 {size}px/{h}px {DSP};'
+    mid = (f'<td class="{cls}m" bgcolor="{color}" style="{BG(color)}height:{h}px;padding:0 {pad}px;font:900 {size}px/{h}px {DSP};'
            f'letter-spacing:{track}px;color:{fg};text-transform:uppercase;white-space:nowrap;mso-line-height-rule:exactly">{text}</td>')
     return f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>{end("l")}{mid}{end("r")}</tr></table>'
 
@@ -179,29 +187,30 @@ def block_html(b, accent):
     if k == 'if':
         return f'<!--if:{b[1]}-->' + block_html(b[2], accent) + f'<!--endif:{b[1]}-->'
     if k == 'p':
-        return f'<p style="margin:0;font:16px/1.62 {TXT};color:{K_BODY}">{e(b[1])}</p>'
+        return f'<p style="margin:0;font:16px/26px {TXT};color:{K_BODY}">{T(e(b[1]))}</p>'
     if k == 'small':
-        return f'<p style="margin:0;font:14px/1.62 {TXT};color:{K_META}">{e(b[1])}</p>'
+        return f'<p style="margin:0;font:14px/23px {TXT};color:{K_META}">{T(e(b[1]))}</p>'
     if k == 'rows':
         out = ''
         for i, r in enumerate(b[1]):
-            line = '' if i == 0 else f'border-top:1px solid {K_CTRL};'
-            val = (f'font:900 30px/1.2 {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/1.62 {TXT};color:#FFFFFF')
-            out += (f'<tr><td class="lab" width="132" style="width:132px;padding:16px 12px 16px 0;{line}font:500 12px/1.3 {MONO_D};letter-spacing:1.2px;'
-                    f'text-transform:uppercase;color:{K_META};vertical-align:middle">{e(r[0])}</td>'
-                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{e(r[1])}</td></tr>')
+            out += '' if i == 0 else LINE(2)
+            line = ''
+            val = (f'font:900 30px/36px {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/24px {TXT};color:#FFFFFF')
+            out += (f'<tr><td class="lab" width="132" style="width:132px;padding:16px 12px 16px 0;{line}font:500 12px/16px {MONO_D};letter-spacing:1.2px;'
+                    f'text-transform:uppercase;color:{K_META};vertical-align:middle">{T(e(r[0]))}</td>'
+                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{T(e(r[1]))}</td></tr>')
         return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">{out}</table>'
     if k == 'steps':
         out = ''
         for i, (t, d) in enumerate(b[1], 1):
             pad = 0 if i == 1 else 24
-            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/0.9 {DSP};color:{accent}">{i:02d}</td>'
-                    f'<td style="padding:{pad}px 0 0;vertical-align:top"><div style="font:600 16px/1.62 {TXT};color:#FFFFFF">{e(t)}</div>'
-                    f'<div style="padding-top:5px;font:14px/1.62 {TXT};color:{K_META}">{e(d)}</div></td></tr>')
+            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/29px {DSP};color:{accent}">{T(f'{i:02d}')}</td>'
+                    f'<td style="padding:{pad}px 0 0;vertical-align:top"><div style="font:600 16px/26px {TXT};color:#FFFFFF">{T(e(t))}</div>'
+                    f'<div style="padding-top:5px;font:14px/23px {TXT};color:{K_META}">{T(e(d))}</div></td></tr>')
         return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{out}</table>'
     if k == 'box':
-        return stack([chip(e(b[1]), K_CTRL, 26, 16, 0.96, '#FFFFFF', 7, 7, 'bx'),
-                      f'<p style="margin:0;font:14px/1.62 {TXT};color:{K_META}">{e(b[2])}</p>'], 15)
+        return stack([chip(T(e(b[1])), K_CTRL, 26, 16, 0.96, '#FFFFFF', 7, 7, 'bx'),
+                      f'<p style="margin:0;font:14px/23px {TXT};color:{K_META}">{T(e(b[2]))}</p>'], 15)
     if k == 'notes':
         return '{{NOTES_TABLE}}'
     if k == 'thumb':
@@ -214,10 +223,10 @@ def block_html(b, accent):
 
 # One note (nudge · editor): grey row, blue time chip, the note. The function fills {{t}} / {{x}}.
 NOTE_TR = ('<tr><td class="nt" style="padding:0 0 15px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' + K_NOTE + '" '
-           'style="background:' + K_NOTE + ';background-image:linear-gradient(' + K_NOTE + ',' + K_NOTE + ');border-radius:12px;border-collapse:separate"><tr>'
+           'style="' + BG(K_NOTE) + 'border-radius:12px;border-collapse:separate"><tr>'
            '<td width="1" style="padding:14px 14px 14px 14px;vertical-align:middle">' + chip('{{t}}', BLUE, 28, 18, 1.08, '#000000', 8, 4, 'tm') + '</td>'
-           '<td style="padding:14px 16px 14px 0;vertical-align:middle;font:15px/1.62 ' + TXT + ';color:#FFFFFF">{{x}}</td></tr></table></td></tr>')
-MORE_TR = '<tr><td style="padding:0 0 15px;font:14px/1.62 ' + TXT + ';color:' + K_META + '">{{more}}</td></tr>'
+           '<td style="padding:14px 16px 14px 0;vertical-align:middle;font:15px/24px ' + TXT + ';color:#FFFFFF">' + T('{{x}}') + '</td></tr></table></td></tr>')
+MORE_TR = '<tr><td style="padding:0 0 15px;font:14px/23px ' + TXT + ';color:' + K_META + '">' + T('{{more}}') + '</td></tr>'
 NOTES_WRAP = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:-15px">{{rows}}</table>'
 
 
@@ -234,11 +243,11 @@ def shell(m):
     blue = a == BLUE
     hd, hd_phone = (f'{ART}/header-600-blue.png', f'{ART}/header-351-blue.png') if blue else (f'{ART}/header-600.png', f'{ART}/header-351.png')
     card = stack([block_html(b, a) for b in m['blocks']], 26)
-    body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="background:{K_CARD};border-radius:16px;border-collapse:separate">'
+    body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
             f'<tr><td class="card" style="padding:32px 28px">{card}</td></tr></table>']
     if m['button']:
         label, url = m['button']
-        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="background:{a};background-image:linear-gradient({a},{a});border-radius:12px">'
+        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="{BG(a)}border-radius:12px">'
                     f'<a href="{e(url)}" style="display:block;height:52px;font:900 20px/52px {DSP};letter-spacing:0.6px;color:#000000;text-decoration:none;text-transform:uppercase;text-align:center;border-radius:12px;mso-line-height-rule:exactly">{e(label)}</a></td></tr></table>')
     body += [block_html(b, a) for b in m['after']]
     tag = chip(e(m['tag']), a, 32, 20, 1.2, '#000000', 9, 8, 'tg')
@@ -257,15 +266,17 @@ def shell(m):
 :root{{color-scheme:dark;supported-color-schemes:dark}}
 body{{margin:0;padding:0;background:{K_PAGE}}}
 a{{color:{K_META};text-decoration:none}}
+u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block;vertical-align:top}}
+u + .body .gw2{{background:#000;mix-blend-mode:difference;display:block}}
 @media (max-width:480px){{
   .outer{{padding:12px !important}}
   .hd{{height:220px !important;background-image:url({hd_phone}) !important;background-size:351px 220px !important}}
   .hdin{{padding:20px 20px 24px !important}}
-  .wm{{font-size:26px !important}}
+  .wm{{font-size:26px !important;line-height:31px !important}}
   .tgw{{padding-top:45px !important}}
   .tge,.tgi{{width:8px !important;height:30px !important}}
   .tgm{{height:30px !important;font-size:18px !important;line-height:30px !important;letter-spacing:1.08px !important}}
-  .h1{{font-size:42px !important;padding-top:12px !important}}
+  .h1{{font-size:42px !important;line-height:38px !important;padding-top:12px !important}}
   .bd{{padding:16px 20px 36px !important}}
   .card{{padding:24px 18px !important}}
   .lab{{width:96px !important}}
@@ -275,24 +286,25 @@ a{{color:{K_META};text-decoration:none}}
 </head>
 <body class="body" style="margin:0;padding:0;background:{K_PAGE}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{e(m['preview'])}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_PAGE}" style="background:{K_PAGE};background-image:linear-gradient({K_PAGE},{K_PAGE})">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_PAGE}" style="{BG(K_PAGE)}">
 <tr><td class="outer" align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;background:#000000;background-image:linear-gradient(#000,#000);border-radius:16px;overflow:hidden;border-collapse:separate">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;{BG('#000000')}border-radius:16px;overflow:hidden;border-collapse:separate">
 <tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 250px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
 <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 25px">
-<div class="wm" style="font:900 30px/1.2 {DSP};color:#FFFFFF">DUOREELS</div>
+<div class="wm" style="font:900 30px/36px {DSP};color:#FFFFFF">{T('DUOREELS')}</div>
 <div class="tgw" style="padding-top:46px">{tag}</div>
-<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/0.9 {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{e(m['heading'])}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/49px {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{T(e(m['heading']))}</div>
 </td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
 </td></tr>
 <tr><td class="bd" style="padding:16px 36px 36px">{stack(body, 28)}</td></tr>
-<tr><td class="ft" style="padding:20px 36px 28px;border-top:1px solid {K_CTRL}">
-<div style="font:900 18px/1.2 {DSP};color:{K_FOOT}">DUOREELS</div>
-<div style="padding-top:6px;font:13px/1.5 {TXT};color:{K_META}">{e(m['why'])}</div>
-<div style="padding-top:6px;font:13px/1.5 {TXT};color:{K_META}"><a href="{{{{settings_url}}}}" style="color:{K_META};text-decoration:none">Notification settings</a> · {FOOT_TAIL}</div>
+{LINE()}
+<tr><td class="ft" style="padding:20px 36px 28px">
+<div style="font:900 18px/22px {DSP};color:{K_FOOT}">{T('DUOREELS')}</div>
+<div style="padding-top:6px;font:13px/20px {TXT};color:{K_META}">{T(e(m['why']))}</div>
+<div style="padding-top:6px;font:13px/20px {TXT};color:{K_META}">{T(f'<a href="{{{{settings_url}}}}" style="color:{K_META};text-decoration:none">Notification settings</a> · {FOOT_TAIL}')}</div>
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

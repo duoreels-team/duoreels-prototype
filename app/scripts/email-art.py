@@ -67,6 +67,14 @@ def cap(h, lean, color, side):
     im.resize((lean * X, h * X), Image.LANCZOS).save(os.path.join(OUT, f'cap-{side}-{h}-{color}.png'), optimize=True)
 
 
+def tile(color):
+    """8×8 of one colour, used as a background image: Gmail's dark mode recolours background colours
+    (and gradients) but never images, so cards, chips, buttons and lines keep the Figma colour."""
+    rgb = tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
+    Image.new('RGB', (8, 8), rgb).save(os.path.join(OUT, f'bg-{color}.png'), optimize=True)
+
+
+TILES = ['000000', '0b0b0d', '1c1c1e', '2c2c30', '26262a', '8e6cff', '3d8bff']
 CAPS = [(32, 9, '8e6cff'), (32, 9, '3d8bff'), (28, 8, '8e6cff'), (28, 8, '3d8bff'), (26, 7, '2c2c30')]
 
 
@@ -76,6 +84,8 @@ if __name__ == '__main__':
     header(351, 220, 'header-351.png')
     header(600, 250, 'header-600-blue.png', STRIPE_BLUE)
     header(351, 220, 'header-351-blue.png', STRIPE_BLUE)
+    for t in TILES:
+        tile(t)
     for h, lean, color in CAPS:
         cap(h, lean, color, 'l')
         cap(h, lean, color, 'r')
