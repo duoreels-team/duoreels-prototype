@@ -287,10 +287,101 @@ def fill(s, data, accent, is_html):
     return re.sub(r'\{\{(\w+)\}\}', lambda mo: (e if is_html else str)(data.get(mo.group(1), mo.group(0))), s)
 
 
+# ── Sign-in code: its own dark design (Figma 10352:19324 "Email · Sign-in code") ──────
+# Desktop 600 (10352:19346) and phone 375 (10352:19401, used at ≤480 px). Images come from
+# scripts/email-art.py → repo root emails/assets/sign-in/ (GitHub Pages). Text stays real text.
+SIGNIN_ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
+S_DISP = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif"
+S_FONT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+S_PAGE, S_CARD, S_BOX, S_BODY, S_LINE, S_FOOT, S_META = '#0B0B0D', '#1C1C1E', '#2C2C30', '#E4E4EA', '#2C2C30', '#5A5A62', '#8A8A92'
+
+
+def signin_html(digits, email, preview):
+    """digits: 6 strings (one per box). email/preview: text or Supabase template tags."""
+    W = lambda t: f'<span class="gw1"><span class="gw2">{t}</span></span>'   # stays white in Gmail iOS dark
+    def box(dg, last):
+        cell = (f'<td class="dg" width="68" height="72" align="center" valign="middle" background="{SIGNIN_ART}/slant-68.png" bgcolor="{S_BOX}" '
+                f'style="width:68px;height:72px;padding:0;background-color:{S_BOX};background-image:url({SIGNIN_ART}/slant-68.png);background-position:center;background-size:70px 74px;background-repeat:no-repeat;'
+                f'font:900 46px/72px {S_DISP};letter-spacing:2.76px;color:#FFFFFF;text-align:center;mso-line-height-rule:exactly">{W(dg)}</td>')
+        return cell + ('' if last else '<td class="gap" width="8" style="width:8px;font-size:0;line-height:0">&nbsp;</td>')
+    boxes = ''.join(box(d, i == len(digits) - 1) for i, d in enumerate(digits))
+    hd = f'{SIGNIN_ART}/header-600.png'
+    p = f'margin:0;font:16px/1.62 {S_FONT};color:{S_BODY}'
+    return f'''<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>Your Duoreels sign-in code</title>
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+:root{{color-scheme:dark;supported-color-schemes:dark}}
+body{{margin:0;padding:0;background:{S_PAGE}}}
+a{{color:{S_META};text-decoration:none}}
+/* Gmail iOS dark mode: keep white text white */
+u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block}}
+u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
+@media (max-width:480px){{
+  .outer{{padding:12px !important}}
+  .hd{{height:220px !important;background-image:url({SIGNIN_ART}/header-351.png) !important;background-size:351px 220px !important}}
+  .hdin{{padding:20px 20px 0 !important}}
+  .wm{{font-size:26px !important}}
+  .h1{{font-size:42px !important;padding-top:45px !important}}
+  .bd{{padding:16px 20px 36px !important}}
+  .card{{padding:24px 18px !important}}
+  .dg{{width:41px !important;height:48px !important;font-size:30px !important;line-height:48px !important;letter-spacing:1.8px !important;background-image:url({SIGNIN_ART}/slant-41.png) !important;background-size:43px 50px !important}}
+  .gap{{width:2px !important}}
+  .ft{{padding:20px 20px 28px !important}}
+}}
+</style>
+</head>
+<body class="body" style="margin:0;padding:0;background:{S_PAGE}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{preview}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{S_PAGE}" style="background:{S_PAGE};background-image:linear-gradient({S_PAGE},{S_PAGE})">
+<tr><td class="outer" align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;background:#000000;background-image:linear-gradient(#000,#000);border-radius:16px;overflow:hidden;border-collapse:separate">
+<tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 250px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
+<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0"><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 0">
+<div class="wm" style="font:900 30px/1.2 {S_DISP};color:#FFFFFF;letter-spacing:0">{W('DUOREELS')}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:46px;font:900 54px/0.9 {S_DISP};color:#FFFFFF;mso-line-height-rule:exactly">{W('YOUR SIGN-IN CODE')}</div>
+</td></tr></table>
+<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
+</td></tr>
+<tr><td class="bd" style="padding:16px 36px 36px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{S_CARD}" style="background:{S_CARD};background-image:linear-gradient({S_CARD},{S_CARD});border-radius:16px;border-collapse:separate">
+<tr><td class="card" style="padding:32px 28px">
+<p style="{p}">Type this code in the app to sign in.</p>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:26px auto"><tr>{boxes}</tr></table>
+<p style="{p}">It works for 10 minutes. Didn’t ask for it? Ignore this email and nothing changes.</p>
+</td></tr></table>
+</td></tr>
+<tr><td class="ft" style="padding:20px 36px 28px;border-top:1px solid {S_LINE}">
+<div style="font:900 18px/1.2 {S_DISP};color:{S_FOOT}">DUOREELS</div>
+<div style="padding-top:6px;font:13px/1.5 {S_FONT};color:{S_META}">You’re getting this because someone typed <span style="color:{S_META}">{email}</span> into Duoreels.</div>
+<div style="padding-top:6px;font:13px/1.5 {S_FONT};color:{S_META}"><a href="{SAMPLE['settings_url']}" style="color:{S_META};text-decoration:none">Notification settings</a> · hello@duoreels.com</div>
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</body>
+</html>
+'''
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     preview_dir = os.environ.get('EMAIL_PREVIEW_DIR')
     tpl = {}
+    sample = signin_html(list(SAMPLE['code']), 'maya@studio.com', SAMPLE['code'] + ' · it works for 10 minutes.')
+    global SIGNIN_SAMPLE_MAIL
+    SIGNIN_SAMPLE_MAIL = {'subject': '[Test] Your Duoreels sign-in code', 'html': sample,
+                          'text': 'Type this code in the app to sign in.\n\n482913\n\nIt works for 10 minutes. Didn’t ask for it? Ignore this email and nothing changes.\n\nDuoreels · hello@duoreels.com\n'}
     for name, m in EMAILS.items():
         assert '!' not in m['subject'], name
         h, t = shell(m), plain(m)
@@ -309,12 +400,23 @@ def main():
         f'export const TEMPLATES: Record<string, Template> = {json.dumps(tpl, ensure_ascii=False, indent=1)};\n'
         f'export const NOTE_TR = {json.dumps(NOTE_TR)};\n'
         f'export const MORE_TR = {json.dumps(MORE_TR)};\n'
-        f'export const NOTES_WRAP = {json.dumps(NOTES_WRAP)};\n')
+        f'export const NOTES_WRAP = {json.dumps(NOTES_WRAP)};\n'
+        '// The new sign-in code email with sample code 482913 (event test-sign-in: a preview before it goes live).\n'
+        f'export const SIGNIN_SAMPLE = {json.dumps(SIGNIN_SAMPLE_MAIL, ensure_ascii=False)};\n')
     # Supabase Auth → Email Templates → Magic Link (Go template: {{ .Token }}, {{ .Email }})
-    code = EMAILS['sign-in-code']
-    auth = fill(shell(code), {'code': '{{ .Token }}', 'email': '{{ .Email }}', 'settings_url': SAMPLE['settings_url']}, VIOLET, False)
+    # Go templates can slice a string: {{ slice .Token 0 1 }} is the first digit (OTP length must stay 6).
+    auth = signin_html([f'{{{{ slice .Token {i} {i + 1} }}}}' for i in range(6)], '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.')
     open(os.path.join(APP, 'supabase', 'templates', 'sign-in-code.html'), 'w').write(auth)
-    print('built', len(tpl), 'templates →', os.path.relpath(OUT, APP), '+ supabase/templates/sign-in-code.html')
+    # Backup: the whole code in one box, in case Supabase ever refuses `slice`.
+    one = signin_html(['{{ .Token }}'], '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.').replace(
+        'width="68" height="72"', 'height="72"').replace('width:68px;height:72px', 'height:72px;padding:0 24px')
+    one = re.sub(r' background="[^"]*slant-68.png"|background-image:url\([^)]*slant-68.png\);', '', one)
+    open(os.path.join(APP, 'supabase', 'templates', 'sign-in-code-one-box.html'), 'w').write(one)
+    # Preview with the sample code, in the repo root's emails/ (GitHub Pages).
+    open(os.path.join(os.path.dirname(APP), 'emails', 'sign-in-code.html'), 'w').write(sample)
+    if preview_dir:
+        open(os.path.join(preview_dir, 'sign-in-code.html'), 'w').write(sample)
+    print('built', len(tpl), 'templates →', os.path.relpath(OUT, APP), '+ supabase/templates/sign-in-code.html + ../emails/sign-in-code.html')
 
 
 if __name__ == '__main__':

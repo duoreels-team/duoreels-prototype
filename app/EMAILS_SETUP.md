@@ -22,7 +22,9 @@ Files:
   `config.ts` (`EMAIL_FROM`, `WEB_BASE`).
 - `supabase/functions/send-email/index.ts` — the sender (Resend, `email_log`, switches, demo).
 - `supabase/013_emails.sql` — `email_log`, triggers, the hourly nudge check.
-- `supabase/templates/sign-in-code.html` — the sign-in code email for Supabase Auth.
+- `supabase/templates/sign-in-code.html` — the sign-in code email for Supabase Auth (own dark design;
+  preview with sample data: repo root `emails/sign-in-code.html`).
+- `scripts/email-art.py` → repo root `emails/assets/sign-in/` — its stripe header and digit boxes.
 - `assets/email/header-violet.png`, `header-blue.png` — the black header with the logo, as one
   image (served from GitHub Pages, so push after changing them).
 
@@ -55,14 +57,24 @@ Then open it → **Details** → turn **Verify JWT with legacy secret** **OFF** 
 
 ## 5. Supabase: the sign-in code email
 
-**Authentication → Emails (Email Templates)**. In **both** **Magic Link** and **Confirm signup**:
-- Subject: `Your Duoreels sign-in code`
-- Body: paste all of `supabase/templates/sign-in-code.html` (it shows `{{ .Token }}`)
-- **Save**.
+Its own dark design (Figma "Email · Sign-in code", 10352:19324). The stripe header and the slanted
+digit boxes are images in the repo root's `emails/assets/sign-in/` (drawn by
+`python3 scripts/email-art.py`), served by GitHub Pages, so **push first**, then paste.
 
-New people get "Confirm signup", people who already have an account get "Magic Link".
-These are still sent by Supabase's own mail service (a few per hour). **Don't** switch to
-custom SMTP yet (see the end).
+**Authentication → Emails → Templates**. In **both** **Magic link or OTP** and **Confirm sign up**:
+- Subject: `Your Duoreels sign-in code`
+- Body: paste all of `supabase/templates/sign-in-code.html`
+- **Save changes**.
+
+New people get "Confirm sign up", people who already have an account get "Magic link or OTP".
+The 6 boxes use `{{ slice .Token 0 1 }}` … `{{ slice .Token 5 6 }}`, so **Email OTP length must stay 6**
+(Sign In / Providers → Email). If Supabase ever refuses that, paste
+`supabase/templates/sign-in-code-one-box.html` instead (the whole code in one box).
+
+Preview before it goes live: SQL Editor →
+`select private.email_event(jsonb_build_object('event','test-sign-in','to','YOUR-RESEND-EMAIL'));`
+sends the email with sample code 482913 through Resend (`email_log` key `test-sign-in:…`).
+Sent through Supabase Auth's custom SMTP (the duoreels.app Gmail).
 
 ## 6. Test in Expo Go (one phone, everything lands in your inbox)
 

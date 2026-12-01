@@ -11,6 +11,7 @@
 //     { event: 'member',       project_id, user_id }     → Welcome · editor (a real editor joined)
 //     { event: 'notes-sent',   project_id }              → Nudge · editor (one per round)
 //     { event: 'nudge',        version_id }              → Nudge · creator (24 h, no notes, once per version)
+//     { event: 'test-sign-in', to }                      → the sign-in code email with sample code 482913 (a preview, from SQL)
 //   From the app (signed-in user's token):
 //     { event: 'test-nudge' }                            → Nudge · creator right now, to yourself
 //
@@ -28,7 +29,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { ASSET_BASE, DEMO_PEOPLE, EMAIL_FROM, TIME_ZONE, webOpen } from '../_shared/emails/config.ts';
-import { MORE_TR, NOTE_TR, NOTES_WRAP, TEMPLATES } from '../_shared/emails/templates.ts';
+import { MORE_TR, NOTE_TR, NOTES_WRAP, SIGNIN_SAMPLE, TEMPLATES } from '../_shared/emails/templates.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -82,7 +83,7 @@ function render(name: string, data: Data, notes?: { rows: [string, string][]; mo
 // ── the sender ───────────────────────────────────────────────────────
 type Mail = {
   key: string; // never the same key twice
-  kind: 'invite' | 'welcome-creator' | 'welcome-editor' | 'nudge-creator' | 'nudge-editor';
+  kind: 'invite' | 'welcome-creator' | 'welcome-editor' | 'nudge-creator' | 'nudge-editor' | 'test-sign-in';
   template: string;
   toUser: string | null; // whose inbox (and whose switches)
   toEmail: string | null;
@@ -92,12 +93,13 @@ type Mail = {
   notes?: { rows: [string, string][]; more: string };
   check?: 'versions' | 'replies'; // Me › Notifications switch that turns this off
   projectBell?: boolean; // the project's own notifications switch
+  raw?: { subject: string; html: string; text: string }; // already-built email (test-sign-in)
 };
 
 async function send(db: SupabaseClient, m: Mail): Promise<Result> {
   if (!m.toEmail) return { sent: false, status: 'skipped', message: 'No email address for this person.' };
   const data: Data = { settings_url: webOpen('notifications'), email: m.toEmail, ...m.data };
-  const mail = render(m.template, data, m.notes);
+  const mail = m.raw ?? render(m.template, data, m.notes);
   if (m.demoFor) mail.subject = `[Demo · to ${m.demoFor}] ${mail.subject}`;
   const log = { key: m.key, user_id: m.toUser, kind: m.kind, project_id: m.projectId ?? null, to_email: m.toEmail, subject: mail.subject };
 
@@ -413,6 +415,11 @@ Deno.serve(async (req) => {
         return json(await notesSent(db, body.project_id));
       case 'nudge':
         return json(await nudgeCreator(db, body.version_id));
+      case 'test-sign-in':
+        // Preview of the Supabase sign-in code email before it goes live. Only the database can ask.
+        return json(
+          await send(db, { key: `test-sign-in:${Date.now()}`, kind: 'test-sign-in', template: '', toUser: null, toEmail: String(body.to ?? ''), data: {}, raw: SIGNIN_SAMPLE }),
+        );
       default:
         return json({ error: `Unknown event: ${body.event}` }, 400);
     }
