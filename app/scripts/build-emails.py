@@ -156,7 +156,6 @@ DSP = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif"
 TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#8A8A92', '#5A5A62'
-WHITE = lambda t: f'<span class="gw1"><span class="gw2">{t}</span></span>'   # stays white in Gmail iOS dark mode
 
 
 def chip(text, color, h, size, track, fg, lean, pad, cls='ch'):
@@ -164,7 +163,7 @@ def chip(text, color, h, size, track, fg, lean, pad, cls='ch'):
     c = color.lstrip('#').lower()
     end = lambda side: (f'<td class="{cls}e" width="{lean}" style="width:{lean}px;padding:0;line-height:0;font-size:0;vertical-align:top">'
                         f'<img class="{cls}i" src="{ART}/cap-{side}-{h}-{c}.png" width="{lean}" height="{h}" alt="" style="display:block;width:{lean}px;height:{h}px;border:0"></td>')
-    mid = (f'<td class="{cls}m" bgcolor="{color}" style="background:{color};height:{h}px;padding:0 {pad}px;font:900 {size}px/{h}px {DSP};'
+    mid = (f'<td class="{cls}m" bgcolor="{color}" style="background:{color};background-image:linear-gradient({color},{color});height:{h}px;padding:0 {pad}px;font:900 {size}px/{h}px {DSP};'
            f'letter-spacing:{track}px;color:{fg};text-transform:uppercase;white-space:nowrap;mso-line-height-rule:exactly">{text}</td>')
     return f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>{end("l")}{mid}{end("r")}</tr></table>'
 
@@ -190,7 +189,7 @@ def block_html(b, accent):
             val = (f'font:900 30px/1.2 {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/1.62 {TXT};color:#FFFFFF')
             out += (f'<tr><td class="lab" width="132" style="width:132px;padding:16px 12px 16px 0;{line}font:500 12px/1.3 {MONO_D};letter-spacing:1.2px;'
                     f'text-transform:uppercase;color:{K_META};vertical-align:middle">{e(r[0])}</td>'
-                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{WHITE(e(r[1])) if len(r) > 2 else e(r[1])}</td></tr>')
+                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{e(r[1])}</td></tr>')
         return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">{out}</table>'
     if k == 'steps':
         out = ''
@@ -215,7 +214,7 @@ def block_html(b, accent):
 
 # One note (nudge · editor): grey row, blue time chip, the note. The function fills {{t}} / {{x}}.
 NOTE_TR = ('<tr><td class="nt" style="padding:0 0 15px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' + K_NOTE + '" '
-           'style="background:' + K_NOTE + ';border-radius:12px;border-collapse:separate"><tr>'
+           'style="background:' + K_NOTE + ';background-image:linear-gradient(' + K_NOTE + ',' + K_NOTE + ');border-radius:12px;border-collapse:separate"><tr>'
            '<td width="1" style="padding:14px 14px 14px 14px;vertical-align:middle">' + chip('{{t}}', BLUE, 28, 18, 1.08, '#000000', 8, 4, 'tm') + '</td>'
            '<td style="padding:14px 16px 14px 0;vertical-align:middle;font:15px/1.62 ' + TXT + ';color:#FFFFFF">{{x}}</td></tr></table></td></tr>')
 MORE_TR = '<tr><td style="padding:0 0 15px;font:14px/1.62 ' + TXT + ';color:' + K_META + '">{{more}}</td></tr>'
@@ -239,7 +238,7 @@ def shell(m):
             f'<tr><td class="card" style="padding:32px 28px">{card}</td></tr></table>']
     if m['button']:
         label, url = m['button']
-        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="background:{a};border-radius:12px">'
+        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="background:{a};background-image:linear-gradient({a},{a});border-radius:12px">'
                     f'<a href="{e(url)}" style="display:block;height:52px;font:900 20px/52px {DSP};letter-spacing:0.6px;color:#000000;text-decoration:none;text-transform:uppercase;text-align:center;border-radius:12px;mso-line-height-rule:exactly">{e(label)}</a></td></tr></table>')
     body += [block_html(b, a) for b in m['after']]
     tag = chip(e(m['tag']), a, 32, 20, 1.2, '#000000', 9, 8, 'tg')
@@ -258,8 +257,6 @@ def shell(m):
 :root{{color-scheme:dark;supported-color-schemes:dark}}
 body{{margin:0;padding:0;background:{K_PAGE}}}
 a{{color:{K_META};text-decoration:none}}
-u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block}}
-u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
 @media (max-width:480px){{
   .outer{{padding:12px !important}}
   .hd{{height:220px !important;background-image:url({hd_phone}) !important;background-size:351px 220px !important}}
@@ -285,9 +282,9 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
 <tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 250px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
 <!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 25px">
-<div class="wm" style="font:900 30px/1.2 {DSP};color:#FFFFFF">{WHITE('DUOREELS')}</div>
+<div class="wm" style="font:900 30px/1.2 {DSP};color:#FFFFFF">DUOREELS</div>
 <div class="tgw" style="padding-top:46px">{tag}</div>
-<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/0.9 {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{WHITE(e(m['heading']))}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/0.9 {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{e(m['heading'])}</div>
 </td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
 </td></tr>
