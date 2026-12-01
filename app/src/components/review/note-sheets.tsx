@@ -4,6 +4,7 @@
  *  • NotesSheet  — "To send" drafts and "All" notes (notesSheet: tick, reply, edit, delete, tidy, send)
  *  • ReplySheet  — reply to a note (replyNote / sendReply)
  */
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Image, type ImageSource } from 'expo-image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputInstance } from 'react-native';
@@ -30,14 +31,41 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ATT_LABEL: Partial<Record<NoteKind, string>> = { draw: 'Drawing', voice: 'Voice', range: 'Range', image: 'Image' };
 const ATT_ICON: Partial<Record<NoteKind, IconName>> = { draw: 'pen', voice: 'mic', range: 'range', image: 'image' };
 
-function AttChip({ kind, big }: { kind: NoteKind; big?: boolean }) {
+function AttChip({ kind, big, audioPath }: { kind: NoteKind; big?: boolean; audioPath?: string | null }) {
   const label = ATT_LABEL[kind];
   if (!label) return null;
+  // A voice note is one chip, like the prototype's .att "🎙 Voice" — tap it to play the clip.
+  if (kind === 'voice' && audioPath) return <VoiceAtt path={audioPath} big={big} />;
   return (
     <View style={[styles.att, big && styles.attBig]}>
       <Icon name={ATT_ICON[kind]!} size={12} color={Color.text2} />
       <Text style={styles.attText}>{label}</Text>
     </View>
+  );
+}
+
+function VoiceAtt({ path, big }: { path: string; big?: boolean }) {
+  const src = useSignedUrl(path);
+  const player = useAudioPlayer(src ? { uri: src } : null);
+  const status = useAudioPlayerStatus(player);
+  const total = status.duration || 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={status.playing ? 'Pause voice note' : 'Play voice note'}
+      hitSlop={8}
+      onPress={() => {
+        if (!src) return;
+        if (status.playing) player.pause();
+        else {
+          if (status.didJustFinish || (total && status.currentTime >= total - 0.1)) player.seekTo(0);
+          player.play();
+        }
+      }}
+      style={({ pressed }) => [styles.att, big && styles.attBig, pressed && { opacity: 0.6 }]}>
+      <Icon name={status.playing ? 'pause' : 'mic'} size={12} color={status.playing ? Color.violet : Color.text2} />
+      <Text style={styles.attText}>{status.playing ? `Voice · ${fmt(status.currentTime)}` : 'Voice'}</Text>
+    </Pressable>
   );
 }
 
@@ -72,12 +100,13 @@ function NoteThumb({ picture, n }: { picture: ImageSource | null; n: Note }) {
 
 /** The picture, voice clip and link a note carries (tap to open / play). */
 function NoteExtras({ n }: { n: Note }) {
-  if (!n.image_path && !n.audio_path && !n.link_url) return null;
+  const audio = n.kind === 'voice' ? null : n.audio_path; // a voice note plays from its Voice chip
+  if (!n.image_path && !audio && !n.link_url) return null;
   return (
     <View style={styles.extras}>
       {n.image_path && <AttachedImage path={n.image_path} size={44} />}
       <View style={{ gap: 6, flexShrink: 1, minWidth: 0 }}>
-        {n.audio_path && <AudioChip path={n.audio_path} />}
+        {audio && <AudioChip path={audio} />}
         {n.link_url && <LinkChip url={n.link_url} />}
       </View>
     </View>
@@ -189,7 +218,7 @@ function DraftRow({
           <View style={styles.flex}>
             <Text style={styles.ntime}>{fmtRange(n)}</Text>
             {n.body ? <Shimmer on={tidying}>{n.body}</Shimmer> : null}
-            <AttChip kind={n.kind} big />
+            <AttChip kind={n.kind} big audioPath={n.audio_path} />
             <NoteExtras n={n} />
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Edit" onPress={onEdit} hitSlop={6} style={styles.editBtn}>
@@ -425,7 +454,7 @@ function AllRow({ n, picture, v, nv, projectId, openReply, onSeek }: { n: Note; 
           {nv < v && !n.done && <Text style={styles.nfrom}>FROM V{nv} · OPEN</Text>}
         </View>
         {n.body ? <Text style={styles.ntxt}>{n.body}</Text> : null}
-        <AttChip kind={n.kind} big />
+        <AttChip kind={n.kind} big audioPath={n.audio_path} />
         <NoteExtras n={n} />
         {n.reply_text && (
           <View style={styles.nrep}>
