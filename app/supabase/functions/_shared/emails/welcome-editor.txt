@@ -4,7 +4,7 @@ You’re on {{project_name}} with {{creator_full}}. Here’s where you are:
 
 Project: {{project_name}}
 Creator: {{creator_full}}
-First cut due: {{due}}
+First cut: due {{due}}
 Footage: {{footage}}
 
 1. Read the brief — References and terms are on the project. About 3 minutes.

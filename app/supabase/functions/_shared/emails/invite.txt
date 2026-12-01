@@ -5,8 +5,8 @@ Hi {{editor_first}}, {{creator_full}} wants you to edit this one on Duoreels.
 Brief: {{brief}}
 Price: {{price}}
 Rounds: {{rounds}}
-First cut due: {{due}}
-You get paid: {{pay_split}}
+First cut: due {{due}}
+Paid: {{pay_split}}
 
 Open the project: {{project_url}}
 

@@ -11,6 +11,7 @@
 //     { event: 'member',       project_id, user_id }     → Welcome · editor (a real editor joined)
 //     { event: 'notes-sent',   project_id }              → Nudge · editor (one per round)
 //     { event: 'nudge',        version_id }              → Nudge · creator (24 h, no notes, once per version)
+//     { event: 'test-email',   name|'all', to }          → product emails with sample data (a preview, from SQL)
 //     { event: 'test-sign-in', to }                      → the sign-in code email with sample code 482913 (a preview, from SQL)
 //   From the app (signed-in user's token):
 //     { event: 'test-nudge' }                            → Nudge · creator right now, to yourself
@@ -29,7 +30,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 import { ASSET_BASE, DEMO_PEOPLE, EMAIL_FROM, TIME_ZONE, webOpen } from '../_shared/emails/config.ts';
-import { MORE_TR, NOTE_TR, NOTES_WRAP, SIGNIN_SAMPLE, TEMPLATES } from '../_shared/emails/templates.ts';
+import { MORE_TR, NOTE_TR, NOTES_WRAP, SAMPLES, SIGNIN_SAMPLE, TEMPLATES } from '../_shared/emails/templates.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -288,6 +289,7 @@ async function notesSent(db: SupabaseClient, projectId: string): Promise<Result[
     creator_name: first(owner?.name, 'Your creator'),
     project_name: p.name,
     note_count: `${n} ${n === 1 ? 'note' : 'notes'}`,
+    note_tag: `${n} new ${n === 1 ? 'note' : 'notes'}`,
     version: String(v.number),
     next_version: String(v.number + 1),
     due: md(p.due_date) || 'soon',
@@ -415,6 +417,16 @@ Deno.serve(async (req) => {
         return json(await notesSent(db, body.project_id));
       case 'nudge':
         return json(await nudgeCreator(db, body.version_id));
+      case 'test-email': {
+        // Previews of the product emails with sample data (name, or 'all'). Only the database can ask.
+        const names = body.name === 'all' ? Object.keys(SAMPLES) : [String(body.name)];
+        const out: Result[] = [];
+        for (const n of names) {
+          if (!SAMPLES[n]) return json({ error: `No sample for ${n}` }, 400);
+          out.push(await send(db, { key: `test-email:${n}:${Date.now()}`, kind: 'test-sign-in', template: '', toUser: null, toEmail: String(body.to ?? ''), data: {}, raw: SAMPLES[n] }));
+        }
+        return json(out);
+      }
       case 'test-sign-in':
         // Preview of the Supabase sign-in code email before it goes live. Only the database can ask.
         return json(

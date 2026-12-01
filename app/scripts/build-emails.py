@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Duoreels product emails → the templates the send-email function uses.
 
-Copy is 1:1 with Figma "🟦 Week 11 · Marketing touchpoints" › "Step 1 · Product emails"
-(node 10281:64). The shell (600 px table, inline styles, black header + stripes) is
-Vicky's emails/build.py; this copy writes into the app so the repo-root prototype
-stays untouched.
+Copy and design are 1:1 with Figma "🟦 Week 11 · Marketing touchpoints" ›
+"Step 1 · Product emails · FINAL" (node 10352:18691): dark, stripe header, slanted chips.
 
 Run from the app folder:   npm run build:emails
 Writes:
@@ -22,18 +20,6 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(APP, 'supabase', 'functions', '_shared', 'emails')
 ASSETS = 'https://duoreels-team.github.io/duoreels-prototype'  # logo + stripes (emails/assets) and sample photos (img/)
 
-# Geist / Big Shoulders where the mail app loads web fonts (Apple Mail, iOS Mail); Helvetica/Arial elsewhere.
-FONT = "Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
-MONO = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
-DISP = "'Big Shoulders Display',Impact,'Arial Narrow',Arial,sans-serif"
-# Light by default, dark when the phone is in dark mode (Apple Mail, iOS Mail, Outlook.com: the
-# @media block below). Gmail ignores that and inverts colours itself, so the black header + logo is
-# ONE image (app/assets/email/header-*.png): images are never inverted, the logo always shows.
-INK, META, LINE, SOFT = '#111114', '#6B6B73', '#E6E6EA', '#F4F4F6'
-PAGE, CARD, FOOT = SOFT, '#FFFFFF', META
-# dark mode (CLAUDE.md tokens): Black · Surface · Control · text · Text 2 · Meta · lines
-D_PAGE, D_CARD, D_SOFT, D_INK, D_META, D_FOOT, D_LINE = '#000000', '#1C1C1E', '#2C2C30', '#F2F2F5', '#B0B0B8', '#8A8A92', '#3A3A40'
-HEADER_BASE = 'https://duoreels-team.github.io/duoreels-prototype/app/assets/email'
 VIOLET, BLUE = '#8E6CFF', '#3D8BFF'
 FOOT_TAIL = 'hello@duoreels.com'
 
@@ -44,10 +30,11 @@ EMAILS = {
   accent=BLUE,
   subject='{{creator_name}} added you to {{project_name}}',
   preview='{{price}} · {{rounds}} rounds · first cut due {{due}}. The footage is waiting.',
+  tag='New project',
   heading='{{creator_name}} added you to {{project_name}}',
   blocks=[('p', 'Hi {{editor_first}}, {{creator_full}} wants you to edit this one on Duoreels.'),
-          ('rows', [('Brief', '{{brief}}'), ('Price', '{{price}}'), ('Rounds', '{{rounds}}'),
-                    ('First cut due', '{{due}}'), ('You get paid', '{{pay_split}}')])],
+          ('rows', [('Brief', '{{brief}}'), ('Price', '{{price}}', 'big'), ('Rounds', '{{rounds}}', 'big'),
+                    ('First cut', 'due {{due}}'), ('Paid', '{{pay_split}}')])],
   button=('Open the project', '{{project_url}}'),
   after=[('small', 'The link signs you in and opens the project. Nothing to fill in.')],
   why='You’re getting this because {{creator_full}} added {{email}} to a project on Duoreels.'),
@@ -56,6 +43,7 @@ EMAILS = {
   accent=VIOLET,
   subject='Your first project takes two minutes',
   preview='Add footage, invite your editor, leave notes on the frame.',
+  tag='Welcome',
   heading='You’re in, {{first_name}}.',
   blocks=[('p', 'Show your editor exactly what to change, right on the video. Here’s how your first project goes:'),
           ('steps', [('Start a project', 'Name it and add your footage. About 2 minutes.'),
@@ -70,10 +58,11 @@ EMAILS = {
   accent=BLUE,
   subject='{{creator_name}}’s footage is ready for you',
   preview='{{project_name}} · first cut due {{due}} · {{footage}}',
+  tag='Footage ready',
   heading='You’re in, {{first_name}}.',
   blocks=[('p', 'You’re on {{project_name}} with {{creator_full}}. Here’s where you are:'),
           ('rows', [('Project', '{{project_name}}'), ('Creator', '{{creator_full}}'),
-                    ('First cut due', '{{due}}'), ('Footage', '{{footage}}')]),
+                    ('First cut', 'due {{due}}'), ('Footage', '{{footage}}')]),
           ('steps', [('Read the brief', 'References and terms are on the project. About 3 minutes.'),
                      ('Upload v1', 'From your phone, or on a computer at duoreels.com.'),
                      ('Fix the notes', 'Each note sits on its second. Tick it when it’s fixed. You’re paid when a round is approved.')]),
@@ -88,6 +77,7 @@ EMAILS = {
   accent=BLUE,
   subject='You’re in, {{first_name}}',
   preview='When a creator adds you to a project, it opens right here.',
+  tag='Welcome',
   heading='You’re in, {{first_name}}.',
   blocks=[('p', 'When a creator adds you to a project, here’s how it goes:'),
           ('steps', [('Read the brief', 'References and terms are on the project. About 3 minutes.'),
@@ -102,8 +92,9 @@ EMAILS = {
   accent=VIOLET,
   subject='v{{version}} of {{project_name}} is ready',
   preview='{{editor_name}} is waiting on your notes · v{{next_version}} due {{due}}',
+  tag='v{{version}} to review',
   heading='Two minutes for {{project_name}}',
-  blocks=[('if', 'thumb_url', ('img', '{{thumb_url}}', '{{project_name}}, v{{version}}')),
+  blocks=[('if', 'thumb_url', ('thumb', '{{thumb_url}}', 'v{{version}}')),
           ('p', '{{editor_name}} sent v{{version}} {{sent}}. Leave your notes by {{notes_by}} and v{{next_version}} still lands on {{due}}.')],
   button=('Review v{{version}}', '{{project_url}}'),
   after=[('small', 'This is the only reminder for v{{version}}.')],
@@ -113,6 +104,7 @@ EMAILS = {
   accent=BLUE,
   subject='{{note_count}} from {{creator_name}} on {{project_name}}',
   preview='v{{next_version}} due {{due}}{{fixed_part}}',
+  tag='{{note_tag}}',
   heading='{{creator_name}}’s notes are in',
   blocks=[('p', '{{note_count}} on v{{version}}. v{{next_version}} is due {{due}}.'),
           ('notes',)],
@@ -140,7 +132,7 @@ SAMPLE = {
  'project_url': 'https://duoreels-team.github.io/duoreels-prototype/app-web/', 'email': 'leo@parkcuts.com',
  'settings_url': 'https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications',
  'footage': '6 clips · 2.4 GB', 'version': '3', 'next_version': '4', 'sent': 'yesterday',
- 'notes_by': '11.25', 'thumb_url': ASSETS + '/img/mr.jpg', 'note_count': '3 notes', 'fixed_part': ' · 2 already fixed',
+ 'notes_by': '11.25', 'thumb_url': ASSETS + '/img/mr.jpg', 'note_count': '3 notes', 'note_tag': '3 new notes', 'fixed_part': ' · 2 already fixed',
  'code': '482913',
  'NOTES': [('0:05', 'Hold the hook text one beat longer.'), ('0:12', 'Slow down the coffee pour, hold 2 s longer.'), ('0:31', 'Use this kind of ending shot.')],
 }
@@ -156,49 +148,83 @@ PER = {
 e = lambda s: html.escape(s, quote=True)
 
 
+# ── The dark design (Figma "Step 1 · Product emails · FINAL", 10352:18691) ──────────────
+# Desktop 600 and phone 375 (≤480 px media query). Stripe header + chip ends are images in the repo
+# root's emails/assets/sign-in/ (scripts/email-art.py, GitHub Pages); all words are real text.
+ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
+DSP = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif"
+TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
+MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#8A8A92', '#5A5A62'
+WHITE = lambda t: f'<span class="gw1"><span class="gw2">{t}</span></span>'   # stays white in Gmail iOS dark mode
+
+
+def chip(text, color, h, size, track, fg, lean, pad, cls='ch'):
+    """Slanted chip: left end · colour with the text · right end (fits any text)."""
+    c = color.lstrip('#').lower()
+    end = lambda side: (f'<td class="{cls}e" width="{lean}" style="width:{lean}px;padding:0;line-height:0;font-size:0;vertical-align:top">'
+                        f'<img class="{cls}i" src="{ART}/cap-{side}-{h}-{c}.png" width="{lean}" height="{h}" alt="" style="display:block;width:{lean}px;height:{h}px;border:0"></td>')
+    mid = (f'<td class="{cls}m" bgcolor="{color}" style="background:{color};height:{h}px;padding:0 {pad}px;font:900 {size}px/{h}px {DSP};'
+           f'letter-spacing:{track}px;color:{fg};text-transform:uppercase;white-space:nowrap;mso-line-height-rule:exactly">{text}</td>')
+    return f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>{end("l")}{mid}{end("r")}</tr></table>'
+
+
+def stack(items, gap):
+    """Children one under the other with `gap` px between (email-safe flex column)."""
+    return ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+            + ''.join(f'<tr><td style="padding:{0 if i == 0 else gap}px 0 0">{x}</td></tr>' for i, x in enumerate(items)) + '</table>')
+
+
 def block_html(b, accent):
     k = b[0]
     if k == 'if':
         return f'<!--if:{b[1]}-->' + block_html(b[2], accent) + f'<!--endif:{b[1]}-->'
     if k == 'p':
-        return f'<p style="margin:0 0 16px;font:16px/1.5 {FONT};color:{INK}">{e(b[1])}</p>'
+        return f'<p style="margin:0;font:16px/1.62 {TXT};color:{K_BODY}">{e(b[1])}</p>'
     if k == 'small':
-        return f'<p style="margin:16px 0 0;font:14px/1.45 {FONT};color:{META}">{e(b[1])}</p>'
+        return f'<p style="margin:0;font:14px/1.62 {TXT};color:{K_META}">{e(b[1])}</p>'
     if k == 'rows':
-        rows = ''.join(
-            f'<tr><td style="padding:11px 14px;border-top:1px solid {LINE};font:14px/1.4 {FONT};color:{META};width:120px;vertical-align:top">{e(a)}</td>'
-            f'<td style="padding:11px 14px;border-top:1px solid {LINE};font:600 14px/1.4 {FONT};color:{INK}">{e(v)}</td></tr>'
-            for a, v in b[1])
-        rows = rows.replace(f'border-top:1px solid {LINE};', 'border-top:0;', 2)
-        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:{SOFT};border-radius:12px;margin:0 0 20px">{rows}</table>'
+        out = ''
+        for i, r in enumerate(b[1]):
+            line = '' if i == 0 else f'border-top:1px solid {K_CTRL};'
+            val = (f'font:900 30px/1.2 {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/1.62 {TXT};color:#FFFFFF')
+            out += (f'<tr><td class="lab" width="132" style="width:132px;padding:16px 12px 16px 0;{line}font:500 12px/1.3 {MONO_D};letter-spacing:1.2px;'
+                    f'text-transform:uppercase;color:{K_META};vertical-align:middle">{e(r[0])}</td>'
+                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{WHITE(e(r[1])) if len(r) > 2 else e(r[1])}</td></tr>')
+        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">{out}</table>'
     if k == 'steps':
         out = ''
         for i, (t, d) in enumerate(b[1], 1):
-            out += (f'<tr><td style="width:34px;vertical-align:top;padding:0 0 14px"><div style="width:24px;height:24px;border-radius:12px;background:{accent};color:#000;font:700 13px/24px {FONT};text-align:center">{i}</div></td>'
-                    f'<td style="vertical-align:top;padding:2px 0 14px"><div style="font:600 15px/1.35 {FONT};color:{INK}">{e(t)}</div><div style="font:14px/1.45 {FONT};color:{META};margin-top:2px">{e(d)}</div></td></tr>')
-        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px">{out}</table>'
+            pad = 0 if i == 1 else 24
+            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/0.9 {DSP};color:{accent}">{i:02d}</td>'
+                    f'<td style="padding:{pad}px 0 0;vertical-align:top"><div style="font:600 16px/1.62 {TXT};color:#FFFFFF">{e(t)}</div>'
+                    f'<div style="padding-top:5px;font:14px/1.62 {TXT};color:{K_META}">{e(d)}</div></td></tr>')
+        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{out}</table>'
+    if k == 'box':
+        return stack([chip(e(b[1]), K_CTRL, 26, 16, 0.96, '#FFFFFF', 7, 7, 'bx'),
+                      f'<p style="margin:0;font:14px/1.62 {TXT};color:{K_META}">{e(b[2])}</p>'], 15)
     if k == 'notes':
         return '{{NOTES_TABLE}}'
-    if k == 'code':
-        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td align="center" style="background:{SOFT};border-radius:12px;padding:22px 0;'
-                f'font:600 34px/1 {MONO};letter-spacing:8px;color:{INK}">{e(b[1])}</td></tr></table>')
-    if k == 'box':
-        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="border-left:3px solid {accent};padding:2px 0 2px 14px">'
-                f'<div style="font:600 14px/1.4 {FONT};color:{INK}">{e(b[1])}</div><div style="font:14px/1.5 {FONT};color:{META};margin-top:2px">{e(b[2])}</div></td></tr></table>')
-    if k == 'img':
-        return (f'<img src="{e(b[1])}" width="160" height="213" alt="{e(b[2])}" style="display:block;width:160px;height:213px;object-fit:cover;border-radius:12px;margin:0 0 18px;border:0">')
+    if k == 'thumb':
+        u = e(b[1])
+        return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="150" height="206" valign="top" background="{u}" bgcolor="{K_CTRL}" '
+                f'style="width:150px;height:206px;padding:10px;border-radius:12px;background-color:{K_CTRL};background-image:url({u});background-size:cover;background-position:center;background-repeat:no-repeat">'
+                + chip(e(b[2]), VIOLET, 28, 18, 1.08, '#000000', 8, 4, 'vr') + '</td></tr></table>')
     raise ValueError(k)
 
 
-NOTE_TR = (f'<tr><td style="width:56px;padding:10px 0;border-top:1px solid {LINE};font:600 13px/1.4 {MONO};color:{{{{accent}}}};vertical-align:top">{{{{t}}}}</td>'
-           f'<td style="padding:10px 0;border-top:1px solid {LINE};font:15px/1.45 {FONT};color:{INK}">{{{{x}}}}</td></tr>')
-MORE_TR = f'<tr><td></td><td style="padding:10px 0;border-top:1px solid {LINE};font:14px/1.45 {FONT};color:{META}">{{{{more}}}}</td></tr>'
-NOTES_WRAP = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">{{rows}}</table>'
+# One note (nudge · editor): grey row, blue time chip, the note. The function fills {{t}} / {{x}}.
+NOTE_TR = ('<tr><td class="nt" style="padding:0 0 15px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="' + K_NOTE + '" '
+           'style="background:' + K_NOTE + ';border-radius:12px;border-collapse:separate"><tr>'
+           '<td width="1" style="padding:14px 14px 14px 14px;vertical-align:middle">' + chip('{{t}}', BLUE, 28, 18, 1.08, '#000000', 8, 4, 'tm') + '</td>'
+           '<td style="padding:14px 16px 14px 0;vertical-align:middle;font:15px/1.62 ' + TXT + ';color:#FFFFFF">{{x}}</td></tr></table></td></tr>')
+MORE_TR = '<tr><td style="padding:0 0 15px;font:14px/1.62 ' + TXT + ';color:' + K_META + '">{{more}}</td></tr>'
+NOTES_WRAP = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:-15px">{{rows}}</table>'
 
 
 def notes_rows(notes, more, accent):
-    """The note table (max 3 notes + "and N more"). The function builds the same from NOTE_TR / MORE_TR."""
-    rows = ''.join(NOTE_TR.replace('{{accent}}', accent).replace('{{t}}', e(t)).replace('{{x}}', e(x)) for t, x in notes)
+    """The note list (max 3 notes + "and N more"). The function builds the same from NOTE_TR / MORE_TR."""
+    rows = ''.join(NOTE_TR.replace('{{t}}', e(t)).replace('{{x}}', e(x)) for t, x in notes)
     if more:
         rows += MORE_TR.replace('{{more}}', e(more))
     return NOTES_WRAP.replace('{{rows}}', rows)
@@ -206,58 +232,77 @@ def notes_rows(notes, more, accent):
 
 def shell(m):
     a = m['accent']
-    body = ''.join(block_html(b, a) for b in m['blocks'])
-    btn = ''
+    blue = a == BLUE
+    hd, hd_phone = (f'{ART}/header-600-blue.png', f'{ART}/header-351-blue.png') if blue else (f'{ART}/header-600.png', f'{ART}/header-351.png')
+    card = stack([block_html(b, a) for b in m['blocks']], 26)
+    body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="background:{K_CARD};border-radius:16px;border-collapse:separate">'
+            f'<tr><td class="card" style="padding:32px 28px">{card}</td></tr></table>']
     if m['button']:
         label, url = m['button']
-        btn = (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0"><tr><td bgcolor="{a}" style="border-radius:10px;background:{a}">'
-               f'<a href="{e(url)}" style="display:inline-block;padding:14px 26px;font:700 16px/1 {FONT};color:#000000;text-decoration:none;border-radius:10px">{e(label)}</a></td></tr></table>')
-    after = ''.join(block_html(b, a) for b in m['after'])
-    stripe = 'blue' if a == BLUE else 'violet'
-    return f'''<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="background:{a};border-radius:12px">'
+                    f'<a href="{e(url)}" style="display:block;height:52px;font:900 20px/52px {DSP};letter-spacing:0.6px;color:#000000;text-decoration:none;text-transform:uppercase;text-align:center;border-radius:12px;mso-line-height-rule:exactly">{e(label)}</a></td></tr></table>')
+    body += [block_html(b, a) for b in m['after']]
+    tag = chip(e(m['tag']), a, 32, 20, 1.2, '#000000', 9, 8, 'tg')
+    return f"""<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <title>{e(m['subject'])}</title>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400;600;700&amp;family=Geist+Mono:wght@600&amp;display=swap" rel="stylesheet">
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400;600&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
 <style>
-  body{{margin:0;padding:0}}
-  @media (max-width:620px){{ .wrap{{width:100%!important}} .pad{{padding:24px 20px!important}} h1{{font-size:24px!important}} }}
-  :root{{color-scheme:light dark;supported-color-schemes:light dark}}
-  @media (prefers-color-scheme:dark){{
-    body,.bg{{background:{D_PAGE}!important}} .card{{background:{D_CARD}!important}} .card td{{border-color:{D_LINE}!important}}
-    .card p,.card div,.card td,.card h1{{color:{D_INK}!important}}
-    .card [style*="color:{META}"]{{color:{D_META}!important}}
-    .card [style*="color:{VIOLET}"]{{color:{VIOLET}!important}} .card [style*="color:{BLUE}"]{{color:{BLUE}!important}}
-    .card div[style*="color:#000;"]{{color:#000000!important}}
-    .card td[style*="solid {VIOLET}"]{{border-left-color:{VIOLET}!important}} .card td[style*="solid {BLUE}"]{{border-left-color:{BLUE}!important}}
-    .card td[style*="{SOFT}"],.card table[style*="{SOFT}"]{{background:{D_SOFT}!important}}
-    .foot,.foot a{{color:{D_FOOT}!important}}
-  }}
-  [data-ogsc] .card{{background:{D_CARD}!important}}
-  [data-ogsc] .card p,[data-ogsc] .card div,[data-ogsc] .card td,[data-ogsc] .card h1{{color:{D_INK}!important}}
+:root{{color-scheme:dark;supported-color-schemes:dark}}
+body{{margin:0;padding:0;background:{K_PAGE}}}
+a{{color:{K_META};text-decoration:none}}
+u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block}}
+u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
+@media (max-width:480px){{
+  .outer{{padding:12px !important}}
+  .hd{{height:220px !important;background-image:url({hd_phone}) !important;background-size:351px 220px !important}}
+  .hdin{{padding:20px 20px 24px !important}}
+  .wm{{font-size:26px !important}}
+  .tgw{{padding-top:45px !important}}
+  .tge,.tgi{{width:8px !important;height:30px !important}}
+  .tgm{{height:30px !important;font-size:18px !important;line-height:30px !important;letter-spacing:1.08px !important}}
+  .h1{{font-size:42px !important;padding-top:12px !important}}
+  .bd{{padding:16px 20px 36px !important}}
+  .card{{padding:24px 18px !important}}
+  .lab{{width:96px !important}}
+  .ft{{padding:20px 20px 28px !important}}
+}}
 </style>
 </head>
-<body style="margin:0;padding:0;background:{PAGE}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{e(m['preview'])}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
-<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PAGE}" style="background:{PAGE}">
-<tr><td align="center" style="padding:24px 12px">
- <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px">
-  <tr><td style="padding:0;line-height:0;font-size:0"><img src="{HEADER_BASE}/header-{stripe}.png" width="600" height="69" alt="DUOREELS" style="display:block;width:100%;max-width:600px;height:auto;border:0;font:900 26px/69px {DISP};color:{INK}"></td></tr>
-  <tr><td class="card pad" bgcolor="{CARD}" style="background:{CARD};border-radius:0 0 16px 16px;padding:36px 32px 32px">
-   <h1 style="margin:0 0 18px;font:700 28px/1.2 {FONT};color:{INK}">{e(m['heading'])}</h1>
-   {body}{btn}{after}
-  </td></tr>
-  <tr><td class="foot" style="padding:20px 32px 8px;font:13px/1.5 {FONT};color:{FOOT}">
-   Duoreels · Make the video together.<br>{e(m['why'])}<br>
-   <a href="{{{{settings_url}}}}" style="color:{FOOT}">Notification settings</a> · {FOOT_TAIL}
-  </td></tr>
- </table>
+<body class="body" style="margin:0;padding:0;background:{K_PAGE}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{e(m['preview'])}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_PAGE}" style="background:{K_PAGE};background-image:linear-gradient({K_PAGE},{K_PAGE})">
+<tr><td class="outer" align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;background:#000000;background-image:linear-gradient(#000,#000);border-radius:16px;overflow:hidden;border-collapse:separate">
+<tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 250px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
+<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 25px">
+<div class="wm" style="font:900 30px/1.2 {DSP};color:#FFFFFF">{WHITE('DUOREELS')}</div>
+<div class="tgw" style="padding-top:46px">{tag}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/0.9 {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly">{WHITE(e(m['heading']))}</div>
 </td></tr></table>
-</body></html>'''
+<!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
+</td></tr>
+<tr><td class="bd" style="padding:16px 36px 36px">{stack(body, 28)}</td></tr>
+<tr><td class="ft" style="padding:20px 36px 28px;border-top:1px solid {K_CTRL}">
+<div style="font:900 18px/1.2 {DSP};color:{K_FOOT}">DUOREELS</div>
+<div style="padding-top:6px;font:13px/1.5 {TXT};color:{K_META}">{e(m['why'])}</div>
+<div style="padding-top:6px;font:13px/1.5 {TXT};color:{K_META}"><a href="{{{{settings_url}}}}" style="color:{K_META};text-decoration:none">Notification settings</a> · {FOOT_TAIL}</div>
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
+</body>
+</html>
+"""
 
 
 def plain(m):
@@ -267,7 +312,7 @@ def plain(m):
         if k == 'if':
             continue  # pictures aren't in the text version
         if k in ('p', 'small'): out += [b[1], '']
-        elif k == 'rows': out += [f'{a}: {v}' for a, v in b[1]] + ['']
+        elif k == 'rows': out += [f'{r[0]}: {r[1]}' for r in b[1]] + ['']
         elif k == 'steps': out += [f'{i}. {t} — {d}' for i, (t, d) in enumerate(b[1], 1)] + ['']
         elif k == 'notes': out += ['{{NOTES_TEXT}}', '']
         elif k == 'code': out += [b[1], '']
@@ -382,9 +427,15 @@ def main():
     global SIGNIN_SAMPLE_MAIL
     SIGNIN_SAMPLE_MAIL = {'subject': '[Test] Your Duoreels sign-in code', 'html': sample,
                           'text': 'Type this code in the app to sign in.\n\n482913\n\nIt works for 10 minutes. Didn’t ask for it? Ignore this email and nothing changes.\n\nDuoreels · hello@duoreels.com\n'}
+    global SAMPLES_MAIL
+    SAMPLES_MAIL = {}
     for name, m in EMAILS.items():
         assert '!' not in m['subject'], name
-        h, t = shell(m), plain(m)
+        if name != 'sign-in-code':
+            d = dict(SAMPLE, **PER.get(name, {}))
+            SAMPLES_MAIL[name] = {'subject': '[Test] ' + fill(m['subject'], d, m['accent'], False),
+                                  'html': fill(shell(m), d, m['accent'], True), 'text': fill(plain(m), d, m['accent'], False)}
+        h, t = (shell(m) if name != 'sign-in-code' else ''), plain(m)
         if name != 'sign-in-code':
             open(os.path.join(OUT, f'{name}.html'), 'w').write(h)
             open(os.path.join(OUT, f'{name}.txt'), 'w').write(t)
@@ -392,7 +443,8 @@ def main():
         if preview_dir:
             d = dict(SAMPLE, **PER.get(name, {}))
             os.makedirs(preview_dir, exist_ok=True)
-            open(os.path.join(preview_dir, f'{name}.html'), 'w').write(fill(h, d, m['accent'], True))
+            if h:
+                open(os.path.join(preview_dir, f'{name}.html'), 'w').write(fill(h, d, m['accent'], True))
             open(os.path.join(preview_dir, f'{name}.txt'), 'w').write(fill(t, d, m['accent'], False))
     open(os.path.join(OUT, 'templates.ts'), 'w').write(
         '// Generated by app/scripts/build-emails.py (npm run build:emails). Do not edit by hand.\n'
@@ -402,7 +454,9 @@ def main():
         f'export const MORE_TR = {json.dumps(MORE_TR)};\n'
         f'export const NOTES_WRAP = {json.dumps(NOTES_WRAP)};\n'
         '// The new sign-in code email with sample code 482913 (event test-sign-in: a preview before it goes live).\n'
-        f'export const SIGNIN_SAMPLE = {json.dumps(SIGNIN_SAMPLE_MAIL, ensure_ascii=False)};\n')
+        f'export const SIGNIN_SAMPLE = {json.dumps(SIGNIN_SAMPLE_MAIL, ensure_ascii=False)};\n'
+        '// Every product email filled with the sample data (event test-email: a preview in your inbox).\n'
+        f'export const SAMPLES: Record<string, {{ subject: string; html: string; text: string }}> = {json.dumps(SAMPLES_MAIL, ensure_ascii=False)};\n')
     # Supabase Auth → Email Templates → Magic Link (Go template: {{ .Token }}, {{ .Email }})
     # Go templates can slice a string: {{ slice .Token 0 1 }} is the first digit (OTP length must stay 6).
     auth = signin_html([f'{{{{ slice .Token {i} {i + 1} }}}}' for i in range(6)], '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.')

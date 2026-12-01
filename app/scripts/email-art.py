@@ -7,6 +7,8 @@ Writes, at 2x, into the repo root's emails/assets/sign-in/ (served by GitHub Pag
 https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in/…):
   header-600.png   600×250 stripe header, desktop (stripes + fade to black, no text)
   header-351.png   351×220 stripe header, phone
+  header-600-blue.png, header-351-blue.png   the same in blue, for emails to editors
+  cap-l/r-<h>-<colour>.png   the slanted ends of the chips in the product emails
   slant-68.png     68×72 slanted digit box, desktop (card colour in the corners, +1 px edge: 70×74)
   slant-41.png     41×48 slanted digit box, phone (43×50)
 Text (DUOREELS, YOUR SIGN-IN CODE, the digits) stays real text in the email.
@@ -19,17 +21,18 @@ OUT = os.path.join(ROOT, 'emails', 'assets', 'sign-in')
 X = 2          # export scale
 AA = 4         # drawn bigger, then shrunk, for smooth edges
 
-STRIPE = (0x2B, 0x21, 0x50)   # Figma: #2B2150 at 90% over black
+STRIPE = (0x2B, 0x21, 0x50)   # Figma: #2B2150 at 90% over black (creator emails)
+STRIPE_BLUE = (0x14, 0x28, 0x4A)  # Figma: #14284A at 90% (editor emails)
 CARD = (0x1C, 0x1C, 0x1E)
 SLANT = (0x2C, 0x2C, 0x30)
 
 
-def header(w, h, name):
+def header(w, h, name, stripe=STRIPE):
     """Stripes 26 wide every 54, slope 0.4663 (Figma Frame), then a black fade 15% → 95%."""
     s = X * AA
     im = Image.new('RGB', (w * s, h * s), (0, 0, 0))
     d = ImageDraw.Draw(im)
-    c = tuple(round(v * 0.9) for v in STRIPE)
+    c = tuple(round(v * 0.9) for v in stripe)
     shift = 116.5769 / 250 * h          # how far each stripe leans over the height
     for k in range(-2, (w // 54) + 4):
         x = 54 * k
@@ -53,10 +56,29 @@ def slant(w, h, lean, name):
     im.resize(((w + 2 * b) * X, (h + 2 * b) * X), Image.LANCZOS).save(os.path.join(OUT, name), optimize=True)
 
 
+def cap(h, lean, color, side):
+    """One slanted end of a chip (NEW PROJECT, 0:05, V3, WHO SEES WHAT…), transparent around it.
+    The chip is three cells: left end · colour with the text · right end, so it fits any text."""
+    s = X * AA
+    rgb = tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
+    im = Image.new('RGBA', (lean * s, h * s), (0, 0, 0, 0))
+    pts = [(lean, 0), (lean, h), (0, h)] if side == 'l' else [(0, 0), (lean, 0), (0, h)]
+    ImageDraw.Draw(im).polygon([(x * s, y * s) for x, y in pts], fill=rgb + (255,))
+    im.resize((lean * X, h * X), Image.LANCZOS).save(os.path.join(OUT, f'cap-{side}-{h}-{color}.png'), optimize=True)
+
+
+CAPS = [(32, 9, '8e6cff'), (32, 9, '3d8bff'), (28, 8, '8e6cff'), (28, 8, '3d8bff'), (26, 7, '2c2c30')]
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     header(600, 250, 'header-600.png')
     header(351, 220, 'header-351.png')
+    header(600, 250, 'header-600-blue.png', STRIPE_BLUE)
+    header(351, 220, 'header-351-blue.png', STRIPE_BLUE)
+    for h, lean, color in CAPS:
+        cap(h, lean, color, 'l')
+        cap(h, lean, color, 'r')
     slant(68, 72, 20, 'slant-68.png')
     slant(41, 48, 13, 'slant-41.png')
     print('drew 4 images →', os.path.relpath(OUT, ROOT))
