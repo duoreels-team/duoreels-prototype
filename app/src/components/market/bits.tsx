@@ -74,7 +74,8 @@ export function MarketFilterSheet({ editors, q, value, sort, myTypes = [], onSho
 
 const styles = StyleSheet.create({
   reel: { aspectRatio: 9 / 13, borderRadius: 8, overflow: 'hidden', backgroundColor: Color.surface },
-  dur: { position: 'absolute', left: 4, bottom: 4, height: 20, paddingHorizontal: 5, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center' },
+  // prototype .reel .dur: 6 px in from the corner, 2 px / 6 px padding, 6 px radius (21 px high)
+  dur: { position: 'absolute', left: 6, bottom: 6, height: 21, paddingHorizontal: 6, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center' },
   durText: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.white },
   t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 24, color: Color.white },
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },

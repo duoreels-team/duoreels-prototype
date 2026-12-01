@@ -239,7 +239,7 @@ export default function MeScreen() {
                     {editorView ? 'Leo' : profile?.name || 'You'}
                   </Text>
                 </Pressable>
-                <Chip label="Switch account" height={26} onPress={accountsSheet} style={{ paddingHorizontal: 12 }} />
+                <Chip label="Switch account" height={26} fontSize={13} onPress={accountsSheet} style={{ paddingHorizontal: 12 }} />
               </View>
               <Text style={styles.meta}>
                 {editorView ? 'Editor' : 'Creator'}
@@ -271,7 +271,7 @@ export default function MeScreen() {
               <View style={[styles.barFill, { width: `${Math.max(pct, storage.total ? 1 : 0)}%` }]} />
             </View>
           </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="AI credits" onPress={() => router.push('/credits')} style={[styles.mrow, { marginTop: 12, marginBottom: 0 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="AI credits" onPress={() => router.push('/credits')} style={[styles.mrow, { marginTop: 12 }]}>
               <View style={styles.aiLabel}>
                 <Icon name="spark" size={16} color={Color.violet} />
                 <Text style={styles.meta}>AI credits</Text>
@@ -316,7 +316,8 @@ const styles = themed(() => StyleSheet.create({
   tier: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, letterSpacing: 0.7, color: Color.white },
   mlink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   mlinkText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
-  mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  // .mrow also gets 12 px top/bottom padding from a later .mrow rule in the prototype
+  mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingVertical: 12 },
   mb: { fontFamily: Font.semibold, color: Color.white },
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   list: { borderRadius: 12, backgroundColor: Color.surface, overflow: 'hidden' },

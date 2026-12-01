@@ -133,6 +133,7 @@ export function Chip({
   onPress,
   height = 32,
   width,
+  fontSize = 14,
   disabled,
   accessibilityLabel,
   style,
@@ -145,6 +146,8 @@ export function Chip({
   onPress?: () => void;
   height?: number;
   width?: number;
+  /** .chip is 14 px; some prototype chips set 13 px (e.g. Switch account). */
+  fontSize?: number;
   disabled?: boolean;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -177,7 +180,7 @@ export function Chip({
       <View style={styles.chipRow}>
         {icon && <Icon name={icon} size={iconSize} color={fg} />}
         {label !== undefined && (
-          <Text style={[styles.chipText, { color: fg }]} numberOfLines={1}>
+          <Text style={[styles.chipText, { color: fg }, fontSize !== 14 && { fontSize, lineHeight: fontSize + 4 }]} numberOfLines={1}>
             {label}
           </Text>
         )}

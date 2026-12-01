@@ -1,6 +1,6 @@
 /**
  * All projects (prototype V.all + filterSheet): storage card, search,
- * "N projects · Newest" + Filter, active filter chips, 3-per-row grid.
+ * Filter (sort is in its sheet), active filter chips, 3-per-row grid.
  */
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -180,11 +180,7 @@ export default function AllProjectsScreen() {
           }
         />
 
-        <View style={styles.sec}>
-          <Text style={styles.lab}>
-            {list.length} projects · {f.sort}
-          </Text>
-        </View>
+        {/* The prototype (latest) has no "N projects · Newest" line here; sort lives in the Filter sheet. */}
         {active.length > 0 && (
           <View style={[styles.chips, { marginTop: -2, marginBottom: 14 }]}>
             {active.map((a) => (
@@ -224,7 +220,8 @@ export default function AllProjectsScreen() {
 const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
-  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, letterSpacing: 0.24, color: Color.white },
+  // .ptitle is 48 px at line-height 0.95 (45.6 px tall); keep room for the glyphs but take the same space
+  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, marginBottom: -8.4, letterSpacing: 0.24, color: Color.white },
   t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 24, color: Color.white },
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
@@ -232,11 +229,12 @@ const styles = themed(() => StyleSheet.create({
   card: { padding: 14, marginTop: 16, borderRadius: 12, backgroundColor: Color.surface },
   bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden', marginTop: 12, marginBottom: 8 },
   barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
-  sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 20, alignItems: 'flex-start' },
-  gcard: { width: '48.6%' },
-  thumb: { width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: Color.surface },
+  // .grid2: 2 columns, 22 px rows / 14 px columns, 16 px below the search bar
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 22, marginTop: 16, alignItems: 'flex-start' },
+  gcard: { width: '48.045%' },
+  // .thumb ends up 3:4 in the prototype (a later rule: aspect-ratio 3/4 !important)
+  thumb: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12, overflow: 'hidden', backgroundColor: Color.surface },
   thumbPicked: { borderWidth: 2, borderColor: Color.violet },
   selc: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Color.white, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   selcOn: { backgroundColor: Color.violet, borderColor: Color.violet },

@@ -126,7 +126,8 @@ export default function MessagesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
-  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, letterSpacing: 0.24, color: Color.white },
+  // .ptitle is 48 px at line-height 0.95 (45.6 px tall); keep room for the glyphs but take the same space
+  ptitle: { fontFamily: Font.display, fontSize: 48, lineHeight: 50, paddingTop: 4, marginBottom: -8.4, letterSpacing: 0.24, color: Color.white },
   chips: { flexDirection: 'row', gap: 8, marginTop: 12 },
   list: { backgroundColor: Color.surface, borderRadius: 12, overflow: 'hidden' },
   empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30, paddingHorizontal: 10 },

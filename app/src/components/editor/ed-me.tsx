@@ -59,7 +59,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
                 <Text style={styles.t28} numberOfLines={1}>
                   Leo
                 </Text>
-                <Chip label="Switch account" height={26} onPress={onSwitchAccount} style={{ paddingHorizontal: 12 }} />
+                <Chip label="Switch account" height={26} fontSize={13} onPress={onSwitchAccount} style={{ paddingHorizontal: 12 }} />
               </View>
               <Text style={styles.meta}>Editor · Los Angeles</Text>
             </View>
@@ -129,7 +129,8 @@ const styles = themed(() =>
     tier: { fontFamily: Font.display, fontSize: 24, lineHeight: 28, paddingTop: 2, letterSpacing: 0.7, color: Color.white },
     mlink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     mlinkText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
-    mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    // .mrow also gets 12 px top/bottom padding from a later .mrow rule in the prototype
+    mrow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingVertical: 12 },
     mb: { fontFamily: Font.semibold, color: Color.white },
     bar: { height: 4, borderRadius: 4, backgroundColor: Color.control, overflow: 'hidden' },
     barFill: { height: 4, borderRadius: 4, backgroundColor: Color.violet },
