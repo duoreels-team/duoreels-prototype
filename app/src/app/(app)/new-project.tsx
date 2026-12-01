@@ -19,8 +19,7 @@ import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
 import { NewTypeSheet } from '@/components/new-project/new-type-sheet';
 import { Icon } from '@/components/brand/icons';
 import { UploadBar } from '@/components/brand/upload-bar';
-import { RecordingBar } from '@/components/review/attachments';
-import { LiveCaption, transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
+import { transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
 import { InviteSheet, PickEditorSheet, editorFullName } from '@/components/new-project/sheets';
 import { FirstCutSheet, PaymentSheet, paymentLabel } from '@/components/new-project/terms-sheets';
 import { Color, Font, Space } from '@/constants/brand';
@@ -371,6 +370,8 @@ export default function NewProjectScreen() {
     if (!listening) {
       setBriefVoice('idle');
       await mic.start();
+      // prototype: the mic turns violet and a notice says it's listening; tap the mic again to stop
+      toast('Listening… tap the mic again when you’re done', undefined, false);
       return;
     }
     // Second tap: stop, keep the recording with the project, turn it into the brief text.
@@ -683,8 +684,10 @@ export default function NewProjectScreen() {
             <Text style={styles.lbl}>THE BRIEF</Text>
             <View>
               <TextInput
-                value={brief}
+                // While you talk, the words type into the brief itself (prototype voiceBrief).
+                value={(listening || briefVoice === 'hearing') && mic.liveText ? `${brief.trim()}${brief.trim() ? ' ' : ''}${mic.liveText}` : brief}
                 onChangeText={setBrief}
+                editable={!listening && briefVoice !== 'hearing'}
                 multiline
                 placeholder="What should it feel like? Length, pace, music, captions…"
                 placeholderTextColor={Color.meta}
@@ -706,13 +709,6 @@ export default function NewProjectScreen() {
                 <IconButton name="spark" label="Write with AI" size={18} width={34} color={Color.violet} onPress={aiBrief} style={{ height: 34 }} />
               </View>
             </View>
-            {listening && (
-              <View style={{ marginTop: 10 }}>
-                <RecordingBar seconds={mic.seconds} levels={mic.levels} onStop={voiceBrief} />
-                <LiveCaption text={mic.liveText} busy={mic.liveBusy} />
-              </View>
-            )}
-            {briefVoice === 'hearing' && <LiveCaption text={mic.liveText} busy={false} />}
             {briefVoice === 'hearing' && (
               <View style={styles.voiceLine}>
                 <ActivityIndicator size="small" color={Color.violet} />

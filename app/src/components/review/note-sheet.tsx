@@ -15,8 +15,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type T
 
 import { Avatar, Chip } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
-import { AttachedImage, AudioChip, LinkChip, normaliseLink, RecordingBar } from '@/components/review/attachments';
-import { LiveCaption, transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
+import { AttachedImage, AudioChip, LinkChip, normaliseLink } from '@/components/review/attachments';
+import { transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
 import { DrawingOverlay } from '@/components/review/draw-layer';
 import { Color, Font, themed } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
@@ -265,8 +265,10 @@ export function NoteSheet({
         )}
         <TextInput
           ref={input}
-          value={text}
+          // While you talk, your words appear right here in the note (prototype: no separate box).
+          value={(recording || hearing) && mic.liveText ? `${text.trim()}${text.trim() ? ' ' : ''}${mic.liveText}` : text}
           onChangeText={setText}
+          editable={!recording && !hearing}
           multiline
           placeholder={hasDrawing ? 'Say what the drawing means…' : rangeEnd ? 'What should change in this part?' : 'What should change here?'}
           placeholderTextColor={Color.meta}
@@ -283,13 +285,10 @@ export function NoteSheet({
           <View style={{ gap: 8, flex: 1, minWidth: 0 }}>
             {voice && <AudioChip uri={voice.uri} path={voice.path} seconds={voice.seconds} onRemove={() => setVoice(null)} />}
             {hearing && (
-              <>
-                <LiveCaption text={mic.liveText} busy={false} />
-                <View style={styles.hearing}>
-                  <ActivityIndicator size="small" color={Color.violet} />
-                  <Text style={styles.meta}>Turning your voice into text…</Text>
-                </View>
-              </>
+              <View style={styles.hearing}>
+                <ActivityIndicator size="small" color={Color.violet} />
+                <Text style={styles.meta}>Turning your voice into text…</Text>
+              </View>
             )}
             {notHeard && !hearing && !recording && (
               <Pressable accessibilityRole="button" onPress={startRecording} style={styles.hearing}>
@@ -304,10 +303,18 @@ export function NoteSheet({
         </View>
       )}
 
+      {/* prototype .natt while recording: mic · "Recording… 0:03" · Done */}
       {recording && (
-        <View style={{ marginTop: 12 }}>
-          <RecordingBar seconds={mic.seconds} levels={mic.levels} onStop={stopRecording} />
-          <LiveCaption text={mic.liveText} busy={mic.liveBusy} />
+        <View style={styles.natt}>
+          <View style={styles.nattMic}>
+            <Icon name="mic" size={16} color={Color.black} />
+          </View>
+          <Text style={[styles.nattLab, styles.flex]}>
+            Recording… <Text style={styles.nattTime}>{fmt(mic.seconds)}</Text>
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Stop recording" onPress={stopRecording} hitSlop={10}>
+            <Text style={styles.nattDone}>Done</Text>
+          </Pressable>
         </View>
       )}
       {mic.micSheet}
@@ -404,6 +411,12 @@ const styles = themed(() => StyleSheet.create({
   },
   attachments: { flexDirection: 'row', gap: 12, marginTop: 12, alignItems: 'flex-start' },
   hearing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // .natt (recording): one row on the control colour, mic in a violet circle, "Done" in violet
+  natt: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: Color.control },
+  nattMic: { width: 32, height: 32, borderRadius: 16, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
+  nattLab: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.white },
+  nattTime: { fontFamily: Font.mono, fontSize: 13, color: Color.text2 },
+  nattDone: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.violet },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   menu: { flexDirection: 'row', gap: 8, marginTop: 12 },
   menuText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.white },
