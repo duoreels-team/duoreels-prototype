@@ -21,8 +21,9 @@ import { person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
 import { fmt, fmtRange, type Note, type NoteKind } from '@/lib/review';
 import { deleteNoteLater, drafts as draftsOf, sentNotes, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
-import { spendCredits } from '@/lib/me';
+import { AI_FAIL, aiCall } from '@/lib/ai';
 import { useSignedUrl } from '@/lib/storage';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
@@ -231,12 +232,6 @@ function DraftRow({
   );
 }
 
-/** Tidy up: same words, cleaner — trims, drops "please / maybe / can you", capital + full stop. */
-function tidyText(s: string) {
-  const t = s.replace(/\s+/g, ' ').trim().replace(/^(please|maybe|can you|could you)\s+/i, '');
-  return t.replace(/^./, (c) => c.toUpperCase()).replace(/[.!?]*$/, '.');
-}
-
 export function NotesSheet(props: NotesSheetProps) {
   const project = useProject(props.projectId);
   if (!project) return null;
@@ -273,6 +268,7 @@ function NotesBody({
   const data = useReviewData(projectId);
   const { refreshProject, setLocal } = useProjects();
   const { closeSheet, openSheet, toast } = useOverlay();
+  const { reloadProfile } = useAuth();
   const focus = focusId ? data.notes.find((n) => n.id === focusId) : undefined;
   const [tab, setTab] = useState<'send' | 'all'>(focus ? (focus.status === 'draft' ? 'send' : 'all') : initialTab);
   const [nv, setNv] = useState(0);
@@ -296,15 +292,39 @@ function NotesBody({
   const v = project.current_version;
 
   async function tidy() {
-    if (!(await spendCredits('tidy', projectId))) {
-      toast('No AI credits left · get more in Me', undefined, false);
+    const worded = send.filter((d) => d.body.trim());
+    if (!worded.length) {
+      toast('Nothing to tidy · add words to a note', undefined, false);
       return;
     }
     setTidying(true);
-    await sleep(1200);
-    await Promise.all(send.map((d) => updateNotes(projectId, [d.id], { body: tidyText(d.body) })));
+    const r = await aiCall<{ notes: { id: string; text: string }[] }>('tidy', {
+      projectId,
+      notes: worded.map((d) => ({ id: d.id, time: d.time_seconds, text: d.body })),
+    });
+    if (!r.data) {
+      setTidying(false);
+      toast(AI_FAIL[r.fail], undefined, false);
+      return;
+    }
+    // Only notes the AI really changed; the old words are kept for Undo.
+    const before = new Map(worded.map((d) => [d.id, d.body]));
+    const changed = r.data.notes.filter((x) => before.has(x.id) && x.text.trim() && x.text !== before.get(x.id));
+    await Promise.all(changed.map((x) => updateNotes(projectId, [x.id], { body: x.text })));
     setTidying(false);
-    toast(`Tidied ${send.length} note${send.length === 1 ? '' : 's'} · same meaning, shorter`);
+    reloadProfile();
+    if (!changed.length) {
+      toast('Already tidy · nothing changed');
+      return;
+    }
+    toast(
+      `Tidied ${changed.length} note${changed.length === 1 ? '' : 's'} · same meaning, shorter`,
+      () => {
+        changed.forEach((x) => updateNotes(projectId, [x.id], { body: before.get(x.id)! }));
+      },
+      true,
+      5000,
+    );
   }
 
   async function sendAll() {

@@ -1,13 +1,24 @@
 // Supabase Edge Function: write
 //
-// The "AI write" and "Translate" buttons on Post. Nothing is pre-written: the app
-// only calls this when you tap a button, and you can edit the result.
+// Every AI text feature, on Groq (model: GROQ_CHAT_MODEL in ../_shared/groq.ts).
+// Nothing is pre-written: the app only calls this when you tap a button.
 //
-//   POST { mode: "caption", name, type, brief }  → { caption, hashtags }
-//   POST { mode: "translate", text, to }         → { text }
+//   { mode: "caption", projectId?, name, type, brief }   → { caption, hashtags }     AI write (Post)
+//   { mode: "translate", projectId?, text, to }          → { text }                  Translate (Post)
+//   { mode: "tidy", projectId?, notes: [{id,time,text}] } → { notes: [{id,text}] }    Tidy up (creator's drafts)
+//   { mode: "todo", projectId, versionId }               → { items, cached }         AI to-do list (editor)
 //
-// Uses the same Supabase secret as "transcribe": OPENAI_API_KEY.
+// Every call: you must be signed in; credits are taken on the server (public.ai_spend,
+// 014_ai_groq.sql: limit per user, SVIP free) and given back if the AI fails.
+// Errors: { error, code: "signin" | "credits" | "busy" | "setup" | "bad" }.
+//
+// Key: Supabase secret GROQ_API_KEY only (same as voice). SUPABASE_URL, SUPABASE_ANON_KEY and
+// SUPABASE_SERVICE_ROLE_KEY are provided by Supabase on the server.
 // Deploy: npx supabase functions deploy write --project-ref tmdnakzbkwitdvxfjxpy --use-api
+
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+
+import { groqChat, GroqError } from '../_shared/groq.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -15,74 +26,304 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+type Code = 'signin' | 'credits' | 'busy' | 'setup' | 'bad';
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
+const fail = (code: Code, error: string, status: number) => json({ error, code }, status);
 
-async function chat(key: string, system: string, user: string) {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'gpt-4o-mini',
-      temperature: 0.7,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    console.error('openai', res.status, await res.text());
-    throw new Error('ai');
+const str = (v: unknown, max: number) => String(v ?? '').slice(0, max);
+const uuid = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Timecodes written inside a note ("0:12", "1:05") must survive any rewrite. */
+const timecodes = (s: string) => (s.match(/\b\d{1,2}:\d{2}\b/g) ?? []).sort().join(' ');
+
+/* ---------- credits: take before, give back on failure ---------- */
+
+type Action = 'ai_write' | 'translate' | 'tidy' | 'todo';
+
+async function spend(db: SupabaseClient, action: Action, project: string | null) {
+  const { data, error } = await db.rpc('ai_spend', { p_action: action, p_project: project });
+  if (error) {
+    console.error('ai_spend', error.code, error.message);
+    throw new GroqError('setup', 'Run 014_ai_groq.sql in Supabase first');
   }
-  const out = await res.json();
-  return JSON.parse(out.choices?.[0]?.message?.content ?? '{}');
+  const r = data as { ok: boolean; reason?: string; usage?: string };
+  if (!r.ok) {
+    const e = new GroqError('busy', r.reason ?? 'busy');
+    (e as GroqError & { reason?: string }).reason = r.reason;
+    throw e;
+  }
+  return r.usage ?? null;
 }
+
+async function refund(usage: string | null) {
+  if (!usage) return;
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!key) return;
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false } });
+  const { error } = await admin.rpc('ai_refund', { p_usage: usage });
+  if (error) console.error('ai_refund', error.message);
+}
+
+/** Take the credits, run the AI, give the credits back if it throws. */
+async function charged<T>(db: SupabaseClient, action: Action, project: string | null, run: () => Promise<T>) {
+  const usage = await spend(db, action, project);
+  try {
+    return await run();
+  } catch (e) {
+    await refund(usage);
+    throw e;
+  }
+}
+
+/* ---------- AI write + Translate ---------- */
+
+async function caption(body: Record<string, unknown>) {
+  const out = await groqChat({
+    json: true,
+    temperature: 0.7,
+    maxTokens: 600,
+    system:
+      'You write short social captions for vertical videos (TikTok, Reels, Shorts). One or two sentences, friendly, no hype words, at most one emoji. Then 2–4 relevant lowercase hashtags. ' +
+      'Reply only with JSON: {"caption": string, "hashtags": string} where hashtags are space-separated and each starts with #.',
+    user: `Video title: ${str(body.name, 120)}\nType: ${str(body.type, 40)}\nBrief: ${str(body.brief, 1000) || '(none)'}`,
+  });
+  const c = String(out.caption ?? '').trim();
+  if (!c) throw new GroqError('bad', 'No caption');
+  return { caption: c, hashtags: String(out.hashtags ?? '').trim() };
+}
+
+async function translate(body: Record<string, unknown>) {
+  const text = str(body.text, 2000);
+  const to = str(body.to ?? 'Simplified Chinese', 40);
+  const out = await groqChat({
+    json: true,
+    temperature: 0.2,
+    maxTokens: 1500,
+    system:
+      `Translate the user's social caption into ${to}. Rules: keep every line break exactly where it is (same number of lines); keep every emoji as it is; ` +
+      `keep hashtags as hashtags on the same line — # followed by a natural ${to} tag with no spaces; translate nothing else into the text, add nothing, explain nothing. ` +
+      'Reply only with JSON: {"text": string}.',
+    user: text,
+  });
+  const t = String(out.text ?? '').trim();
+  if (!t) throw new GroqError('bad', 'No translation');
+  return { text: t };
+}
+
+/* ---------- Tidy up (the creator's draft notes) ---------- */
+
+type DraftIn = { id: string; time: number; text: string };
+
+async function tidy(body: Record<string, unknown>) {
+  const notes: DraftIn[] = (Array.isArray(body.notes) ? body.notes : [])
+    .slice(0, 40)
+    .map((n: Record<string, unknown>) => ({ id: str(n?.id, 64), time: Number(n?.time) || 0, text: str(n?.text, 600) }))
+    .filter((n) => n.id && n.text.trim());
+  if (!notes.length) return { notes: [] };
+  // An unreadable answer throws: the credits go back and the app keeps every original.
+  const out = await groqChat({
+    json: true,
+    temperature: 0.2,
+    maxTokens: 2000,
+    system:
+      'You tidy a video creator\'s review notes for their editor. Rewrite each note so it is short, clear and actionable, one sentence, ' +
+      'like "Cut the intro to about 3 s." Rules: write in the SAME language as that note; keep the same meaning; never add a request the note did not make; ' +
+      'keep any timecodes, numbers and names exactly; no greetings, no "please", no emojis. ' +
+      'Reply only with JSON: {"notes": [{"id": string, "text": string}]} with one entry per input note, same ids.',
+    user: JSON.stringify(notes.map((n) => ({ id: n.id, at: mmss(n.time), text: n.text }))),
+  });
+  const got = new Map<string, string>();
+  for (const r of Array.isArray(out.notes) ? out.notes : []) {
+    const id = str((r as Record<string, unknown>)?.id, 64);
+    const text = str((r as Record<string, unknown>)?.text, 400).trim();
+    if (id && text) got.set(id, text);
+  }
+  // Anything missing, empty, or that lost a timecode keeps the original text.
+  return {
+    notes: notes.map((n) => {
+      const t = got.get(n.id);
+      return { id: n.id, text: t && timecodes(t) === timecodes(n.text) ? t : n.text };
+    }),
+  };
+}
+
+/* ---------- AI to-do list (the editor) ---------- */
+
+const TYPES = ['cut', 'timing', 'text', 'music', 'color', 'other'] as const;
+type Item = { note_ids: string[]; time: number; end: number | null; task: string; type: (typeof TYPES)[number] };
+type NoteRow = {
+  id: string;
+  version_id: string;
+  time_seconds: number;
+  end_seconds: number | null;
+  body: string;
+  kind: string;
+  done: boolean;
+  link_url: string | null;
+  image_path: string | null;
+  drawing_path: string | null;
+  drawing_svg: string | null;
+};
+
+/** Which notes a list was made from. The app computes the same string (src/lib/ai.ts). */
+export const sigOf = (notes: { id: string; body: string }[]) =>
+  notes
+    .map((n) => `${n.id}:${(n.body ?? '').length}`)
+    .sort()
+    .join(',');
+const covered = (cachedSig: string, notes: { id: string; body: string }[]) => {
+  const have = new Set(cachedSig.split(','));
+  return notes.every((n) => have.has(`${n.id}:${(n.body ?? '').length}`));
+};
+
+async function todo(db: SupabaseClient, body: Record<string, unknown>) {
+  const projectId = uuid(body.projectId);
+  const versionId = uuid(body.versionId);
+  if (!projectId || !versionId) throw new GroqError('bad', 'Missing project');
+
+  // Read the notes ourselves (as you, through RLS), so the list only uses what was really sent.
+  const { data: vs, error: ve } = await db.from('versions').select('id').eq('project_id', projectId);
+  if (ve) throw new GroqError('bad', ve.message);
+  const ids = (vs ?? []).map((v: { id: string }) => v.id);
+  if (!ids.includes(versionId)) throw new GroqError('bad', 'Not your project');
+  const { data: rows, error: ne } = await db
+    .from('notes')
+    .select('id, version_id, time_seconds, end_seconds, body, kind, done, link_url, image_path, drawing_path, drawing_svg')
+    .in('version_id', ids)
+    .eq('status', 'sent')
+    .eq('by_key', 'M')
+    .neq('kind', 'pin');
+  if (ne) throw new GroqError('bad', ne.message);
+  // This version's notes, plus earlier ones that are still open (same list the editor sees).
+  const notes = ((rows ?? []) as NoteRow[])
+    .filter((n) => n.version_id === versionId || !n.done)
+    .map((n) => ({ ...n, time_seconds: Number(n.time_seconds) || 0, end_seconds: n.end_seconds == null ? null : Number(n.end_seconds) }))
+    .sort((a, b) => a.time_seconds - b.time_seconds)
+    .slice(0, 80);
+  if (!notes.length) return { items: [], cached: true };
+
+  const { data: cache } = await db.from('note_todos').select('items, notes_sig').eq('version_id', versionId).maybeSingle();
+  if (cache && covered(cache.notes_sig, notes)) return { items: cache.items, cached: true };
+
+  const items = await charged(db, 'todo', projectId, async () => {
+    const out = await groqChat({
+      json: true,
+      temperature: 0.2,
+      maxTokens: 3000,
+      system:
+        "You turn a video creator's review notes into a to-do checklist for their editor. " +
+        'One clear action per item, starting with a verb ("Cut the intro to about 3 s"). Merge notes that ask for the same change into one item that lists all their ids. ' +
+        'Never invent a change the notes do not ask for. Write in the same language as the notes. Keep timecodes and numbers exactly. ' +
+        'A note with no words but a drawing, picture or link becomes e.g. "Check Maya\'s drawing" / "Look at the reference picture" / "Open the reference link". ' +
+        `type is one of: ${TYPES.join(', ')} (cut = trim, remove or reorder shots; timing = hold longer, speed, pace; text = captions or titles on screen; music = music, sound, voice level; color = colour, light, look). ` +
+        'Reply only with JSON: {"items": [{"note_ids": [string], "task": string, "type": string}]}. Every note id must appear in exactly one item.',
+      user: JSON.stringify(
+        notes.map((n) => ({
+          id: n.id,
+          at: mmss(n.time_seconds),
+          ...(n.end_seconds != null ? { to: mmss(n.end_seconds) } : {}),
+          kind: n.link_url ? 'link' : n.kind,
+          text: str(n.body, 600),
+          ...(n.drawing_path || n.drawing_svg ? { has_drawing: true } : {}),
+          ...(n.image_path ? { has_picture: true } : {}),
+          ...(n.link_url ? { link: str(n.link_url, 200) } : {}),
+        })),
+      ),
+    });
+    return checkItems(out, notes);
+  });
+
+  const { error: se } = await db
+    .from('note_todos')
+    .upsert({ version_id: versionId, project_id: projectId, items, notes_sig: sigOf(notes), updated_at: new Date().toISOString() });
+  if (se) console.error('note_todos', se.message);
+  return { items, cached: false };
+}
+
+/** Keep only real note ids; times come from the notes, never from the AI; nothing left out. */
+function checkItems(out: Record<string, unknown>, notes: NoteRow[]): Item[] {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const used = new Set<string>();
+  const items: Item[] = [];
+  for (const r of Array.isArray(out.items) ? out.items : []) {
+    const x = r as Record<string, unknown>;
+    const nids = (Array.isArray(x?.note_ids) ? x.note_ids : [])
+      .map((i) => String(i))
+      .filter((i) => byId.has(i) && !used.has(i));
+    const task = str(x?.task, 240).trim();
+    if (!nids.length || !task) continue;
+    nids.forEach((i) => used.add(i));
+    const ns = nids.map((i) => byId.get(i)!);
+    const ends = ns.map((n) => n.end_seconds).filter((e): e is number => e != null);
+    items.push({
+      note_ids: nids,
+      time: Math.min(...ns.map((n) => n.time_seconds)),
+      end: ends.length ? Math.max(...ends) : null,
+      task,
+      type: (TYPES as readonly string[]).includes(String(x?.type)) ? (x.type as Item['type']) : 'other',
+    });
+  }
+  // A note the AI skipped still gets its own item, in its own words.
+  for (const n of notes) {
+    if (used.has(n.id)) continue;
+    const words = n.body.trim() || (n.link_url ? 'Open the reference link' : n.image_path ? 'Look at the reference picture' : 'Check the drawing');
+    items.push({ note_ids: [n.id], time: n.time_seconds, end: n.end_seconds, task: words, type: 'other' });
+  }
+  return items.sort((a, b) => a.time - b.time);
+}
+
+/* ---------- the door ---------- */
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
-  if (!req.headers.get('Authorization')) return json({ error: 'Not signed in' }, 401);
+  const auth = req.headers.get('Authorization');
+  if (!auth) return fail('signin', 'Not signed in', 401);
 
-  const key = Deno.env.get('OPENAI_API_KEY');
-  if (!key) return json({ error: 'AI is not set up yet (OPENAI_API_KEY)' }, 500);
+  // As you: RLS applies, auth.uid() is you.
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: auth } },
+    auth: { persistSession: false },
+  });
+  const { data: who } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ''));
+  if (!who?.user) return fail('signin', 'Not signed in', 401);
 
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return json({ error: 'Send JSON' }, 400);
+    return fail('bad', 'Send JSON', 400);
   }
+  const project = uuid(body.projectId);
 
   try {
-    if (body.mode === 'caption') {
-      const name = String(body.name ?? '').slice(0, 120);
-      const type = String(body.type ?? '').slice(0, 40);
-      const brief = String(body.brief ?? '').slice(0, 1000);
-      const out = await chat(
-        key,
-        'You write short social captions for vertical videos (TikTok, Reels, Shorts). One or two sentences, friendly, no hype words, at most one emoji. Then 2–4 relevant lowercase hashtags. Reply as JSON: {"caption": string, "hashtags": string} where hashtags are space-separated and start with #.',
-        `Video title: ${name}\nType: ${type}\nBrief: ${brief || '(none)'}`,
-      );
-      return json({ caption: String(out.caption ?? '').trim(), hashtags: String(out.hashtags ?? '').trim() });
+    switch (body.mode) {
+      case 'caption':
+        return json(await charged(db, 'ai_write', project, () => caption(body)));
+      case 'translate':
+        if (!str(body.text, 2000).trim()) return fail('bad', 'Nothing to translate', 400);
+        return json(await charged(db, 'translate', project, () => translate(body)));
+      case 'tidy':
+        return json(await charged(db, 'tidy', project, () => tidy(body)));
+      case 'todo':
+        return json(await todo(db, body));
+      default:
+        return fail('bad', 'Unknown mode', 400);
     }
-
-    if (body.mode === 'translate') {
-      const text = String(body.text ?? '').slice(0, 2000);
-      const to = String(body.to ?? 'Simplified Chinese').slice(0, 40);
-      if (!text.trim()) return json({ error: 'Nothing to translate' }, 400);
-      const out = await chat(
-        key,
-        `Translate the user's social caption into ${to}. Keep emojis and line breaks; translate hashtags into natural ${to} hashtags. Reply as JSON: {"text": string}.`,
-        text,
-      );
-      return json({ text: String(out.text ?? '').trim() });
+  } catch (e) {
+    if (e instanceof GroqError) {
+      const reason = (e as GroqError & { reason?: string }).reason;
+      if (reason === 'credits') return fail('credits', 'No AI credits left', 402);
+      if (reason === 'signin') return fail('signin', 'Not signed in', 401);
+      if (e.code === 'setup') return fail('setup', e.message, 500);
+      if (e.code === 'busy' || e.code === 'timeout') return fail('busy', 'AI is busy · try again', 503);
+      return fail('bad', 'AI failed', 502);
     }
-
-    return json({ error: 'Unknown mode' }, 400);
-  } catch {
-    return json({ error: 'AI failed' }, 502);
+    console.error('write', (e as Error).message);
+    return fail('bad', 'AI failed', 502);
   }
 });

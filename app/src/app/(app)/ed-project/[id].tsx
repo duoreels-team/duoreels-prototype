@@ -20,6 +20,7 @@ import { DButton, DecisionBar } from '@/components/review/bars';
 import { FocusRow, PinChooser } from '@/components/review/note-sheets';
 import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
+import { EdTodo } from '@/components/editor/ed-todo';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
@@ -67,6 +68,14 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
   const open = notes.filter((n) => !n.done);
   const done = notes.filter((n) => n.done);
   const waiting = p.turn === 'me';
+  const cur = currentVersion(data);
+  const tick = (ids: string[], on: boolean) => {
+    if (!on) return updateNotes(projectId, ids, { done: false });
+    ids.forEach((i) => {
+      const n = notes.find((x) => x.id === i);
+      if (n && !n.done) updateNotes(projectId, [i], { done: true, reply_text: n.reply_text ?? `Fixed in v${v + 1}.`, reply_by_key: n.reply_by_key ?? ed });
+    });
+  };
 
   const row = (n: Note) => {
     const nv = versionNumber(data, n.version_id);
@@ -91,7 +100,7 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={n.done ? 'Reopen' : 'Mark fixed'}
-          onPress={() => updateNotes(projectId, [n.id], n.done ? { done: false } : { done: true, reply_text: n.reply_text ?? `Fixed in v${v + 1}.`, reply_by_key: n.reply_by_key ?? ed })}
+          onPress={() => tick([n.id], !n.done)}
           hitSlop={8}
           style={[styles.circ, n.done && styles.circOn]}>
           {n.done && <Icon name="check" size={16} strokeWidth={2.4} />}
@@ -109,6 +118,19 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
           {done.length} of {notes.length} fixed
         </Text>
       </View>
+      {cur && (
+        <EdTodo
+          projectId={projectId}
+          versionId={cur.id}
+          notes={notes.filter((n) => n.version_id === cur.id || !n.done)}
+          all={notes}
+          onTick={tick}
+          onSeek={(nid) => {
+            const n = notes.find((x) => x.id === nid);
+            if (n) onSeekNote?.(n);
+          }}
+        />
+      )}
       {open.length ? open.map(row) : <Text style={styles.empty}>All fixed.</Text>}
       {done.length > 0 && (
         <>

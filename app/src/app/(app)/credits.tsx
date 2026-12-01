@@ -24,6 +24,7 @@ const WHAT: [keyof typeof AI_COST, string][] = [
   ['tidy', 'Shortens your notes, same meaning'],
   ['ai_write', 'Writes a caption and hashtags on Post'],
   ['translate', 'Translates your caption'],
+  ['todo', 'Turns notes into a to-do list (Editor VIP)'],
   ['ai_4k', 'Upscales a final to 4K'],
 ];
 

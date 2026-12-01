@@ -18,9 +18,9 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { logActivity } from '@/lib/flow';
-import { spendCredits } from '@/lib/me';
+import { AI_FAIL, aiCall } from '@/lib/ai';
 import { useCover } from '@/lib/projects';
-import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
@@ -37,6 +37,7 @@ export default function PostScreen() {
   const p = useProject(id);
   const { update, refreshProject } = useProjects();
   const { toast } = useOverlay();
+  const { reloadProfile } = useAuth();
   const cover = useCover(p ?? { cover_image: null });
   const [title, setTitle] = useState(p?.cover_title ?? '');
   const [caption, setCaption] = useState(p?.caption ?? '');
@@ -52,22 +53,17 @@ export default function PostScreen() {
 
   async function aiWrite() {
     if (!p) return;
-    if (!(await spendCredits('ai_write', id))) {
-      toast('No AI credits left · get more in Me', undefined, false);
-      return;
-    }
     setBusy('write');
-    const { data, error } = await supabase.functions.invoke<{ caption: string; hashtags: string }>('write', {
-      body: { mode: 'caption', name: p.name, type: p.type, brief: p.brief ?? '' },
-    });
+    const r = await aiCall<{ caption: string; hashtags: string }>('caption', { projectId: id, name: p.name, type: p.type, brief: p.brief ?? '' });
     setBusy(null);
-    if (error || !data?.caption) {
-      toast("AI write isn't set up yet · deploy the write function", undefined, false);
+    if (!r.data) {
+      toast(AI_FAIL[r.fail], undefined, false);
       return;
     }
-    setCaption(data.caption);
-    setTags(data.hashtags);
-    save({ caption: data.caption, hashtags: data.hashtags || null });
+    setCaption(r.data.caption);
+    setTags(r.data.hashtags);
+    save({ caption: r.data.caption, hashtags: r.data.hashtags || null });
+    reloadProfile();
   }
 
   async function translate() {
@@ -76,17 +72,15 @@ export default function PostScreen() {
       toast('Write a caption first', undefined, false);
       return;
     }
-    if (!(await spendCredits('translate', id))) {
-      toast('No AI credits left · get more in Me', undefined, false);
-      return;
-    }
     setBusy('translate');
-    const { data, error } = await supabase.functions.invoke<{ text: string }>('write', { body: { mode: 'translate', text, to: 'Simplified Chinese' } });
+    const r = await aiCall<{ text: string }>('translate', { projectId: id, text, to: 'Simplified Chinese' });
     setBusy(null);
-    if (error || !data?.text) {
-      toast("Translate isn't set up yet · deploy the write function", undefined, false);
+    if (!r.data) {
+      toast(AI_FAIL[r.fail], undefined, false);
       return;
     }
+    reloadProfile();
+    const data = r.data;
     const lines = data.text.split('\n');
     const last = lines.length > 1 && lines[lines.length - 1].trim().startsWith('#') ? lines.pop()! : '';
     setCaption(lines.join('\n'));

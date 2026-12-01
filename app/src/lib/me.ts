@@ -127,8 +127,9 @@ export function usd(n: number) {
 
 /* ---------- AI credits ---------- */
 
-export const AI_COST = { tidy: 1, ai_write: 1, translate: 1, ai_4k: 5 } as const;
-export const AI_LABEL: Record<string, string> = { tidy: 'Tidy up', ai_write: 'AI write', translate: 'Translate', ai_4k: 'AI 4K', top_up: 'Credits added' };
+/** Must match public.ai_spend (014_ai_groq.sql), which takes the credits on the server. */
+export const AI_COST = { tidy: 1, ai_write: 1, translate: 1, todo: 1, ai_4k: 5 } as const;
+export const AI_LABEL: Record<string, string> = { tidy: 'Tidy up', ai_write: 'AI write', translate: 'Translate', todo: 'AI to-do list', ai_4k: 'AI 4K', top_up: 'Credits added' };
 
 /** Spend credits for an AI action. Returns false (and spends nothing) when you're out. */
 export async function spendCredits(action: keyof typeof AI_COST, projectId?: string | null) {
