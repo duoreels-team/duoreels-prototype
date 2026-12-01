@@ -68,8 +68,11 @@ digit boxes are images in the repo root's `emails/assets/sign-in/` (drawn by
 
 New people get "Confirm sign up", people who already have an account get "Magic link or OTP".
 The 6 boxes use `{{ slice .Token 0 1 }}` … `{{ slice .Token 5 6 }}`, so **Email OTP length must stay 6**
-(Sign In / Providers → Email). If Supabase ever refuses that, paste
-`supabase/templates/sign-in-code-one-box.html` instead (the whole code in one box).
+(Sign In / Providers → Email). `supabase/templates/sign-in-code-one-box.html` is a backup with the
+whole code in one box.
+
+**After saving, wait about 10 minutes.** Supabase keeps the template it loaded for ~10 minutes, so
+codes sent right after a change still use the old one.
 
 Preview before it goes live: SQL Editor →
 `select private.email_event(jsonb_build_object('event','test-sign-in','to','YOUR-RESEND-EMAIL'));`
