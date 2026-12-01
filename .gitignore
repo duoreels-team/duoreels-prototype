@@ -33,3 +33,6 @@ yarn-error.*
 
 # macOS
 .DS_Store
+
+# The web build (app-web) needs its fonts and icons, which Expo puts under assets/node_modules
+!app-web/assets/node_modules/
