@@ -7,9 +7,8 @@ Writes, at 2x, into the repo root's emails/assets/sign-in/ (served by GitHub Pag
 https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in/…):
   header-600.png   600×250 stripe header, desktop (stripes + fade to black, no text)
   header-351.png   351×220 stripe header, phone
-  slant-code-320.png  320×72 slanted box for the whole code, desktop (card colour in the corners, +1 px edge: 322×74)
-  slant-code-220.png  220×48 slanted box, phone (222×50)
-(Supabase can't split the code into 6 boxes, so it's one box; same slant as Figma's digit boxes.)
+  slant-68.png     68×72 slanted digit box, desktop (card colour in the corners, +1 px edge: 70×74)
+  slant-41.png     41×48 slanted digit box, phone (43×50)
 Text (DUOREELS, YOUR SIGN-IN CODE, the digits) stays real text in the email.
 """
 import os
@@ -58,6 +57,6 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     header(600, 250, 'header-600.png')
     header(351, 220, 'header-351.png')
-    slant(320, 72, 20, 'slant-code-320.png')
-    slant(220, 48, 13, 'slant-code-220.png')
-    print('drew images →', os.path.relpath(OUT, ROOT))
+    slant(68, 72, 20, 'slant-68.png')
+    slant(41, 48, 13, 'slant-41.png')
+    print('drew 4 images →', os.path.relpath(OUT, ROOT))

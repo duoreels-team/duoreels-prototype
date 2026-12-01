@@ -296,14 +296,15 @@ S_FONT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 S_PAGE, S_CARD, S_BOX, S_BODY, S_LINE, S_FOOT, S_META = '#0B0B0D', '#1C1C1E', '#2C2C30', '#E4E4EA', '#2C2C30', '#5A5A62', '#8A8A92'
 
 
-def signin_html(code, email, preview):
-    """code/email/preview: text, or Supabase template tags ({{ .Token }}).
-    Supabase can't split the code into 6 boxes (it refuses templates that use `slice` and quietly keeps
-    the last good one), so the whole code sits in one slanted box with wide letter-spacing."""
+def signin_html(digits, email, preview):
+    """digits: 6 strings (one per box). email/preview: text or Supabase template tags."""
     W = lambda t: f'<span class="gw1"><span class="gw2">{t}</span></span>'   # stays white in Gmail iOS dark
-    boxes = (f'<td class="dg" width="320" height="72" align="center" valign="middle" background="{SIGNIN_ART}/slant-code-320.png" bgcolor="{S_BOX}" '
-             f'style="width:320px;height:72px;padding:0;text-indent:20px;background-color:{S_BOX};background-image:url({SIGNIN_ART}/slant-code-320.png);background-position:center;background-size:322px 74px;background-repeat:no-repeat;'
-             f'font:900 46px/72px {S_DISP};letter-spacing:20px;color:#FFFFFF;text-align:center;mso-line-height-rule:exactly">{W(code)}</td>')
+    def box(dg, last):
+        cell = (f'<td class="dg" width="68" height="72" align="center" valign="middle" background="{SIGNIN_ART}/slant-68.png" bgcolor="{S_BOX}" '
+                f'style="width:68px;height:72px;padding:0;background-color:{S_BOX};background-image:url({SIGNIN_ART}/slant-68.png);background-position:center;background-size:70px 74px;background-repeat:no-repeat;'
+                f'font:900 46px/72px {S_DISP};letter-spacing:2.76px;color:#FFFFFF;text-align:center;mso-line-height-rule:exactly">{W(dg)}</td>')
+        return cell + ('' if last else '<td class="gap" width="8" style="width:8px;font-size:0;line-height:0">&nbsp;</td>')
+    boxes = ''.join(box(d, i == len(digits) - 1) for i, d in enumerate(digits))
     hd = f'{SIGNIN_ART}/header-600.png'
     p = f'margin:0;font:16px/1.62 {S_FONT};color:{S_BODY}'
     return f'''<!DOCTYPE html>
@@ -332,7 +333,8 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
   .h1{{font-size:42px !important;padding-top:45px !important}}
   .bd{{padding:16px 20px 36px !important}}
   .card{{padding:24px 18px !important}}
-  .dg{{width:220px !important;height:48px !important;text-indent:12px !important;font-size:30px !important;line-height:48px !important;letter-spacing:12px !important;background-image:url({SIGNIN_ART}/slant-code-220.png) !important;background-size:222px 50px !important}}
+  .dg{{width:41px !important;height:48px !important;font-size:30px !important;line-height:48px !important;letter-spacing:1.8px !important;background-image:url({SIGNIN_ART}/slant-41.png) !important;background-size:43px 50px !important}}
+  .gap{{width:2px !important}}
   .ft{{padding:20px 20px 28px !important}}
 }}
 </style>
@@ -376,7 +378,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     preview_dir = os.environ.get('EMAIL_PREVIEW_DIR')
     tpl = {}
-    sample = signin_html(SAMPLE['code'], 'maya@studio.com', SAMPLE['code'] + ' · it works for 10 minutes.')
+    sample = signin_html(list(SAMPLE['code']), 'maya@studio.com', SAMPLE['code'] + ' · it works for 10 minutes.')
     global SIGNIN_SAMPLE_MAIL
     SIGNIN_SAMPLE_MAIL = {'subject': '[Test] Your Duoreels sign-in code', 'html': sample,
                           'text': 'Type this code in the app to sign in.\n\n482913\n\nIt works for 10 minutes. Didn’t ask for it? Ignore this email and nothing changes.\n\nDuoreels · hello@duoreels.com\n'}
@@ -402,8 +404,14 @@ def main():
         '// The new sign-in code email with sample code 482913 (event test-sign-in: a preview before it goes live).\n'
         f'export const SIGNIN_SAMPLE = {json.dumps(SIGNIN_SAMPLE_MAIL, ensure_ascii=False)};\n')
     # Supabase Auth → Email Templates → Magic Link (Go template: {{ .Token }}, {{ .Email }})
-    auth = signin_html('{{ .Token }}', '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.')
+    # Go templates can slice a string: {{ slice .Token 0 1 }} is the first digit (OTP length must stay 6).
+    auth = signin_html([f'{{{{ slice .Token {i} {i + 1} }}}}' for i in range(6)], '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.')
     open(os.path.join(APP, 'supabase', 'templates', 'sign-in-code.html'), 'w').write(auth)
+    # Backup: the whole code in one box, in case Supabase ever refuses `slice`.
+    one = signin_html(['{{ .Token }}'], '{{ .Email }}', '{{ .Token }} · it works for 10 minutes.').replace(
+        'width="68" height="72"', 'height="72"').replace('width:68px;height:72px', 'height:72px;padding:0 24px')
+    one = re.sub(r' background="[^"]*slant-68.png"|background-image:url\([^)]*slant-68.png\);', '', one)
+    open(os.path.join(APP, 'supabase', 'templates', 'sign-in-code-one-box.html'), 'w').write(one)
     # Preview with the sample code, in the repo root's emails/ (GitHub Pages).
     open(os.path.join(os.path.dirname(APP), 'emails', 'sign-in-code.html'), 'w').write(sample)
     if preview_dir:
