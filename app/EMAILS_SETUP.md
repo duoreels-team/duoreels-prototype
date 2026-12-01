@@ -58,7 +58,7 @@ Then open it → **Details** → turn **Verify JWT with legacy secret** **OFF** 
 ## 5. Supabase: the sign-in code email
 
 Its own dark design (Figma "Email · Sign-in code", 10352:19324). The stripe header and the slanted
-digit boxes are images in the repo root's `emails/assets/sign-in/` (drawn by
+code box are images in the repo root's `emails/assets/sign-in/` (drawn by
 `python3 scripts/email-art.py`), served by GitHub Pages, so **push first**, then paste.
 
 **Authentication → Emails → Templates**. In **both** **Magic link or OTP** and **Confirm sign up**:
@@ -67,9 +67,8 @@ digit boxes are images in the repo root's `emails/assets/sign-in/` (drawn by
 - **Save changes**.
 
 New people get "Confirm sign up", people who already have an account get "Magic link or OTP".
-The 6 boxes use `{{ slice .Token 0 1 }}` … `{{ slice .Token 5 6 }}`, so **Email OTP length must stay 6**
-(Sign In / Providers → Email). If Supabase ever refuses that, paste
-`supabase/templates/sign-in-code-one-box.html` instead (the whole code in one box).
+The code is one slanted box (`{{ .Token }}` with wide letter-spacing). Supabase can't split it into
+6 boxes: a template that uses `slice` is quietly refused and Supabase keeps sending the last good one.
 
 Preview before it goes live: SQL Editor →
 `select private.email_event(jsonb_build_object('event','test-sign-in','to','YOUR-RESEND-EMAIL'));`
