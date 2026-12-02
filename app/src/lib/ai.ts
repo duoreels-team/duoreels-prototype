@@ -7,6 +7,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 export type AiFail = 'signin' | 'credits' | 'busy' | 'setup' | 'bad';
+export type AiMode = 'caption' | 'translate' | 'tidy' | 'todo' | 'brief';
 
 /** The toast for each failure. */
 export const AI_FAIL: Record<AiFail, string> = {
@@ -17,19 +18,33 @@ export const AI_FAIL: Record<AiFail, string> = {
   bad: 'AI is busy · try again',
 };
 
-/** Call the write function. Gives the answer, or why it failed. */
-export async function aiCall<T>(mode: 'caption' | 'translate' | 'tidy' | 'todo', body: Record<string, unknown>): Promise<{ data: T; fail?: undefined } | { data?: undefined; fail: AiFail }> {
-  const { data, error } = await supabase.functions.invoke<T>('write', { body: { mode, ...body } });
-  if (!error && data) return { data };
-  if (error instanceof FunctionsHttpError) {
-    try {
-      const b = (await error.context.json()) as { code?: AiFail };
-      if (b.code && b.code in AI_FAIL) return { fail: b.code };
-    } catch {
-      /* not JSON */
+/**
+ * Call the write function. Never throws and never navigates: it gives the answer, or why it
+ * failed (the caller shows AI_FAIL[fail] as a toast). Credits are taken and given back on the
+ * server. The real error goes to the console (Metro / Expo Go logs) as "[ai] …".
+ */
+export async function aiCall<T>(mode: AiMode, body: Record<string, unknown>): Promise<{ data: T; fail?: undefined } | { data?: undefined; fail: AiFail }> {
+  try {
+    const { data, error } = await supabase.functions.invoke<T>('write', { body: { mode, ...body } });
+    if (!error && data && typeof data === 'object') return { data };
+    if (error instanceof FunctionsHttpError) {
+      const status = error.context?.status;
+      let b: { code?: AiFail; error?: string } | null = null;
+      try {
+        b = (await error.context.json()) as { code?: AiFail; error?: string };
+      } catch {
+        /* not JSON */
+      }
+      console.warn(`[ai] ${mode} failed`, status, b?.code ?? '', b?.error ?? '');
+      if (b?.code && b.code in AI_FAIL) return { fail: b.code };
+      // 404: the function isn't deployed
+      if (status === 404) return { fail: 'setup' };
+      if (status === 401) return { fail: 'signin' };
+      return { fail: 'busy' };
     }
-    // 404: the function isn't deployed
-    if (error.context.status === 404) return { fail: 'setup' };
+    console.warn(`[ai] ${mode} failed`, error?.name ?? '', error?.message ?? 'empty answer');
+  } catch (e) {
+    console.warn(`[ai] ${mode} threw`, e instanceof Error ? e.message : e);
   }
   return { fail: 'busy' };
 }

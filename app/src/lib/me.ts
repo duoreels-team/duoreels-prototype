@@ -127,26 +127,7 @@ export function usd(n: number) {
 
 /* ---------- AI credits ---------- */
 
-/** Must match public.ai_spend (014_ai_groq.sql), which takes the credits on the server. */
-export const AI_COST = { tidy: 1, ai_write: 1, translate: 1, todo: 1, ai_4k: 5 } as const;
-export const AI_LABEL: Record<string, string> = { tidy: 'Tidy up', ai_write: 'AI write', translate: 'Translate', todo: 'AI to-do list', ai_4k: 'AI 4K', top_up: 'Credits added' };
+/** Must match public.ai_spend (014/015 SQL), which takes the credits on the server. */
+export const AI_COST = { tidy: 1, ai_write: 1, translate: 1, todo: 1, brief: 1, ai_4k: 5 } as const;
+export const AI_LABEL: Record<string, string> = { tidy: 'Tidy up', ai_write: 'AI write', translate: 'Translate', todo: 'AI to-do list', brief: 'AI brief', ai_4k: 'AI 4K', top_up: 'Credits added' };
 
-/** Spend credits for an AI action. Returns false (and spends nothing) when you're out. */
-export async function spendCredits(action: keyof typeof AI_COST, projectId?: string | null) {
-  const cost = AI_COST[action];
-  const { data: user } = await supabase.auth.getUser();
-  const id = user.user?.id;
-  if (!id) return false;
-  const { data: prof } = await supabase.from('profiles').select('ai_credits').eq('id', id).maybeSingle();
-  const left = (prof as { ai_credits?: number } | null)?.ai_credits;
-  if (left === undefined) return true; // 009 not run yet: don't block the tool
-  const { data: planRow } = await supabase.from('profiles').select('plan').eq('id', id).maybeSingle();
-  if ((planRow as { plan?: string } | null)?.plan === 'svip') {
-    await supabase.from('ai_usage').insert({ action, credits: 0, project_id: projectId ?? null });
-    return true; // SVIP: unlimited
-  }
-  if (left < cost) return false;
-  await supabase.from('profiles').update({ ai_credits: left - cost }).eq('id', id);
-  await supabase.from('ai_usage').insert({ action, credits: -cost, project_id: projectId ?? null });
-  return true;
-}

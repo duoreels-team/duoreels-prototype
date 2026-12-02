@@ -70,16 +70,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const userId = session?.user.id;
 
+  // Refresh the profile in place. Once it has loaded, it never goes back to "loading" or
+  // "error": the root layout swaps the whole app for a spinner then, which unmounts every
+  // screen and drops you on Home (that was the "AI / + New type sends me Home" bug).
   const fetchProfile = useCallback(async (id: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle();
-    if (error || !data) {
-      setProfileState({ status: 'error', userId: id });
-    } else {
-      setProfileState({ status: 'ready', userId: id, profile: data as Profile });
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error || !data) {
+        if (error) console.warn('[profile] refresh failed:', error.message);
+        setProfileState((s) => (s.status === 'ready' && s.userId === id ? s : { status: 'error', userId: id }));
+      } else {
+        setProfileState({ status: 'ready', userId: id, profile: data as Profile });
+      }
+    } catch (e) {
+      console.warn('[profile] refresh failed:', e);
+      setProfileState((s) => (s.status === 'ready' && s.userId === id ? s : { status: 'error', userId: id }));
     }
   }, []);
 
@@ -119,7 +128,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     profileStatus: current.status,
     async reloadProfile() {
       if (!userId) return;
-      setProfileState({ status: 'loading', userId });
+      // Only show the spinner when there's nothing to show yet (first load, or after an error).
+      setProfileState((s) => (s.status === 'ready' && s.userId === userId ? s : { status: 'loading', userId }));
       await fetchProfile(userId);
     },
     async sendCode(email) {

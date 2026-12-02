@@ -56,12 +56,12 @@ export default function PostScreen() {
     setBusy('write');
     const r = await aiCall<{ caption: string; hashtags: string }>('caption', { projectId: id, name: p.name, type: p.type, brief: p.brief ?? '' });
     setBusy(null);
-    if (!r.data) {
-      toast(AI_FAIL[r.fail], undefined, false);
+    if (!r.data || typeof r.data.caption !== 'string') {
+      toast(AI_FAIL[r.fail ?? 'bad'], undefined, false);
       return;
     }
     setCaption(r.data.caption);
-    setTags(r.data.hashtags);
+    setTags(r.data.hashtags ?? '');
     save({ caption: r.data.caption, hashtags: r.data.hashtags || null });
     reloadProfile();
   }
@@ -75,8 +75,8 @@ export default function PostScreen() {
     setBusy('translate');
     const r = await aiCall<{ text: string }>('translate', { projectId: id, text, to: 'Simplified Chinese' });
     setBusy(null);
-    if (!r.data) {
-      toast(AI_FAIL[r.fail], undefined, false);
+    if (!r.data || typeof r.data.text !== 'string') {
+      toast(AI_FAIL[r.fail ?? 'bad'], undefined, false);
       return;
     }
     reloadProfile();

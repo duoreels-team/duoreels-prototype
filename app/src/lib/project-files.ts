@@ -9,7 +9,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { logActivity } from '@/lib/flow';
-import { removeFiles, safeFileName, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
+import { MAX_UPLOAD_BYTES, removeFiles, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 
 export type FileKind = 'clip' | 'reference';
@@ -103,11 +103,14 @@ export function isVideoRow(r: Pick<FileRow, 'mime_type' | 'duration_seconds'>) {
 
 /* ---------- add ---------- */
 
-/** Supabase free plan: 50 MB per file. */
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-export const TOO_BIG_LINE = 'Over 50 MB · try a shorter clip or paste a link';
-/** iPhone videos are re-encoded to 720p when picked (iOS), so most clips fit under 50 MB. */
-export const SMALLER_VIDEO = ImagePicker.VideoExportPreset.H264_1280x720;
+export { MAX_UPLOAD_BYTES };
+/**
+ * Every video picked from Photos is re-encoded on the phone to H.264, 960×540 (540×960 for a
+ * vertical clip), about 25–30 MB a minute: sharp enough to review on a phone, and 1–2 minute
+ * clips stay under the Free plan's 50 MB per file. On the Pro plan (bigger files allowed),
+ * change this to H264_1280x720 or H264_1920x1080. (iOS only; Android ignores it.)
+ */
+export const SMALLER_VIDEO = ImagePicker.VideoExportPreset.H264_960x540;
 
 let seq = 0;
 const newKey = () => `up${Date.now()}${seq++}`;
@@ -134,7 +137,7 @@ export async function addFromLibrary(pid: string, kind: FileKind, me: { id?: str
 
 async function uploadOne(pid: string, kind: FileKind, key: string, asset: ImagePicker.ImagePickerAsset, name: string, isVideo: boolean, uid?: string) {
   if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) {
-    patchUp(pid, key, { state: 'error', task: undefined, meta: TOO_BIG_LINE });
+    patchUp(pid, key, { state: 'error', task: undefined, meta: tooBigLine(asset.fileSize) });
     return false;
   }
   const mimeType = asset.mimeType ?? (isVideo ? 'video/quicktime' : 'image/jpeg');
@@ -178,9 +181,9 @@ async function uploadOne(pid: string, kind: FileKind, key: string, asset: ImageP
     return true;
   } catch (e) {
     if (e instanceof UploadError && e.message === 'Cancelled') return false;
-    if (__DEV__) console.warn('[upload] failed', name, asset.fileSize, e instanceof Error ? e.message : e);
+    console.warn('[upload] failed', name, asset.fileSize, e instanceof Error ? e.message : e);
     const tooBig = e instanceof UploadError && e.tooBig;
-    patchUp(pid, key, { state: 'error', task: undefined, meta: tooBig ? TOO_BIG_LINE : "Couldn't upload · check your connection" });
+    patchUp(pid, key, { state: 'error', task: undefined, meta: tooBig ? e.message : "Couldn't upload · check your connection" });
     return false;
   }
 }

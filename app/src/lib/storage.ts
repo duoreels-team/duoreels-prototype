@@ -1,7 +1,9 @@
 /**
  * Files in the private "project-files" bucket (always under "<project id>/…").
  */
+import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -30,10 +32,23 @@ export function safeFileName(name: string) {
   return name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'file';
 }
 
+/** Supabase Free plan: every file is capped at 50 MB (fixed; Pro can raise it). */
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** "72 MB" */
+export const mbLabel = (bytes: number) => `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
+/** The line shown on a clip that's over the limit, with its real size. */
+export const tooBigLine = (bytes?: number | null) =>
+  bytes ? `${mbLabel(bytes)} · over the 50 MB limit · trim it or paste a link` : 'Over 50 MB · trim it or paste a link';
+
+/** Files bigger than this go up in 6 MB pieces (resumable upload, as Supabase recommends). */
+const CHUNK = 6 * 1024 * 1024;
+
 /**
  * Upload a local file (photo library, recording…) with real progress.
  * supabase-js can't report progress, so this talks to the Storage API directly
  * with the signed-in user's token (never a secret key).
+ * On the phone, files over 6 MB use Supabase's resumable (TUS) upload: 6 MB pieces, each one
+ * retried if the network drops, so a long video doesn't fail halfway or time out.
  */
 export function uploadWithProgress(opts: {
   path: string;
@@ -42,7 +57,7 @@ export function uploadWithProgress(opts: {
   mimeType: string;
   onProgress?: (percent: number) => void;
 }): UploadTask {
-  const xhr = new XMLHttpRequest();
+  let xhr: XMLHttpRequest | null = null;
   let cancelled = false;
 
   const done = (async () => {
@@ -51,31 +66,41 @@ export function uploadWithProgress(opts: {
     if (!token) throw new UploadError('Not signed in');
     if (cancelled) throw new UploadError('Cancelled');
 
+    const size = Platform.OS === 'web' ? null : fileSize(opts.uri);
+    if (size != null && size > MAX_UPLOAD_BYTES) throw new UploadError(tooBigLine(size), true);
+    if (size != null && size > CHUNK) {
+      await resumable(opts, size, token, () => cancelled, (x) => (xhr = x));
+      return opts.path;
+    }
+
     return new Promise<string>((resolve, reject) => {
-      xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${opts.path.split('/').map(encodeURIComponent).join('/')}`);
-      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-      xhr.setRequestHeader('apikey', SUPABASE_KEY);
-      xhr.setRequestHeader('x-upsert', 'false');
-      xhr.upload.onprogress = (e) => {
+      const x = new XMLHttpRequest();
+      xhr = x;
+      x.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${opts.path.split('/').map(encodeURIComponent).join('/')}`);
+      x.setRequestHeader('Authorization', `Bearer ${token}`);
+      x.setRequestHeader('apikey', SUPABASE_KEY);
+      x.setRequestHeader('x-upsert', 'false');
+      x.upload.onprogress = (e) => {
         if (e.lengthComputable) opts.onProgress?.(Math.min(99, Math.round((e.loaded / e.total) * 100)));
       };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
+      x.onload = () => {
+        if (x.status >= 200 && x.status < 300) {
           opts.onProgress?.(100);
           resolve(opts.path);
         } else {
-          const tooBig = xhr.status === 413 || /maximum allowed size|too large|exceeded/i.test(xhr.responseText);
-          reject(new UploadError(xhr.responseText || `Upload failed (${xhr.status})`, tooBig));
+          const tooBig = x.status === 413 || /maximum allowed size|too large|exceeded/i.test(x.responseText);
+          console.warn('[upload] failed', x.status, x.responseText.slice(0, 200));
+          reject(new UploadError(tooBig ? tooBigLine(size) : x.responseText || `Upload failed (${x.status})`, tooBig));
         }
       };
-      xhr.onerror = () => reject(new UploadError('Network error'));
-      xhr.onabort = () => reject(new UploadError('Cancelled'));
+      x.onerror = () => reject(new UploadError('Network error'));
+      x.onabort = () => reject(new UploadError('Cancelled'));
 
       const form = new FormData();
       form.append('cacheControl', '3600');
       // React Native reads the file from its uri.
       form.append('', { uri: opts.uri, name: opts.name, type: opts.mimeType } as unknown as Blob);
-      xhr.send(form);
+      x.send(form);
     });
   })();
 
@@ -84,12 +109,130 @@ export function uploadWithProgress(opts: {
     cancel: () => {
       cancelled = true;
       try {
-        xhr.abort();
+        xhr?.abort();
       } catch {
         // not started yet
       }
     },
   };
+}
+
+function fileSize(uri: string) {
+  try {
+    const n = new File(uri).size;
+    return typeof n === 'number' && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** TUS metadata values are base64 (our paths and types are plain ASCII). */
+const b64 = (v: string) => globalThis.btoa(v);
+
+/** One request with XMLHttpRequest (React Native's fetch can't report upload progress). */
+function request(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body: Uint8Array | null,
+  onSent: ((loaded: number) => void) | null,
+  keep: (x: XMLHttpRequest) => void,
+) {
+  return new Promise<{ status: number; text: string; header: (h: string) => string | null }>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    keep(x);
+    x.open(method, url);
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    if (onSent) x.upload.onprogress = (e) => onSent(e.loaded);
+    x.onload = () => resolve({ status: x.status, text: x.responseText ?? '', header: (h) => x.getResponseHeader(h) });
+    x.onerror = () => reject(new UploadError('Network error'));
+    x.onabort = () => reject(new UploadError('Cancelled'));
+    x.send(body as unknown as XMLHttpRequestBodyInit);
+  });
+}
+
+/** Supabase resumable upload (TUS 1.0): create, then send 6 MB pieces; resume after a drop. */
+async function resumable(
+  opts: { path: string; uri: string; mimeType: string; onProgress?: (percent: number) => void },
+  size: number,
+  token: string,
+  isCancelled: () => boolean,
+  keep: (x: XMLHttpRequest) => void,
+) {
+  const auth = { Authorization: `Bearer ${token}`, apikey: SUPABASE_KEY, 'Tus-Resumable': '1.0.0' };
+  const made = await request(
+    'POST',
+    `${SUPABASE_URL}/storage/v1/upload/resumable`,
+    {
+      ...auth,
+      'Upload-Length': String(size),
+      'x-upsert': 'false',
+      'Upload-Metadata': [
+        `bucketName ${b64(BUCKET)}`,
+        `objectName ${b64(opts.path)}`,
+        `contentType ${b64(opts.mimeType)}`,
+        `cacheControl ${b64('3600')}`,
+      ].join(','),
+    },
+    null,
+    null,
+    keep,
+  );
+  if (made.status === 413 || /maximum|too large|exceeded/i.test(made.text)) throw new UploadError(tooBigLine(size), true);
+  const loc = made.header('Location') ?? made.header('location');
+  if (made.status !== 201 || !loc) {
+    console.warn('[upload] resumable create failed', made.status, made.text.slice(0, 200));
+    throw new UploadError(made.text || `Upload failed (${made.status})`);
+  }
+  const url = /^https?:/i.test(loc) ? loc : `${SUPABASE_URL}${loc.startsWith('/') ? '' : '/'}${loc}`;
+
+  const handle = new File(opts.uri).open();
+  try {
+    let offset = 0;
+    let tries = 0;
+    while (offset < size) {
+      if (isCancelled()) throw new UploadError('Cancelled');
+      handle.offset = offset;
+      const piece = await handle.readBytes(Math.min(CHUNK, size - offset));
+      try {
+        const r = await request(
+          'PATCH',
+          url,
+          { ...auth, 'Upload-Offset': String(offset), 'Content-Type': 'application/offset+octet-stream' },
+          piece,
+          (loaded) => opts.onProgress?.(Math.min(99, Math.round(((offset + loaded) / size) * 100))),
+          keep,
+        );
+        if (r.status === 413) throw new UploadError(tooBigLine(size), true);
+        if (r.status !== 204 && r.status !== 200) throw new UploadError(`Piece failed (${r.status}) ${r.text.slice(0, 200)}`);
+        offset = Number(r.header('Upload-Offset') ?? offset + piece.length);
+        tries = 0;
+      } catch (e) {
+        if (e instanceof UploadError && (e.tooBig || e.message === 'Cancelled')) throw e;
+        if (++tries > 3) {
+          console.warn('[upload] resumable gave up', e instanceof Error ? e.message : e);
+          throw e instanceof UploadError ? e : new UploadError('Network error');
+        }
+        console.warn('[upload] piece failed, resuming', tries, e instanceof Error ? e.message : e);
+        await new Promise((res) => setTimeout(res, 1000 * tries));
+        // Ask the server how much it has, then carry on from there.
+        try {
+          const h = await request('HEAD', url, auth, null, null, keep);
+          const at = Number(h.header('Upload-Offset'));
+          if (Number.isFinite(at)) offset = at;
+        } catch {
+          // try the same piece again
+        }
+      }
+    }
+    opts.onProgress?.(100);
+  } finally {
+    try {
+      handle.close();
+    } catch {
+      // already closed
+    }
+  }
 }
 
 export async function removeFiles(paths: (string | null | undefined)[]) {

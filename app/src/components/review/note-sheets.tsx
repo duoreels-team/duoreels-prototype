@@ -298,33 +298,42 @@ function NotesBody({
       return;
     }
     setTidying(true);
-    const r = await aiCall<{ notes: { id: string; text: string }[] }>('tidy', {
-      projectId,
-      notes: worded.map((d) => ({ id: d.id, time: d.time_seconds, text: d.body })),
-    });
-    if (!r.data) {
+    try {
+      const r = await aiCall<{ notes: { id: string; text: string }[] }>('tidy', {
+        projectId,
+        notes: worded.map((d) => ({ id: d.id, time: d.time_seconds, text: d.body })),
+      });
+      if (!r.data || !Array.isArray(r.data.notes)) {
+        toast(AI_FAIL[r.fail ?? 'bad'], undefined, false);
+        return;
+      }
+      // Only notes the AI really changed; the old words are kept for Undo.
+      const before = new Map(worded.map((d) => [d.id, d.body]));
+      const changed = r.data.notes.filter(
+        (x) => x && typeof x.text === 'string' && before.has(x.id) && x.text.trim() && x.text !== before.get(x.id),
+      );
+      await Promise.all(changed.map((x) => updateNotes(projectId, [x.id], { body: x.text })));
+      reloadProfile();
+      if (!changed.length) {
+        toast('Already tidy · nothing changed');
+        return;
+      }
+      toast(
+        `Tidied ${changed.length} note${changed.length === 1 ? '' : 's'} · same meaning, shorter`,
+        () => {
+          Promise.all(changed.map((x) => updateNotes(projectId, [x.id], { body: before.get(x.id)! }))).catch((e) =>
+            console.warn('[ai] tidy undo failed', e),
+          );
+        },
+        true,
+        5000,
+      );
+    } catch (e) {
+      console.warn('[ai] tidy failed', e);
+      toast(AI_FAIL.busy, undefined, false);
+    } finally {
       setTidying(false);
-      toast(AI_FAIL[r.fail], undefined, false);
-      return;
     }
-    // Only notes the AI really changed; the old words are kept for Undo.
-    const before = new Map(worded.map((d) => [d.id, d.body]));
-    const changed = r.data.notes.filter((x) => before.has(x.id) && x.text.trim() && x.text !== before.get(x.id));
-    await Promise.all(changed.map((x) => updateNotes(projectId, [x.id], { body: x.text })));
-    setTidying(false);
-    reloadProfile();
-    if (!changed.length) {
-      toast('Already tidy · nothing changed');
-      return;
-    }
-    toast(
-      `Tidied ${changed.length} note${changed.length === 1 ? '' : 's'} · same meaning, shorter`,
-      () => {
-        changed.forEach((x) => updateNotes(projectId, [x.id], { body: before.get(x.id)! }));
-      },
-      true,
-      5000,
-    );
   }
 
   async function sendAll() {

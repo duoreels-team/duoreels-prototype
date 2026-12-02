@@ -8,9 +8,10 @@ Every AI text feature runs on **Groq**, through one Supabase function, `write`:
 | Translate | Post › Translate | 1 credit |
 | Tidy up | Review › Notes › To send › TIDY UP (creator) | 1 credit |
 | AI to-do list | Editor view › Notes (Editor VIP / SVIP) | 1 credit when it's made; opening it again is free |
+| AI brief | New project › The brief › ✨ | 1 credit |
 
 SVIP creators pay 0. Credits are taken **on the server** (`public.ai_spend`) and given back if the
-AI fails. Limit per person: 8 AI calls a minute, 150 a day ("AI is busy · try again").
+AI fails. Limit per person: 15 AI calls a minute, 150 a day ("AI is busy · try again").
 
 - Key: the Supabase secret **`GROQ_API_KEY`** only (the same one voice uses). Never in the app,
   `.env`, git, logs or chat. OpenAI isn't used anywhere any more.
@@ -20,13 +21,15 @@ AI fails. Limit per person: 8 AI calls a minute, 150 a day ("AI is busy · try a
 
 Files:
 - `supabase/functions/_shared/groq.ts` — `groqChat()`: 20 s timeout, one retry on 429/5xx.
-- `supabase/functions/write/index.ts` — modes `caption`, `translate`, `tidy`, `todo`.
+- `supabase/functions/write/index.ts` — modes `caption`, `translate`, `tidy`, `todo`, `brief`.
 - `supabase/014_ai_groq.sql` — `ai_spend`, `ai_refund`, the `note_todos` table (saved to-do lists).
+- `supabase/015_ai_brief.sql` — adds the `brief` action, limit 15 a minute.
 - App: `src/lib/ai.ts`, `src/components/editor/ed-todo.tsx`.
 
 ## 1. Database (once)
 
-Supabase → **SQL Editor** → New query → paste all of `supabase/014_ai_groq.sql` → **Run**.
+Supabase → **SQL Editor** → New query → paste all of `supabase/014_ai_groq.sql` → **Run**. Then the same
+with `supabase/015_ai_brief.sql`.
 
 ## 2. Deploy the function
 
@@ -37,6 +40,7 @@ npx supabase functions deploy write --project-ref tmdnakzbkwitdvxfjxpy --use-api
 ```
 
 (`--use-api` bundles `_shared/groq.ts` too, no Docker needed.) Keep **Verify JWT** on for `write`.
+Run it again every time `write/index.ts` or `_shared/groq.ts` changes.
 
 ## 3. The old secret
 

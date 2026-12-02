@@ -59,23 +59,28 @@ function TodoList({ projectId, versionId, notes, all, onTick, onSeek }: Props) {
     let live = true;
     (async () => {
       setState('loading');
-      const saved = await savedTodo(versionId);
-      if (!live) return;
-      if (saved && covers(saved.notes_sig, notes)) {
-        setItems(saved.items);
+      try {
+        const saved = await savedTodo(versionId);
+        if (!live) return;
+        if (saved && Array.isArray(saved.items) && covers(saved.notes_sig, notes)) {
+          setItems(saved.items);
+          setState('ready');
+          return;
+        }
+        const r = await aiCall<{ items: TodoItem[]; cached: boolean }>('todo', { projectId, versionId });
+        if (!live) return;
+        if (!r.data || !Array.isArray(r.data.items)) {
+          setState('error');
+          toast(AI_FAIL[r.fail ?? 'bad'], undefined, false);
+          return;
+        }
+        setItems(r.data.items);
         setState('ready');
-        return;
+        if (!r.data.cached) reloadProfile();
+      } catch (e) {
+        console.warn('[ai] todo failed', e);
+        if (live) setState('error');
       }
-      const r = await aiCall<{ items: TodoItem[]; cached: boolean }>('todo', { projectId, versionId });
-      if (!live) return;
-      if (!r.data) {
-        setState('error');
-        toast(AI_FAIL[r.fail], undefined, false);
-        return;
-      }
-      setItems(r.data.items);
-      setState('ready');
-      if (!r.data.cached) reloadProfile();
     })();
     return () => {
       live = false;

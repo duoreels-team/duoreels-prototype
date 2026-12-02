@@ -7,9 +7,10 @@
 //   { mode: "translate", projectId?, text, to }          → { text }                  Translate (Post)
 //   { mode: "tidy", projectId?, notes: [{id,time,text}] } → { notes: [{id,text}] }    Tidy up (creator's drafts)
 //   { mode: "todo", projectId, versionId }               → { items, cached }         AI to-do list (editor)
+//   { mode: "brief", text, name, type, refs, clips }     → { brief, draft }          The brief ✨ (New project)
 //
 // Every call: you must be signed in; credits are taken on the server (public.ai_spend,
-// 014_ai_groq.sql: limit per user, SVIP free) and given back if the AI fails.
+// 014_ai_groq.sql + 015_ai_brief.sql: limit per user, SVIP free) and given back if the AI fails.
 // Errors: { error, code: "signin" | "credits" | "busy" | "setup" | "bad" }.
 //
 // Key: Supabase secret GROQ_API_KEY only (same as voice). SUPABASE_URL, SUPABASE_ANON_KEY and
@@ -42,13 +43,13 @@ const timecodes = (s: string) => (s.match(/\b\d{1,2}:\d{2}\b/g) ?? []).sort().jo
 
 /* ---------- credits: take before, give back on failure ---------- */
 
-type Action = 'ai_write' | 'translate' | 'tidy' | 'todo';
+type Action = 'ai_write' | 'translate' | 'tidy' | 'todo' | 'brief';
 
 async function spend(db: SupabaseClient, action: Action, project: string | null) {
   const { data, error } = await db.rpc('ai_spend', { p_action: action, p_project: project });
   if (error) {
     console.error('ai_spend', error.code, error.message);
-    throw new GroqError('setup', 'Run 014_ai_groq.sql in Supabase first');
+    throw new GroqError('setup', 'Run 014_ai_groq.sql and 015_ai_brief.sql in Supabase first');
   }
   const r = data as { ok: boolean; reason?: string; usage?: string };
   if (!r.ok) {
@@ -112,6 +113,54 @@ async function translate(body: Record<string, unknown>) {
   const t = String(out.text ?? '').trim();
   if (!t) throw new GroqError('bad', 'No translation');
   return { text: t };
+}
+
+/* ---------- The brief (New project ✨) ---------- */
+
+async function brief(body: Record<string, unknown>) {
+  const text = str(body.text, 3000).trim();
+  const name = str(body.name, 120);
+  const type = str(body.type, 40);
+  const refs = Math.max(0, Math.min(20, Number(body.refs) || 0));
+  const clips = Math.max(0, Math.min(50, Number(body.clips) || 0));
+  const shape =
+    'Format: a few short lines, each starting with a label, only for what applies — Length, Feel, Must have, Avoid, Music, Captions (in Chinese: 时长, 感觉, 必须有, 不要, 音乐, 字幕). ' +
+    'No title, no greeting, no markdown, no bullets, no emojis. At most 6 lines. ';
+  const out = text
+    ? await groqChat({
+        json: true,
+        temperature: 0.2,
+        maxTokens: 900,
+        system:
+          'You turn a video creator\'s rough brief (typed or spoken, may be messy) into a short, clear brief for their video editor. ' +
+          'Keep ONLY the creator\'s own points, organised; never add a point, number, style or request they did not say; drop filler words. ' +
+          'Write in the SAME language as the creator (Chinese stays Chinese, English stays English). Keep numbers, names and timecodes exactly. ' +
+          shape +
+          'Reply only with JSON: {"brief": string} using \\n between lines.',
+        user: text,
+      })
+    : await groqChat({
+        json: true,
+        temperature: 0.4,
+        maxTokens: 700,
+        system:
+          'Draft a starting brief for a vertical short video (TikTok / Reels) that the creator will edit. You only know the project name, its type and how many clips and references they added. ' +
+          'Keep it general and safe to edit: suggest a sensible length and feel for that type, and leave choices to the creator with a short question in brackets, e.g. "Music: [your pick?]". ' +
+          'Do not invent facts about the footage (people, places, products). Write in the language of the project name if it is not English, otherwise English. ' +
+          shape +
+          'Reply only with JSON: {"brief": string} using \\n between lines.',
+        user: JSON.stringify({ name, type, clips, references: refs }),
+      });
+  const b = String(out.brief ?? '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-*•]\s*/, '').trimEnd())
+    .filter((l) => l.trim())
+    .slice(0, 8)
+    .join('\n')
+    .trim();
+  if (!b) throw new GroqError('bad', 'No brief');
+  return { brief: b.slice(0, 1200), draft: !text };
 }
 
 /* ---------- Tidy up (the creator's draft notes) ---------- */
@@ -311,6 +360,8 @@ Deno.serve(async (req) => {
         return json(await charged(db, 'tidy', project, () => tidy(body)));
       case 'todo':
         return json(await todo(db, body));
+      case 'brief':
+        return json(await charged(db, 'brief', project, () => brief(body)));
       default:
         return fail('bad', 'Unknown mode', 400);
     }

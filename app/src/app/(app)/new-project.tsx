@@ -10,9 +10,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as VideoThumbnails from 'expo-video-thumbnails';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import Animated, { Easing, Keyframe, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
@@ -26,17 +26,18 @@ import { Color, Font, Space } from '@/constants/brand';
 import { defaultFirstCut, firstCutLabel, isoDay } from '@/lib/dates';
 import { person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
+import { AI_FAIL, aiCall } from '@/lib/ai';
+import { SMALLER_VIDEO } from '@/lib/project-files';
 import { fetchTemplates } from '@/lib/templates';
 import { UseTemplateSheet } from '@/components/templates/template-sheet';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
-import { removeFiles, safeFileName, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
+import { MAX_UPLOAD_BYTES, removeFiles, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 
 const TYPES = ['Vlog', 'Food', 'Talking head', 'Product', 'Travel'];
-const AI_BRIEF = 'Reels, 30–45 s. Fast cuts, white one-line subtitles, no trending sounds. Start on the coffee.';
 
 type Clip = {
   key: string;
@@ -109,7 +110,6 @@ function newKey(prefix: string) {
   return `${prefix}${Date.now()}${Math.random().toString(36).slice(2, 5)}`;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function sizeMB(bytes?: number | null) {
   if (!bytes) return null;
@@ -156,6 +156,9 @@ export default function NewProjectScreen() {
   const [name, setName] = useState(defaultName);
   const [type, setType] = useState('Vlog');
   const myTypes = profile?.my_types ?? [];
+  // Types added on this screen (shown before the profile has them).
+  const [newTypes, setNewTypes] = useState<string[]>([]);
+  const typeChips = [...myTypes, ...newTypes.filter((t) => !myTypes.includes(t))];
   const [brief, setBrief] = useState('');
   const [editor, setEditor] = useState(params.editor && /^[A-Z]$/.test(params.editor) ? params.editor : 'L');
   const [price, setPrice] = useState(75);
@@ -168,6 +171,7 @@ export default function NewProjectScreen() {
   useEffect(() => publishClips(clips), [clips]);
   const [link, setLink] = useState('');
   const [briefVoice, setBriefVoice] = useState<'idle' | 'hearing' | 'notHeard'>('idle');
+  const [briefBusy, setBriefBusy] = useState(false);
   const [sending, setSending] = useState(false);
 
   const draftId = useRef<Promise<string> | null>(null);
@@ -223,6 +227,8 @@ export default function NewProjectScreen() {
       mediaTypes: ['videos', 'images'],
       allowsMultipleSelection: true,
       quality: 1,
+      // Re-encode on the phone first (before this, a 30 s iPhone clip was already over 50 MB).
+      videoExportPreset: SMALLER_VIDEO,
     });
     if (result.canceled) return;
 
@@ -234,6 +240,11 @@ export default function NewProjectScreen() {
       const size = sizeMB(asset.fileSize);
       const meta = [isVideo && asset.duration ? mmss(asset.duration / 1000) : null, size, 'from phone'].filter(Boolean).join(' · ');
 
+      if (asset.fileSize && asset.fileSize > MAX_UPLOAD_BYTES) {
+        // Too big for the plan: say so with its size, don't upload.
+        setClips((list) => [...list, { key, name: fileName, meta: tooBigLine(asset.fileSize), thumb: isVideo ? null : asset.uri, percent: 0, state: 'error', paths: [] }]);
+        continue;
+      }
       setClips((list) => [...list, { key, name: fileName, meta, thumb: isVideo ? null : asset.uri, percent: 0, state: 'up', paths: [] }]);
       startClipUpload({ key, asset, fileName, mimeType, meta, isVideo });
     }
@@ -277,11 +288,12 @@ export default function NewProjectScreen() {
       patchClip(o.key, { state: 'done', percent: 100, footageId: data.id, paths: [path, thumbPath].filter(Boolean) as string[], task: undefined });
     } catch (e) {
       if (e instanceof UploadError && e.message === 'Cancelled') return;
+      console.warn('[new project] upload failed', o.fileName, o.asset.fileSize, e instanceof Error ? e.message : e);
       const tooBig = e instanceof UploadError && e.tooBig;
       patchClip(o.key, {
         state: 'error',
         task: undefined,
-        meta: tooBig ? "Too big to upload here · try a shorter clip or a link" : "Couldn't upload · check your connection",
+        meta: tooBig ? (e as UploadError).message : "Couldn't upload · check your connection",
       });
     }
   }
@@ -327,7 +339,7 @@ export default function NewProjectScreen() {
   /* ---------- References (npRef) ---------- */
 
   async function npRef() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, quality: 0.9 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, quality: 0.9, videoExportPreset: SMALLER_VIDEO });
     if (result.canceled) return;
     for (const asset of result.assets) {
       const key = newKey('r');
@@ -357,12 +369,42 @@ export default function NewProjectScreen() {
 
   /* ---------- Brief: AI (aiBrief) and voice (voiceBrief) ---------- */
 
+  /**
+   * ✨ on the brief (Groq, through the "write" function; 1 credit, given back if it fails).
+   * With words (typed or spoken): the same points, organised and short, in the same language.
+   * Empty: a starting draft from the name, type and how many clips / references there are.
+   * Undo in the toast puts your own words back. Never throws, never leaves the screen.
+   */
   async function aiBrief() {
-    for (let i = 0; i <= AI_BRIEF.length; i += 2) {
-      setBrief(AI_BRIEF.slice(0, i));
-      await sleep(14);
+    if (briefBusy || listening || briefVoice === 'hearing') return;
+    const before = brief;
+    setBriefBusy(true);
+    try {
+      const r = await aiCall<{ brief: string; draft: boolean }>('brief', {
+        text: before.trim(),
+        name: name.trim() || defaultName,
+        type,
+        refs: refs.length,
+        clips: clips.length,
+      });
+      if (!r.data || typeof r.data.brief !== 'string' || !r.data.brief.trim()) {
+        toast(AI_FAIL[r.fail ?? 'bad'], undefined, false);
+        return;
+      }
+      setBrief(r.data.brief);
+      reloadProfile();
+      toast(
+        r.data.draft ? 'Draft brief · make it yours' : 'Brief tidied · your points, clearer',
+        () => setBrief(before),
+        true,
+        5000,
+      );
+    } catch (e) {
+      console.warn('[ai] brief failed', e);
+      toast(AI_FAIL.busy, undefined, false);
+    } finally {
+      setBriefBusy(false);
     }
-    setBrief(AI_BRIEF);
   }
 
   async function voiceBrief() {
@@ -463,12 +505,20 @@ export default function NewProjectScreen() {
       <NewTypeSheet
         onAdd={async (v) => {
           closeSheet();
+          // Show it as a selected chip straight away; the project is saved with it ("type").
+          if (!TYPES.includes(v) && !typeChips.includes(v)) setNewTypes((l) => [...l, v]);
           setType(v);
-          if (!TYPES.includes(v) && !myTypes.includes(v) && session) {
-            await supabase.from('profiles').update({ my_types: [...myTypes, v] }).eq('id', session.user.id);
-            reloadProfile();
-          }
           toast(`Added “${v}”`);
+          // Keep it on your profile for next time. Never throws to the screen.
+          if (!TYPES.includes(v) && !myTypes.includes(v) && session) {
+            try {
+              const { error } = await supabase.from('profiles').update({ my_types: [...myTypes, v] }).eq('id', session.user.id);
+              if (error) throw error;
+              await reloadProfile();
+            } catch (e) {
+              console.warn('[new type] could not save on profile:', e);
+            }
+          }
         }}
       />,
     );
@@ -675,7 +725,7 @@ export default function NewProjectScreen() {
 
             <Text style={styles.lbl}>TYPE · USED BY FILTER</Text>
             <View style={styles.chips}>
-              {[...TYPES, ...myTypes].map((t) => (
+              {[...TYPES, ...typeChips].map((t) => (
                 <Chip key={t} label={t} on={type === t} onPress={() => setType(t)} />
               ))}
               <Chip label="+ New type" onPress={newType} />
@@ -683,11 +733,12 @@ export default function NewProjectScreen() {
 
             <Text style={styles.lbl}>THE BRIEF</Text>
             <View>
+              <Pulse on={briefBusy}>
               <TextInput
                 // While you talk, the words type into the brief itself (prototype voiceBrief).
                 value={(listening || briefVoice === 'hearing') && mic.liveText ? `${brief.trim()}${brief.trim() ? ' ' : ''}${mic.liveText}` : brief}
                 onChangeText={setBrief}
-                editable={!listening && briefVoice !== 'hearing'}
+                editable={!listening && briefVoice !== 'hearing' && !briefBusy}
                 multiline
                 placeholder="What should it feel like? Length, pace, music, captions…"
                 placeholderTextColor={Color.meta}
@@ -696,6 +747,7 @@ export default function NewProjectScreen() {
                 keyboardAppearance="dark"
                 style={styles.briefInput}
               />
+              </Pulse>
               <View style={styles.briefTools}>
                 <IconButton
                   name="mic"
@@ -706,7 +758,7 @@ export default function NewProjectScreen() {
                   onPress={voiceBrief}
                   style={{ height: 34 }}
                 />
-                <IconButton name="spark" label="Write with AI" size={18} width={34} color={Color.violet} onPress={aiBrief} style={{ height: 34 }} />
+                <IconButton name="spark" label="Write with AI" size={18} width={34} color={Color.violet} onPress={aiBrief} style={{ height: 34, opacity: briefBusy ? 0.5 : 1 }} />
               </View>
             </View>
             {briefVoice === 'hearing' && (
@@ -795,6 +847,16 @@ function Stepper({ icon, label, onPress }: { icon: 'plus' | 'minus'; label: stri
       <Icon name={icon} size={16} strokeWidth={2} />
     </Pressable>
   );
+}
+
+/** While the AI writes the brief: the box breathes, like Tidy up's shimmer. */
+function Pulse({ on, children }: { on: boolean; children: ReactNode }) {
+  const o = useSharedValue(1);
+  useEffect(() => {
+    o.value = on ? withRepeat(withSequence(withTiming(0.35, { duration: 550 }), withTiming(1, { duration: 550 })), -1) : withTiming(1);
+  }, [on, o]);
+  const style = useAnimatedStyle(() => ({ opacity: o.value }));
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

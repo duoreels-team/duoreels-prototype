@@ -34,7 +34,7 @@ import { editorName, finishedLabel, weekday, type Project } from '@/lib/projects
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
-import { safeFileName, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
+import { MAX_UPLOAD_BYTES, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -249,7 +249,8 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
       })
       .catch((e: UploadError) => {
         if (!live || e.message === 'Cancelled') return;
-        toast(e.tooBig ? 'Too big to upload here · send a link instead' : "Couldn't upload · check your connection");
+        console.warn('[version] upload failed', e.message);
+        toast(e.tooBig ? e.message : "Couldn't upload · check your connection");
         onCancel();
       });
     const t = setTimeout(() => live && setText(changes), 1500);
@@ -409,6 +410,10 @@ export default function EditorProject() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], quality: 1, videoExportPreset: SMALLER_VIDEO });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0];
+    if (a.fileSize && a.fileSize > MAX_UPLOAD_BYTES) {
+      toast(tooBigLine(a.fileSize));
+      return;
+    }
     setPending({ uri: a.uri, name: a.fileName ?? `${p!.name.toLowerCase().replace(/[^a-z]+/g, '_')}_v${v + 1}.mov`, mime: a.mimeType ?? 'video/quicktime', seconds: a.duration ? a.duration / 1000 : 0, size: a.fileSize ?? null });
   }
 
