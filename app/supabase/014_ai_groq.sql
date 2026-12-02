@@ -59,12 +59,12 @@ create or replace function public.ai_refund(p_usage uuid)
 returns void language plpgsql security definer set search_path = ''
 as $$
 declare
-  row public.ai_usage;
+  u public.ai_usage;
 begin
-  select * into row from public.ai_usage where id = p_usage and credits < 0 for update;
-  if row.id is null then return; end if;   -- unknown, SVIP (0) or already refunded
+  select * into u from public.ai_usage where id = p_usage and credits < 0 for update;
+  if u.id is null then return; end if;   -- unknown, SVIP (0) or already refunded
   update public.ai_usage set credits = 0 where id = p_usage;
-  update public.profiles set ai_credits = ai_credits - row.credits where id = row.owner_id;
+  update public.profiles set ai_credits = ai_credits - u.credits where id = u.owner_id;
 end;
 $$;
 revoke execute on function public.ai_refund(uuid) from public, anon, authenticated;
