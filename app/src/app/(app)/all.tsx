@@ -73,15 +73,11 @@ function FilterSheet({ projects, value, onShow }: { projects: Project[]; value: 
         </Pressable>
       </View>
       <Text style={styles.lbl}>STATUS</Text>
-      <View style={styles.chips}>
-        {(
-          [
-            ['all', 'All'],
-            ['in_progress', 'In progress'],
-            ['done', 'Done'],
-          ] as const
-        ).map(([v, l]) => chip(f.status === v, `${l} ${projects.filter((p) => v === 'all' || p.status === v).length}`, () => setF({ ...f, status: v })))}
-      </View>
+      <Seg
+        options={([['all', 'All'], ['in_progress', 'In progress'], ['done', 'Done']] as const).map(([v, l]) => [v, `${l} ${projects.filter((p) => v === 'all' || p.status === v).length}`] as const)}
+        value={f.status}
+        onChange={(v) => setF({ ...f, status: v })}
+      />
       <Text style={styles.lbl}>TYPE · PICK ANY</Text>
       <View style={styles.chips}>
         {TYPES.map((t) =>

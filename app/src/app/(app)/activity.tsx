@@ -12,7 +12,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip } from '@/components/brand/bits';
+import { Seg } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { SearchBar } from '@/components/brand/search-bar';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -73,10 +73,12 @@ export default function MessagesScreen() {
         <View style={styles.pad}>
           <Text style={styles.ptitle}>MESSAGES</Text>
           <SearchBar value={q} onChange={setQ} placeholder="Search people and projects" />
-          <View style={styles.chips}>
-            <Chip label="All" on={tab === 'all'} onPress={() => setTab('all')} />
-            <Chip label={`Unread · ${editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : mine.filter((c) => c.unread).length}`} on={tab === 'unread'} onPress={() => setTab('unread')} />
-          </View>
+          <Seg
+            style={{ marginTop: 12 }}
+            options={[['all', 'All'], ['unread', `Unread · ${editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : mine.filter((c) => c.unread).length}`]] as const}
+            value={tab as 'all' | 'unread'}
+            onChange={(t) => setTab(t)}
+          />
 
           <View style={[styles.list, { marginTop: 14 }]}>
             <FolderRow

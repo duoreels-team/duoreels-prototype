@@ -439,11 +439,7 @@ export function DeadlineSheet({ projectId }: { projectId: string }) {
       <Text style={[styles.meta, { marginBottom: 12 }]}>
         {p.name} · {editorName(p)} sees the change right away
       </Text>
-      <View style={styles.chips}>
-        {days.map((d) => (
-          <Chip key={d} label={weekday(d)} on={day === d} onPress={() => setDay(d)} />
-        ))}
-      </View>
+      <Seg options={days.map((d) => [d, weekday(d)] as const)} value={day} onChange={setDay} />
       <Text style={styles.lbl}>TIME</Text>
       <Seg options={[['12', '12 pm'], ['18', '6 pm'], ['21', '9 pm']] as const} value={String(time) as '12' | '18' | '21'} onChange={(h) => setTime(Number(h))} />
       <View style={{ marginTop: 18 }}>
