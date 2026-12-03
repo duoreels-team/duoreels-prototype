@@ -144,11 +144,14 @@ html.app,html.app body{background:#000;overflow:hidden}html.app #map,html.app .s
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips.row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 .chips.row::-webkit-scrollbar{display:none}
-.seg{display:flex;background:transparent;border-radius:0;padding:0 4px;gap:8px}
+.seg{display:flex;position:relative;isolation:isolate;background:transparent;border-radius:0;padding:0 4px;gap:0}
+.seg::before{content:"";position:absolute;top:0;bottom:0;left:4px;right:4px;z-index:-2;border:1px solid #3a3a42;border-radius:3px;transform:skewX(-14deg);pointer-events:none}
 .seg button{flex:1;position:relative;isolation:isolate;height:32px;border-radius:0;font:600 14px var(--ui);color:var(--grey);transition:color .25s;white-space:nowrap;padding:0 14px}
-.seg button::before{content:"";position:absolute;inset:0;z-index:-1;border:1px solid #3a3a42;border-radius:3px;transform:skewX(-14deg);transition:background .25s,border-color .25s}
+.seg button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:2px;transform:skewX(-14deg);transition:background .25s}
+.seg button+button::after{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;z-index:-1;background:#3a3a42;transform:skewX(-14deg)}
 .seg button.on{color:#000}
-.seg button.on::before{background:var(--violet);border-color:var(--violet)}
+.seg button.on::before{background:var(--violet)}
+.seg button.on::after,.seg button.on+button::after{opacity:0}
 .av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--c) center/cover;color:#000;font-weight:700;flex:none}
 .avs{display:flex}.avs .av{box-shadow:0 0 0 2px var(--surface)}.avs .av+.av{margin-left:-7px}
 .ib{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;transition:background .2s}
