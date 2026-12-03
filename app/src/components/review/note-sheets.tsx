@@ -503,7 +503,6 @@ function AllRow({ n, picture, v, nv, projectId, openReply, onSeek }: { n: Note; 
         onPress={async () => {
           const done = !n.done;
           await updateNotes(projectId, [n.id], { done });
-          if (done) toast('Marked done', () => updateNotes(projectId, [n.id], { done: false }));
         }}
         hitSlop={8}
         style={[styles.circ, n.done && styles.circOn]}>
