@@ -5,7 +5,7 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient as SvgGradient, Polygon, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient as SvgGradient, Polygon, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
@@ -33,46 +33,59 @@ const SLANT_PER_PT = 9 / 24;
 const CHIP_SLANT = Math.tan((14 * Math.PI) / 180);
 
 /**
- * The prototype's .seg (2c64f23): slanted buttons with 8 pt gaps, each a 1 pt
- * #3A3A42 outline; the selected one is filled violet with black text. 32 pt high.
+ * Segmented tabs: one slanted outline, the options joined with no gap and
+ * split by a single slanted line. The selected option is filled violet with
+ * black text. 32 pt high. Every tab row in the app uses this.
  */
 export function Seg<T extends string>({ options, value, onChange, height = 32, style }: { options: readonly (readonly [T, string])[] | readonly T[]; value: T; onChange: (v: T) => void; height?: number; style?: StyleProp<ViewStyle> }) {
   const list = (options as readonly (T | readonly [T, string])[]).map((o) => (typeof o === 'string' ? ([o, o] as const) : o));
-  return (
-    <View style={[styles.seg, style]}>
-      {list.map(([k, label]) => (
-        <SegButton key={k} label={label} on={value === k} height={height} onPress={() => onChange(k)} />
-      ))}
-    </View>
-  );
-}
-
-function SegButton({ label, on, height, onPress }: { label: string; on: boolean; height: number; onPress: () => void }) {
   const [w, setW] = useState(0);
-  const slant = height * CHIP_SLANT;
+  const [xs, setXs] = useState<number[]>([]);
+  const s = height * CHIP_SLANT;
+  const h = height;
+  const sel = list.findIndex(([k]) => k === value);
+  const ready = w > 0 && xs.length === list.length && xs.every((x) => x !== undefined);
+  // left edge (top x, bottom x) of option i; the right edge of i is the left edge of i + 1
+  const edge = (i: number): [number, number] => (i <= 0 ? [s, 0] : i >= list.length ? [w, w - s] : [xs[i] + s / 2, xs[i] - s / 2]);
   return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected: on }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={{ top: Math.max(0, (44 - height) / 2), bottom: Math.max(0, (44 - height) / 2) }}
-      onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}
-      style={({ pressed }) => [styles.segBtn, { height }, pressed && { opacity: 0.8 }]}>
-      {w > 0 && (
-        <Svg width={w} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Polygon
-            points={`${slant + 0.5},0.5 ${w - 0.5},0.5 ${w - slant - 0.5},${height - 0.5} 0.5,${height - 0.5}`}
-            fill={on ? Color.violet : 'none'}
-            stroke={on ? Color.violet : '#3A3A42'}
-            strokeWidth={1}
-          />
+    <View style={[styles.seg, { height }, style]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      {ready && (
+        <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          {sel >= 0 && (() => {
+            const [lt, lb] = edge(sel);
+            const [rt, rb] = edge(sel + 1);
+            return <Polygon points={`${lt},0 ${rt},0 ${rb},${h} ${lb},${h}`} fill={Color.violet} />;
+          })()}
+          <Polygon points={`${s + 0.5},0.5 ${w - 0.5},0.5 ${w - s - 0.5},${h - 0.5} 0.5,${h - 0.5}`} fill="none" stroke="#3A3A42" strokeWidth={1} />
+          {list.slice(1).map((_, j) => {
+            const [t, b] = edge(j + 1);
+            return <Line key={j} x1={t} y1={0} x2={b} y2={h} stroke="#3A3A42" strokeWidth={1} />;
+          })}
         </Svg>
       )}
-      <Text style={[styles.segText, { color: on ? Color.black : Color.text2 }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+      {list.map(([k, label], i) => (
+        <Pressable
+          key={k}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: value === k }}
+          accessibilityLabel={label}
+          onPress={() => onChange(k)}
+          hitSlop={{ top: Math.max(0, (44 - height) / 2), bottom: Math.max(0, (44 - height) / 2) }}
+          onLayout={(e: LayoutChangeEvent) => {
+            const x = e.nativeEvent.layout.x;
+            setXs((prev) => {
+              const next = [...prev];
+              next[i] = x;
+              return next;
+            });
+          }}
+          style={({ pressed }) => [styles.segBtn, { height }, pressed && { opacity: 0.8 }]}>
+          <Text style={[styles.segText, { color: value === k ? Color.black : Color.text2 }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -435,8 +448,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Centred exactly: line box = font size, no extra font padding (Android), centred by flex.
-  seg: { flexDirection: 'row', gap: 8, paddingHorizontal: 4 },
-  segBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  seg: { flexDirection: 'row', alignSelf: 'flex-start' },
+  segBtn: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18 },
   avatarStack: {
     flexDirection: 'row',
