@@ -17,6 +17,7 @@ import { WebSheet } from '@/components/editor/web-sheet';
 import { FootageSheet } from '@/components/project/files';
 import { DButton, DecisionBar } from '@/components/review/bars';
 import { VersionsSheet } from '@/components/review/project-sheets';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Space } from '@/constants/brand';
 import { shortLink, webLink } from '@/lib/links';
 import { usd } from '@/lib/review';
@@ -30,13 +31,7 @@ export default function EdProj() {
   const foot = useFootage(id);
   const { openSheet, closeSheet } = useOverlay();
 
-  if (!p) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <PageTop title="" />
-      </View>
-    );
-  }
+  if (!p) return <ProjectMissing />;
 
   // Sample projects come without real clips: treat their footage as in, like the prototype.
   const footIn = foot.in || p.project.is_sample;

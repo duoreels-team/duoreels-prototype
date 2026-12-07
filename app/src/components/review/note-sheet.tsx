@@ -22,6 +22,7 @@ import { Color, Font, themed } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
 import { fmt, type Note, type NoteKind } from '@/lib/review';
 import { addNote, currentVersion, updateNotes, useReviewData } from '@/lib/review-store';
+import { toastError } from '@/lib/errors';
 import { safeFileName, uploadWithProgress } from '@/lib/storage';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject } from '@/providers/projects-provider';
@@ -224,9 +225,10 @@ export function NoteSheet({
       if (!note) throw new Error('note');
       closeSheet();
       onSaved(t);
-    } catch {
+    } catch (e) {
       setSaving(false);
-      toast("Couldn't save the note · check your connection");
+      // A text note made offline waits in the outbox; a picture / voice / drawing needs the connection.
+      toastError(toast, e, { retry: save, fallback: 'Couldn’t save the note · try again' });
     }
   }
 

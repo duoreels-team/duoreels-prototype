@@ -29,24 +29,35 @@ export function dmToMessage(row: { id: string; body: string; created_at: string;
   return { id: row.id, editor_key: other, from_me: row.from_me, body: row.body, created_at: row.created_at };
 }
 
+/** Throws when it couldn't load (the Messages list shows Try again). */
 export async function loadDmThreads(): Promise<DmThread[]> {
-  const { data } = await supabase.rpc('dm_threads');
+  const { data, error } = await supabase.rpc('dm_threads');
+  if (error) throw error;
   const rows = (data as DmThread[] | null) ?? [];
   for (const r of rows) rememberPerson(r.other, r.name || 'Someone', r.avatar_url);
   return rows;
 }
 
-/** Every message with one person, oldest first; null if you can't message them. */
+/** Every message with one person, oldest first; null if you can't message them. Throws when it couldn't load. */
 export async function loadDm(other: string): Promise<Message[] | null> {
-  const { data } = await supabase.rpc('dm_thread', { p_other: other });
+  const { data, error } = await supabase.rpc('dm_thread', { p_other: other });
+  if (error) throw error;
   if (!data) return null;
   const d = data as { name: string | null; avatar_url: string | null; msgs: { id: string; from_me: boolean; body: string; created_at: string }[] };
   rememberPerson(other, d.name || 'Someone', d.avatar_url);
   return d.msgs.map((m) => dmToMessage(m, other));
 }
 
-export async function sendDm(other: string, body: string) {
-  const { data, error } = await supabase.rpc('send_dm', { p_to: other, p_body: body });
+/**
+ * Send one message. `id` (made on the phone) makes it safe to retry: the server gives back the
+ * same message instead of adding a second one (026). Before 026 is run, it falls back to the
+ * old send_dm without the id.
+ */
+export async function sendDm(other: string, body: string, id?: string) {
+  let { data, error } = await supabase.rpc('send_dm', id ? { p_to: other, p_body: body, p_id: id } : { p_to: other, p_body: body });
+  if (id && error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message ?? ''))) {
+    ({ data, error } = await supabase.rpc('send_dm', { p_to: other, p_body: body }));
+  }
   return { row: (data as DmRow | null) ?? null, error };
 }
 

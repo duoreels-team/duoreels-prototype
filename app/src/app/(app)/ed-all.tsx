@@ -1,6 +1,6 @@
 /**
  * Editor view · All projects (prototype V['ed-all'], 2edde01): Your turn · Waiting · Done,
- * the same edRows as Home, "Nothing here." when a filter is empty.
+ * the same edRows as Home, "Nothing here yet · projects you join show up here" when a filter is empty.
  */
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
@@ -43,7 +43,7 @@ export default function EdAll() {
           <EdList key={f} items={items} style={{ marginTop: 16 }} />
         ) : (
           <View style={[styles.list, { marginTop: 16 }]}>
-            <Text style={styles.empty}>Nothing here.</Text>
+            <Text style={styles.empty}>Nothing here yet · projects you join show up here</Text>
           </View>
         )}
         {f === 'wait' && <Text style={[styles.meta, { marginTop: 12, marginHorizontal: 2 }]}>Creators are reviewing these. You get a notice when notes come in.</Text>}

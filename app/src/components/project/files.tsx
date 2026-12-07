@@ -13,10 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton, Chip } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
+import { isOffline } from '@/lib/net';
+import { InlineError, WaitingToSend } from '@/components/brand/error-state';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { normaliseLink } from '@/components/review/attachments';
 import { Color, Font } from '@/constants/brand';
-import { addFromLibrary, addLink, dropUpload, isVideoRow, linkSource, removeFile, sizeLabel, useProjectFiles, type FileKind, type FileRow, type Upload } from '@/lib/project-files';
+import { addFromLibrary, addLink, dropUpload, isVideoRow, linkSource, loadFiles, removeFile, retryUpload, sizeLabel, useProjectFiles, type FileKind, type FileRow, type Upload } from '@/lib/project-files';
 import { editorName } from '@/lib/projects';
 import { fmt, shortDate, versionPicture, versionVideoUrl, type Version } from '@/lib/review';
 import { loadReview, useReviewData } from '@/lib/review-store';
@@ -145,19 +147,33 @@ function FileLine({ r, first, canRemove, onOpen, onRemove }: { r: FileRow; first
 function UploadLine({ u, first, onDrop }: { u: Upload; first: boolean; onDrop: () => void }) {
   return (
     <View style={[styles.row, !first && styles.rowLine]}>
-      <View style={styles.thumb}>{u.thumb ? <Image source={{ uri: u.thumb }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={styles.thumbIcon}><ActivityIndicator color={Color.text2} /></View>}</View>
+      <View style={styles.thumb}>
+        {u.thumb ? (
+          <Image source={{ uri: u.thumb }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <View style={styles.thumbIcon}>{u.state === 'up' ? <ActivityIndicator color={Color.text2} /> : <Icon name="video" size={20} color={Color.text2} />}</View>
+        )}
+      </View>
       <View style={styles.flex}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {u.name}
         </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {u.state === 'error' ? u.meta : `Uploading ${Math.round(u.percent)}% · ${u.meta}`}
-        </Text>
-        <View style={{ marginTop: 6 }}>
-          <UploadBar percent={u.percent} uploading={u.state === 'up'} />
-        </View>
+        {u.state === 'waiting' || u.state === 'failed' ? (
+          <View style={{ marginTop: 4 }}>
+            <WaitingToSend failed={u.state === 'failed'} onRetry={() => retryUpload(u.key)} />
+          </View>
+        ) : (
+          <>
+            <Text style={styles.meta} numberOfLines={1}>
+              {u.state === 'error' ? u.meta : `Uploading ${Math.round(u.percent)}% · ${u.meta}`}
+            </Text>
+            <View style={{ marginTop: 6 }}>
+              <UploadBar percent={u.percent} uploading={u.state === 'up'} />
+            </View>
+          </>
+        )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={u.state === 'error' ? 'Clear' : 'Cancel upload'} onPress={onDrop} hitSlop={10}>
+      <Pressable accessibilityRole="button" accessibilityLabel={u.state === 'up' ? 'Cancel upload' : 'Clear'} onPress={onDrop} hitSlop={10}>
         <Icon name="close" size={18} color={Color.meta} />
       </Pressable>
     </View>
@@ -179,7 +195,8 @@ function AddRow({ projectId, kind }: { projectId: string; kind: FileKind }) {
   async function fromPhotos() {
     setOpen(false);
     const n = await addFromLibrary(projectId, kind, me);
-    if (n) toast(`${n} ${kind === 'clip' ? 'clip' : 'reference'}${n === 1 ? '' : 's'} uploading`, undefined, false);
+    const what = `${n} ${kind === 'clip' ? 'clip' : 'reference'}${n === 1 ? '' : 's'}`;
+    if (n) toast(isOffline() ? `${what} waiting to send · they go up when you’re back` : `${what} uploading`, undefined, false);
   }
   async function saveLink() {
     const url = normaliseLink(text);
@@ -251,13 +268,17 @@ export function FootageSection({ projectId }: { projectId: string }) {
     : files.status === 'loading' && !rows.length
       ? 'Loading…'
       : files.status === 'error'
-        ? "Couldn't load footage · check your connection"
+        ? ''
         : rows.length
           ? [`${rows.length} clip${rows.length === 1 ? '' : 's'}`, sizeLabel(total), `received ${shortDate(rows[0].created_at)}`].filter(Boolean).join(' · ')
-          : 'No footage yet.';
+          : 'No footage yet · clips you add show up here';
   return (
     <View>
-      <Text style={[styles.meta, { marginBottom: 10 }]}>{meta}</Text>
+      {files.status === 'error' && !rows.length ? (
+        <InlineError text="Couldn’t load footage" onRetry={() => loadFiles(projectId)} style={{ paddingHorizontal: 0, marginBottom: 4 }} />
+      ) : (
+        <Text style={[styles.meta, { marginBottom: 10 }]}>{meta}</Text>
+      )}
       {sample ? (
         <View style={styles.grid3}>
           {SAMPLE_FOOT.map((k, i) => (
@@ -401,7 +422,11 @@ export function ReferencesSection({ projectId }: { projectId: string }) {
           ))}
         </View>
       ) : (
-        <Text style={styles.meta}>{files.status === 'loading' ? 'Loading…' : files.status === 'error' ? "Couldn't load references · check your connection" : 'No references yet.'}</Text>
+        files.status === 'error' ? (
+          <InlineError text="Couldn’t load references" onRetry={() => loadFiles(projectId)} style={{ paddingHorizontal: 0 }} />
+        ) : (
+          <Text style={styles.meta}>{files.status === 'loading' ? 'Loading…' : 'No references yet · pictures and links for your editor show up here'}</Text>
+        )
       )}
       <AddRow projectId={projectId} kind="reference" />
       {viewer}
@@ -478,7 +503,11 @@ export function VersionsSection({ projectId }: { projectId: string }) {
           })}
         </View>
       ) : (
-        <Text style={styles.meta}>{data.status === 'loading' ? 'Loading…' : data.status === 'error' ? "Couldn't load versions · check your connection" : `No versions yet · v1 comes from ${editorName(p)}`}</Text>
+        data.status === 'error' ? (
+          <InlineError text="Couldn’t load versions" onRetry={() => loadReview(projectId)} style={{ paddingHorizontal: 0 }} />
+        ) : (
+          <Text style={styles.meta}>{data.status === 'loading' ? 'Loading…' : `No versions yet · v1 comes from ${editorName(p)}`}</Text>
+        )
       )}
       <MediaViewer media={media?.m ?? null} title={media?.title} onClose={() => setMedia(null)} />
     </View>

@@ -4,7 +4,7 @@
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,9 +12,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, BigButton } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
+import { ErrorState } from '@/components/brand/error-state';
 import { ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
-import { reviewsOf, toggleSaved, useMarket } from '@/lib/market';
+import { loadMarket, reviewsOf, toggleSaved, useMarket } from '@/lib/market';
 import { person } from '@/lib/people';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -30,7 +31,11 @@ export default function SavedEditors() {
       <StatusBar style="light" />
       <PageTop title="Saved editors" sub={saved.length ? `${saved.length} saved · swipe left to remove` : 'Tap the heart on an editor to save them'} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
-        {saved.length === 0 ? (
+        {market.status === 'loading' ? (
+          <ActivityIndicator color={Color.violet} style={{ marginTop: 40 }} />
+        ) : market.status === 'error' ? (
+          <ErrorState title="Couldn’t load saved editors" onRetry={() => loadMarket(true)} style={{ backgroundColor: 'transparent', paddingVertical: 40 }} />
+        ) : saved.length === 0 ? (
           <View style={styles.empty}>
             <Icon name="heart" size={32} color={Color.meta} />
             <Text style={styles.emptyTitle}>Nobody saved yet</Text>

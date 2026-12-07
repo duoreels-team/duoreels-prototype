@@ -9,6 +9,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton } from '@/components/brand/bits';
+import { InlineError } from '@/components/brand/error-state';
 import { PageTop } from '@/components/brand/top-bar';
 import { SecButton } from '@/components/editor/ed-bits';
 import { ChatRow } from '@/components/messages/rows';
@@ -25,7 +26,7 @@ export default function MarketInboxScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
   const editorView = useViewRole().role === 'editor';
-  const { loading, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const { loading, error: chatsFailed, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
   const refresh = usePullRefresh(() => Promise.all([reloadActivity(), reloadChats()]));
   const mk = chats.filter((c) => !c.hired);
   const ed = useEd();
@@ -49,15 +50,19 @@ export default function MarketInboxScreen() {
               </>
             ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+            ) : chatsFailed ? (
+              <InlineError text="Couldn’t load your chats" onRetry={reloadChats} />
             ) : (
-              <Text style={styles.empty}>No creators have asked about you yet.</Text>
+              <Text style={styles.empty}>No creators have asked about you yet · they show up here</Text>
             )
           ) : loading ? (
             <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+          ) : chatsFailed && !mk.length ? (
+            <InlineError text="Couldn’t load your chats" onRetry={reloadChats} />
           ) : mk.length ? (
             mk.map((c, i) => <ChatRow key={c.k} chat={c} first={i === 0} onPress={() => openChat(c, reloadActivity)} />)
           ) : (
-            <Text style={styles.empty}>No editor chats yet.</Text>
+            <Text style={styles.empty}>No editor chats yet · editors you message from Marketplace show up here</Text>
           )}
         </View>
         {editorView ? (

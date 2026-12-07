@@ -47,6 +47,10 @@ export type Note = {
   spot_x?: number | null;
   spot_y?: number | null;
   created_at: string;
+  /** Not a column: made offline, waiting in the outbox (lib/offline-queue). */
+  pending?: boolean;
+  /** Not a column: the server refused it; tap to retry. */
+  failed?: boolean;
 };
 
 export type Activity = {

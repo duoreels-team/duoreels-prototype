@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BigButton, Chip } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { logActivity } from '@/lib/flow';
 import { AI_FAIL, aiCall } from '@/lib/ai';
@@ -46,7 +47,7 @@ export default function PostScreen() {
   const [busy, setBusy] = useState<'write' | 'translate' | null>(null);
   const [sending, setSending] = useState(false);
 
-  if (!p) return null;
+  if (!p) return <ProjectMissing />;
   const n = apps.length;
 
   const save = (fields: Record<string, unknown>) => update(id, fields);

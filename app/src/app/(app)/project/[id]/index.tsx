@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, IconButton, Tag } from '@/components/brand/bits';
+import { Avatar, IconButton, Tag } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { FrameNotes } from '@/components/review/frame-notes';
 import { DButton, DecisionBar, DrawSwatches, DrawToolBar, ToolBar, VoiceBar, type ToolKey } from '@/components/review/bars';
@@ -25,6 +25,7 @@ import { useInviteEditor } from '@/components/new-project/invite-editor';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { useDemo } from '@/components/review/use-demo';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { useIsDemo } from '@/lib/account';
 import { Color, Font } from '@/constants/brand';
 import { approve as saveApprove } from '@/lib/flow';
@@ -460,14 +461,7 @@ export default function ReviewScreen() {
   }, [mode, cur, data.notes, t]);
   const rangeBars = draftList.filter((d) => d.end_seconds).map((d) => ({ t: d.time_seconds, b: d.end_seconds! }));
 
-  if (!project) {
-    return (
-      <View style={[styles.screen, styles.centre]}>
-        <Text style={styles.meta}>This project isn&apos;t here anymore.</Text>
-        <BigButton label="Back to projects" tone="control" onPress={() => router.back()} style={{ marginTop: 16, alignSelf: 'stretch', marginHorizontal: 16 }} />
-      </View>
-    );
-  }
+  if (!project) return <ProjectMissing />;
 
   const ed = editorName(project);
   const edKey = project.editor_keys[0] ?? 'L';

@@ -5,6 +5,7 @@ import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { isOffline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 import { onUserChange } from '@/lib/reset-caches';
 
@@ -23,6 +24,8 @@ export class UploadError extends Error {
   constructor(
     message: string,
     public readonly tooBig = false,
+    /** The HTTP status, when the server answered (lib/errors reads it: 402, 413, 429…). */
+    public readonly status = 0,
   ) {
     super(message);
   }
@@ -37,9 +40,8 @@ export function safeFileName(name: string) {
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 /** "72 MB" */
 export const mbLabel = (bytes: number) => `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
-/** The line shown on a clip that's over the limit, with its real size. */
-export const tooBigLine = (bytes?: number | null) =>
-  bytes ? `${mbLabel(bytes)} · over the 50 MB limit · trim it or paste a link` : 'Over 50 MB · trim it or paste a link';
+/** The line shown on a file that's over the limit (checked before it starts going up). */
+export const tooBigLine = (_bytes?: number | null) => 'That file is over 50 MB · try a shorter clip';
 
 /** Files bigger than this go up in 6 MB pieces (resumable upload, as Supabase recommends). */
 const CHUNK = 6 * 1024 * 1024;
@@ -67,6 +69,7 @@ export function uploadWithProgress(opts: {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new UploadError('Not signed in');
+    if (isOffline()) throw new UploadError('Network error');
     if (cancelled) throw new UploadError('Cancelled');
 
     const size = Platform.OS === 'web' ? null : fileSize(opts.uri);
@@ -95,7 +98,7 @@ export function uploadWithProgress(opts: {
         } else {
           const tooBig = x.status === 413 || /maximum allowed size|too large|exceeded/i.test(x.responseText);
           console.warn('[upload] failed', x.status, x.responseText.slice(0, 200));
-          reject(new UploadError(tooBig ? tooBigLine(size) : x.responseText || `Upload failed (${x.status})`, tooBig));
+          reject(new UploadError(tooBig ? tooBigLine(size) : x.responseText || `Upload failed (${x.status})`, tooBig, x.status));
         }
       };
       x.onerror = () => reject(new UploadError('Network error'));
@@ -188,7 +191,7 @@ async function resumable(
   const loc = made.header('Location') ?? made.header('location');
   if (made.status !== 201 || !loc) {
     console.warn('[upload] resumable create failed', made.status, made.text.slice(0, 200));
-    throw new UploadError(made.text || `Upload failed (${made.status})`);
+    throw new UploadError(made.text || `Upload failed (${made.status})`, false, made.status);
   }
   const url = /^https?:/i.test(loc) ? loc : `${SUPABASE_URL}${loc.startsWith('/') ? '' : '/'}${loc}`;
 
@@ -215,6 +218,8 @@ async function resumable(
         tries = 0;
       } catch (e) {
         if (e instanceof UploadError && (e.tooBig || e.message === 'Cancelled')) throw e;
+        // Offline now: stop here, the outbox sends it again when the phone is back.
+        if (isOffline()) throw new UploadError('Network error');
         if (++tries > 3) {
           console.warn('[upload] resumable gave up', e instanceof Error ? e.message : e);
           throw e instanceof UploadError ? e : new UploadError('Network error');

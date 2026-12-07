@@ -99,7 +99,7 @@ function ClipListSheet({ onRemove }: { onRemove: (c: Clip) => void }) {
             <IconButton name="close" label="Remove" size={18} color={Color.text2} onPress={() => onRemove(c)} />
           </View>
         ))}
-        {!clips.length && <Text style={[styles.meta, { padding: 14 }]}>No clips yet.</Text>}
+        {!clips.length && <Text style={[styles.meta, { padding: 14 }]}>No clips yet · footage you add shows up here</Text>}
       </View>
       <View style={{ height: 12 }} />
     </View>

@@ -6,6 +6,7 @@ import { isoDay } from '@/lib/dates';
 import { isDemoMe, myId, person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
 import { addDays, type Note } from '@/lib/review';
+import { humanError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 type Result = { error: string | null };
@@ -13,8 +14,7 @@ type Result = { error: string | null };
 const dotDay = (iso: string | null) => (iso ? `${Number(iso.slice(5, 7))}.${Number(iso.slice(8, 10))}` : '');
 
 function friendly(e: { message?: string } | null | undefined): string {
-  if (!e) return "Couldn't save that. Try again.";
-  return /network|fetch/i.test(e.message ?? '') ? "Can't reach Duoreels. Check your connection." : "Couldn't save that. Try again.";
+  return humanError(e, 'Couldn’t save that · try again');
 }
 
 /**

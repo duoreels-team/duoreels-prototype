@@ -99,7 +99,7 @@ export function UseTemplateSheet({ list, onPick, onManage }: { list: Template[];
             </View>
           </Pressable>
         ))}
-        {list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>No templates yet.</Text>}
+        {list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>No templates yet · save a project as a template to reuse it</Text>}
       </View>
       <BigButton label={list.length ? 'Manage templates' : 'Make a template'} tone="control" onPress={onManage} style={{ marginTop: 14 }} />
     </View>

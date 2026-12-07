@@ -135,7 +135,7 @@ export default function CreditsScreen() {
           {uses === null ? (
             <Text style={[styles.meta, { padding: 14 }]}>Loading…</Text>
           ) : uses.length === 0 ? (
-            <Text style={[styles.meta, { padding: 14 }]}>Nothing yet. Your AI use shows up here.</Text>
+            <Text style={[styles.meta, { padding: 14 }]}>No AI use yet · what you spend credits on shows up here</Text>
           ) : (
             uses.map((u, i) => (
               <View key={u.id} style={[styles.row, i > 0 && styles.rowLine]}>

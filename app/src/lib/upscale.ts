@@ -8,10 +8,12 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
+import { handleSessionExpired, isNetworkError } from '@/lib/errors';
+import { isOffline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 
 export type UpscaleJob = { id: string; project_id: string; version_id: string; status: 'queued' | 'done' | 'failed'; output_path: string | null; created_at: string };
-export type UpscaleFail = 'signin' | 'credits' | 'busy' | 'setup' | 'bad' | 'long';
+export type UpscaleFail = 'signin' | 'credits' | 'busy' | 'setup' | 'bad' | 'long' | 'offline' | 'rate';
 
 export const UPSCALE_MAX_SECONDS = 180;
 
@@ -21,15 +23,18 @@ export function upscaleCost(seconds: number | null | undefined) {
 }
 
 export const UPSCALE_FAIL_TEXT: Record<UpscaleFail, string> = {
-  signin: 'Sign in again to use AI 4K',
+  signin: 'Please sign back in',
   credits: 'Not enough AI credits for 4K',
   busy: 'AI 4K is busy · try again later',
   setup: '4K isn’t switched on yet',
   bad: 'Only uploaded videos can go 4K',
   long: '4K works on videos up to 3 minutes',
+  offline: 'You’re offline · try 4K when you’re back',
+  rate: 'Too many tries · wait a minute',
 };
 
 async function call(body: Record<string, unknown>): Promise<{ job: UpscaleJob | null; fail?: UpscaleFail }> {
+  if (isOffline()) return { job: null, fail: 'offline' };
   try {
     const { data, error } = await supabase.functions.invoke<{ job: UpscaleJob | null }>('upscale-4k', { body });
     if (!error && data) return { job: data.job };
@@ -40,11 +45,15 @@ async function call(body: Record<string, unknown>): Promise<{ job: UpscaleJob | 
         b = (await error.context.json()) as { code?: UpscaleFail };
       } catch {}
       console.warn('[4k] failed', status, b?.code ?? '');
+      if (b?.code === 'signin' || status === 401) handleSessionExpired();
       if (b?.code && b.code in UPSCALE_FAIL_TEXT) return { job: null, fail: b.code };
       if (status === 404) return { job: null, fail: 'setup' };
-    }
+      if (status === 401) return { job: null, fail: 'signin' };
+      if (status === 429) return { job: null, fail: 'rate' };
+    } else if (isNetworkError(error)) return { job: null, fail: 'offline' };
   } catch (e) {
     console.warn('[4k] threw', e instanceof Error ? e.message : e);
+    if (isNetworkError(e)) return { job: null, fail: 'offline' };
   }
   return { job: null, fail: 'busy' };
 }

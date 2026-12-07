@@ -12,6 +12,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, SecButton } from '@/components/editor/ed-bits';
 import { ExtraRoundSheet, MoreTimeSheet, RefSheet, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space } from '@/constants/brand';
 import { usePaymentsEnabled } from '@/lib/payments';
 import { usd } from '@/lib/review';
@@ -42,13 +43,7 @@ export default function EdBrief() {
   const me = useCreatorName(id);
   const { openSheet } = useOverlay();
 
-  if (!p) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <PageTop title="Brief and terms" />
-      </View>
-    );
-  }
+  if (!p) return <ProjectMissing />;
 
   const key = p.project.cover_image?.startsWith('sample:') ? p.project.cover_image.slice(7) : '';
   // Sample briefs and reference pictures belong to the sample projects only.
@@ -76,7 +71,7 @@ export default function EdBrief() {
 
         <Text style={styles.lbl}>REFERENCES</Text>
         <View style={styles.grid}>
-          {refs.length === 0 && <Text style={edStyles.meta}>No references yet.</Text>}
+          {refs.length === 0 && <Text style={edStyles.meta}>No references yet · the creator’s pictures and links show up here</Text>}
           {refs.map((r, i) => (
             <Pressable key={`${r}${i}`} accessibilityRole="button" accessibilityLabel={`Reference ${i + 1}`} onPress={() => openSheet(<RefSheet source={SAMPLE_IMAGES[r]} projectId={id} />)} style={({ pressed }) => [styles.reel, pressed && { opacity: 0.85 }]}>
               <Image source={SAMPLE_IMAGES[r]} style={StyleSheet.absoluteFill} contentFit="cover" />

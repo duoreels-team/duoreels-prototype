@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
+import { WaitingToSend } from '@/components/brand/error-state';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { DButton, DecisionBar } from '@/components/review/bars';
 import { FocusRow, PinChooser } from '@/components/review/note-sheets';
@@ -31,6 +32,8 @@ import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
 import { saveFileToPhotos, SaveError } from '@/lib/download';
+import { humanError, isNetworkError } from '@/lib/errors';
+import { isOffline, onBackOnline } from '@/lib/net';
 import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
@@ -40,6 +43,7 @@ import { centsUsd, statusLabel, useProjectPayment } from '@/lib/payments';
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, setNoteDone, updateNotes, useReviewData, versionNumber, useWatchReview } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { MAX_UPLOAD_BYTES, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -77,7 +81,7 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
     return () => t.forEach(clearTimeout);
   }, []);
   const { openSheet, toast } = useOverlay();
-  if (!p) return null;
+  if (!p) return <ProjectMissing />;
   const v = p.current_version;
   const ed = p.editor_keys[0] ?? 'L';
   const notes = data.notes.filter((n) => n.by_key === 'M' && n.status === 'sent' && n.kind !== 'pin');
@@ -336,12 +340,31 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
   const [thumb, setThumb] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [task] = useState<UploadTask>(() => uploadWithProgress({ path: `${project.id}/versions/${Date.now()}-${safeFileName(file.name)}`, uri: file.uri, name: file.name, mimeType: file.mime, onProgress: setPct }));
+  // One path for every try, so a retry after a dropped connection can't upload it twice.
+  const [target] = useState(() => `${project.id}/versions/${Date.now()}-${safeFileName(file.name)}`);
+  const start = useCallback(() => uploadWithProgress({ path: target, uri: file.uri, name: file.name, mimeType: file.mime, onProgress: setPct }), [target, file.uri, file.name, file.mime]);
+  // Offline: wait (the card says so) and start by itself when the phone is back.
+  const [task, setTask] = useState<UploadTask | null>(() => (isOffline() ? null : start()));
+  const waiting = !task;
   const v = project.current_version + 1;
 
   useEffect(() => {
+    if (task) return;
+    return onBackOnline(() => {
+      setPct(0);
+      setTask(start());
+    });
+  }, [task, start]);
+
+  useEffect(() => {
+    if (!task) return;
     let live = true;
     task.done
+      .catch((e: UploadError) => {
+        // Already up from the try before the connection dropped.
+        if (/already exists|duplicate/i.test(e.message)) return target;
+        throw e;
+      })
       .then(async (p) => {
         if (!live) return;
         setPath(p);
@@ -357,15 +380,23 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
       .catch((e: UploadError) => {
         if (!live || e.message === 'Cancelled') return;
         console.warn('[version] upload failed', e.message);
-        toast(e.tooBig ? e.message : "Couldn't upload · check your connection");
+        // The connection dropped: keep the card open and carry on when it's back.
+        if (isOffline() || isNetworkError(e)) {
+          setTask(null);
+          return;
+        }
+        toast(e.tooBig ? e.message : humanError(e, 'Couldn’t upload · try again'), undefined, false);
         onCancel();
       });
-    const t = setTimeout(() => live && setText(changes), 1500);
     return () => {
       live = false;
-      clearTimeout(t);
     };
-  }, [task, file.uri, project.id, changes, onCancel, toast]);
+  }, [task, target, file.uri, project.id, onCancel, toast]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setText(changes), 1500);
+    return () => clearTimeout(t);
+  }, [changes]);
 
   async function send() {
     if (!path) return;
@@ -385,8 +416,13 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
       <View style={styles.overlay}>
         <Animated.View entering={ZoomIn.duration(400)} style={styles.ocard}>
           <Text style={styles.upnum}>{pct}%</Text>
-          <UploadBar percent={pct} uploading={pct < 100} />
-          <Text style={[styles.rowTitle, { fontSize: 16, textAlign: 'center', marginTop: 6 }]}>{pct < 100 ? `Uploading v${v}` : `v${v} is up`}</Text>
+          <UploadBar percent={pct} uploading={pct < 100 && !waiting} />
+          <Text style={[styles.rowTitle, { fontSize: 16, textAlign: 'center', marginTop: 6 }]}>{waiting ? `v${v} waiting to send` : pct < 100 ? `Uploading v${v}` : `v${v} is up`}</Text>
+          {waiting && (
+            <View style={{ alignSelf: 'center' }}>
+              <WaitingToSend />
+            </View>
+          )}
           <Text style={[styles.mono, { textAlign: 'center' }]} numberOfLines={1}>
             {file.name} · {fmt(file.seconds)}
             {file.size ? ` · ${Math.max(1, Math.round(file.size / 1e6))} MB` : ''}
@@ -407,7 +443,7 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              task.cancel();
+              task?.cancel();
               onCancel();
             }}
             hitSlop={10}>
@@ -453,13 +489,7 @@ export default function EditorProject() {
   const onTime = useCallback((x: number) => setT(x), []);
   const onEnd = useCallback(() => setClock((c) => ({ ...c, playing: false })), []);
 
-  if (!p) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <IconButton name="back" label="Back" onPress={() => router.back()} />
-      </View>
-    );
-  }
+  if (!p) return <ProjectMissing />;
 
   const v = p.current_version;
   const dur = Math.max(1, Number(cur?.duration_seconds) || p.duration_seconds || 30);

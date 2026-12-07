@@ -16,13 +16,14 @@ import { MAST, Masthead } from '@/components/brand/masthead';
 import { SearchBar } from '@/components/brand/search-bar';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/components/brand/icons';
+import { ErrorState } from '@/components/brand/error-state';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { LinkBox } from '@/components/editor/ed-bits';
 import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
 import { shortLink, WEB_BASE } from '@/lib/links';
-import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
+import { filterEditors, loadMarket, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useViewRole } from '@/providers/view-role';
@@ -136,10 +137,7 @@ function MarketplaceScreen() {
           {market.status === 'loading' ? (
             <ActivityIndicator color={Color.violet} style={{ marginTop: 40 }} />
           ) : market.status === 'error' ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Couldn&apos;t load editors</Text>
-              <Text style={styles.meta}>Check your connection and try again.</Text>
-            </View>
+            <ErrorState title="Couldn’t load editors" onRetry={() => loadMarket(true)} style={{ backgroundColor: 'transparent', paddingVertical: 40 }} />
           ) : market.editors.length === 0 ? (
             // Nobody has put up an editor page yet.
             <View style={styles.empty}>

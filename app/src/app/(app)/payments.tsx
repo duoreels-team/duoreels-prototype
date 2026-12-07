@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
+import { InlineError } from '@/components/brand/error-state';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space } from '@/constants/brand';
 import {
@@ -36,7 +37,7 @@ export default function PaymentsScreen() {
   const insets = useSafeAreaInsets();
   const editorView = useViewRole().role === 'editor';
   const on = usePaymentsEnabled();
-  const { rows, error } = useMyPayments();
+  const { rows, error, reload } = useMyPayments();
   const me = myId();
 
   // Mine from this side: what I paid (creator) or earned (editor view).
@@ -75,7 +76,7 @@ export default function PaymentsScreen() {
         {rows === null ? (
           <ActivityIndicator color={Color.violet} style={{ marginTop: 30 }} />
         ) : error && !list.length ? (
-          <Text style={styles.empty}>Couldn’t load payments. Pull down on Me and try again.</Text>
+          <InlineError text="Couldn’t load payments" onRetry={reload} style={{ marginTop: 18 }} />
         ) : !list.length ? (
           <Text style={styles.empty}>No payments yet · money you {editorView ? 'earn' : 'pay'} shows up here</Text>
         ) : (

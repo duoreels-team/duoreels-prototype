@@ -7,6 +7,8 @@ import { loadMarket } from '@/lib/market';
 import { isRealKey, rememberPerson, setMe } from '@/lib/people';
 import { fetchProjects, PROJECT_COLUMNS, type Project } from '@/lib/projects';
 import { fetchActivity, type Activity } from '@/lib/review';
+import { humanError } from '@/lib/errors';
+import { onBackOnline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -64,8 +66,7 @@ function loadError(error: { code?: string; message?: string }) {
     console.warn('[projects] database needs the newest migration in app/supabase');
     return "Couldn't load your projects. Try again.";
   }
-  if (/network|fetch/i.test(error.message ?? '')) return "Can't reach Duoreels. Check your connection.";
-  return "Couldn't load your projects. Try again.";
+  return humanError(error, 'Couldn’t load your projects · try again');
 }
 
 export function ProjectsProvider({ children }: PropsWithChildren) {
@@ -97,7 +98,8 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
       if (seeded.error || details.error) {
         setError(loadError((seeded.error ?? details.error)!));
-        setStatus('error');
+        // Already showing projects (a refresh while offline): keep them on screen.
+        setStatus((s) => (s === 'ready' ? s : 'error'));
         return;
       }
     }
@@ -106,7 +108,7 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
     const { data, error: fetchError } = await fetchProjects();
     if (fetchError) {
       setError(loadError(fetchError));
-      setStatus('error');
+      setStatus((s) => (s === 'ready' ? s : 'error'));
       return;
     }
     setProjects(data ?? []);
@@ -156,8 +158,11 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       await Promise.resolve();
       if (live) await reload();
     })();
+    // Back online: catch up on everything that changed meanwhile.
+    const offNet = onBackOnline(() => live && reload());
     return () => {
       live = false;
+      offNet();
     };
   }, [reload]);
 
@@ -235,7 +240,7 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
     const { error: saveError } = await supabase.from('projects').update(fields).eq('id', id);
     if (saveError) {
       setProjects((list) => list.map((p) => (p.id === id ? before : p)));
-      return /network|fetch/i.test(saveError.message) ? "Can't reach Duoreels. Check your connection." : "Couldn't save that. Try again.";
+      return humanError(saveError, 'Couldn’t save that · try again');
     }
     return null;
   }, []);

@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 
+import { humanError } from '@/lib/errors';
 import { supabase, type Profile } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -14,7 +15,7 @@ export function useSaveProfile() {
     async (fields: Partial<Profile>) => {
       if (!session) return "You're signed out.";
       const { error } = await supabase.from('profiles').update(fields).eq('id', session.user.id);
-      if (error) return /network|fetch/i.test(error.message) ? "Can't reach Duoreels. Check your connection." : "Couldn't save that. Try again.";
+      if (error) return humanError(error, 'Couldn’t save that · try again');
       await reloadProfile();
       return null;
     },

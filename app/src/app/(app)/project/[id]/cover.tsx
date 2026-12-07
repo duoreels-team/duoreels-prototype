@@ -19,6 +19,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Seg } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font } from '@/constants/brand';
 import { fmt, versionPicture, versionVideoUrl } from '@/lib/review';
 import { onUserChange } from '@/lib/reset-caches';
@@ -202,7 +203,7 @@ export default function CoverScreen() {
     }),
   )[0];
 
-  if (!p) return null;
+  if (!p) return <ProjectMissing />;
   const preview = dragX !== null ? nearest(dragX) : null;
   const shown: ImageSource | null = preview ? { uri: preview } : frame ? { uri: frame } : pic;
   const tShown = (dragX ?? x) * dur;

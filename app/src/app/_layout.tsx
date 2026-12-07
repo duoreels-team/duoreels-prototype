@@ -7,16 +7,28 @@ import { GeistMono_500Medium } from '@expo-google-fonts/geist-mono/500Medium';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { OfflineBanner } from '@/components/brand/offline-banner';
 import { MainButton } from '@/components/brand/ui';
+import { AppErrorBoundary, RouteErrorScreen } from '@/components/error-boundary';
 import { TermsGate } from '@/components/legal/terms-gate';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { completeWebOAuth } from '@/lib/social-auth';
+import { useOnline } from '@/lib/net';
 import { captureWebOpen } from '@/lib/web-open';
+import { startOfflineQueue } from '@/lib/offline-senders';
+
+// Never a red or blank screen: a crash in the root layout shows "Something went wrong" (Expo Router),
+// and so does a crash in any one screen, without taking the rest of the app down.
+export const ErrorBoundary = RouteErrorScreen;
+export const unstable_settings = { screenErrorBoundary: RouteErrorScreen };
+
+// Notes, messages and uploads made offline go up when the phone is back online (and on start).
+startOfflineQueue();
 
 // Web: remember "?open=…" before the sign-in redirect drops it.
 captureWebOpen();
@@ -40,7 +52,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AuthProvider>
-          <RootNavigator ready={fontsLoaded || !!fontError} />
+          <AppErrorBoundary>
+            <RootNavigator ready={fontsLoaded || !!fontError} />
+          </AppErrorBoundary>
+          {/* On every screen, signed in or out. */}
+          <OfflineBanner />
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -104,9 +120,23 @@ function LoadingScreen() {
 }
 
 function ProfileErrorScreen({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
+  const online = useOnline();
+  const retry = useRef(onRetry);
+  useEffect(() => {
+    retry.current = onRetry;
+  });
+  const wasOffline = useRef(!online);
+  // Back online: try again by itself.
+  useEffect(() => {
+    if (!online) wasOffline.current = true;
+    else if (wasOffline.current) {
+      wasOffline.current = false;
+      retry.current();
+    }
+  }, [online]);
   return (
     <View style={styles.centre}>
-      <Text style={styles.message}>Couldn&apos;t load your profile. Check your connection.</Text>
+      <Text style={styles.message}>{online ? 'Couldn’t load your profile · try again' : 'You’re offline · your profile loads when you’re back'}</Text>
       <View style={styles.actions}>
         <MainButton label="Try again" onPress={onRetry} />
         <Pressable accessibilityRole="button" onPress={onSignOut} hitSlop={12} style={styles.signOut}>

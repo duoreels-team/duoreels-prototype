@@ -8,6 +8,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { onUserChange } from '@/lib/reset-caches';
+import { humanError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 
 export type EdPlan = 'free' | 'vip' | 'svip';
@@ -151,21 +152,21 @@ export function setEd(change: Partial<EdState> | ((s: EdState) => Partial<EdStat
   const row = toRow(state, diff);
   const mine = gen;
   saving = saving.then(async () => {
-    let problem: string | null = null;
+    let problem: unknown = null;
     try {
       const { data } = await supabase.auth.getSession();
       const uid = data.session?.user.id;
       if (!uid || mine !== gen) return;
       const { error } = await supabase.from('editor_pages').upsert({ owner_id: uid, ...row });
-      if (error) problem = error.message;
+      if (error) problem = error;
     } catch (e) {
-      problem = String((e as Error)?.message ?? e);
+      problem = e;
     }
     if (problem && mine === gen) {
       console.warn('[editor page] save failed:', problem);
       state = { ...before, status: state.status };
       emit();
-      onError?.(/network|fetch/i.test(problem) ? "Can't reach Duoreels · not saved" : 'Couldn’t save that · try again');
+      onError?.(humanError(problem, 'Couldn’t save that · try again'));
     }
   });
 }

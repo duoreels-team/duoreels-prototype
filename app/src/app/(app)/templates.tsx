@@ -4,17 +4,19 @@
  */
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
+import { InlineError } from '@/components/brand/error-state';
 import { PageTop } from '@/components/brand/top-bar';
 import { TemplateSheet } from '@/components/templates/template-sheet';
 import { Color, Font, Space } from '@/constants/brand';
 import { deleteTemplate, fetchTemplates, saveTemplate, type Template } from '@/lib/templates';
+import { humanError } from '@/lib/errors';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export default function TemplatesScreen() {
@@ -45,7 +47,7 @@ export default function TemplatesScreen() {
     setList((l) => (l ?? []).filter((x) => x.id !== t.id));
     const { error: err } = await deleteTemplate(t.id);
     if (err) {
-      toast("Couldn't delete · check your connection");
+      toast(humanError(err, 'Couldn’t delete · try again'), undefined, false);
       load();
       return;
     }
@@ -75,7 +77,8 @@ export default function TemplatesScreen() {
       <PageTop title="Brief templates" sub={list ? `${list.length} saved` : 'Loading…'} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <Text style={[styles.meta, { marginTop: 4, marginBottom: 14 }]}>Start a new project from a template so every editor gets the same brief. Swipe left to delete one.</Text>
-        {error && <Text style={[styles.meta, { marginBottom: 10 }]}>Couldn&apos;t load templates. Check your connection, then come back.</Text>}
+        {list === null && !error && <ActivityIndicator color={Color.violet} style={{ marginTop: 30 }} />}
+        {error && <InlineError text="Couldn’t load templates" onRetry={load} style={{ paddingHorizontal: 0, marginBottom: 6 }} />}
         {list && list.length === 0 && !error && (
           <View style={styles.empty}>
             <Icon name="doc" size={32} color={Color.meta} />

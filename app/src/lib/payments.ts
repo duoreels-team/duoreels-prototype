@@ -14,6 +14,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { handleSessionExpired } from '@/lib/errors';
+import { isOffline, onBackOnline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -69,7 +71,7 @@ export function usePaymentsEnabled() {
 export type PayFail = 'signin' | 'off' | 'setup' | 'bad' | 'free' | 'noeditor' | 'paid' | 'same' | 'none' | 'notdone' | 'failed' | 'network';
 
 export const PAY_FAIL_TEXT: Record<PayFail, string> = {
-  signin: 'Sign in again to pay',
+  signin: 'Please sign back in',
   off: 'Payments aren’t open yet',
   setup: 'Payments aren’t set up yet · try later',
   bad: 'Something’s off with this project · try again',
@@ -80,10 +82,11 @@ export const PAY_FAIL_TEXT: Record<PayFail, string> = {
   none: 'Nothing to change here',
   notdone: 'Approve the final first',
   failed: 'Stripe didn’t answer · try again',
-  network: 'Can’t reach Duoreels. Check your connection.',
+  network: 'You’re offline · try again when you’re back',
 };
 
 async function call<T>(name: string, body: Record<string, unknown>): Promise<{ data: T | null; fail?: PayFail }> {
+  if (isOffline()) return { data: null, fail: 'network' };
   try {
     const { data, error } = await supabase.functions.invoke<T>(name, { body });
     if (!error && data) return { data };
@@ -93,8 +96,10 @@ async function call<T>(name: string, body: Record<string, unknown>): Promise<{ d
         b = (await error.context.json()) as { code?: PayFail };
       } catch {}
       console.warn(`[${name}] failed`, error.context?.status, b?.code ?? '');
+      if (b?.code === 'signin' || error.context?.status === 401) handleSessionExpired();
       if (b?.code && b.code in PAY_FAIL_TEXT) return { data: null, fail: b.code };
       if (error.context?.status === 404) return { data: null, fail: 'setup' };
+      if (error.context?.status === 401) return { data: null, fail: 'signin' };
       return { data: null, fail: 'failed' };
     }
     return { data: null, fail: 'network' };
@@ -258,10 +263,12 @@ export function useMyPayments() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, run)
       .subscribe();
     const app = AppState.addEventListener('change', (s) => s === 'active' && run());
+    const offNet = onBackOnline(run);
     return () => {
       live = false;
       supabase.removeChannel(ch);
       app.remove();
+      offNet();
     };
   }, []);
   return { rows, error, reload: load };

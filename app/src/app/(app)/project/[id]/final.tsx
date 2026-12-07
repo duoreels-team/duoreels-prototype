@@ -16,6 +16,7 @@ import { Avatar, BigButton, IconButton, Seg, Tag } from '@/components/brand/bits
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space } from '@/constants/brand';
 import { webLink } from '@/lib/links';
 import { planOf } from '@/lib/me';
@@ -61,7 +62,7 @@ export default function FinalScreen() {
     versionVideoUrl(cur).then(setUrl);
   }, [cur]);
 
-  if (!p) return null;
+  if (!p) return <ProjectMissing />;
   const m = money(p);
 
   const svip = planOf(profile) === 'svip';

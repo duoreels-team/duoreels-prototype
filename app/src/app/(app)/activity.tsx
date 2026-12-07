@@ -13,6 +13,7 @@ import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Seg } from '@/components/brand/bits';
+import { InlineError } from '@/components/brand/error-state';
 import { Icon } from '@/components/brand/icons';
 import { SearchBar } from '@/components/brand/search-bar';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -41,7 +42,7 @@ export default function MessagesScreen() {
   const { activity, projects, reloadActivity } = useProjects();
   const editorView = useViewRole().role === 'editor';
   // Editor view: real creators who messaged you (018); creator view: editors you reached out to.
-  const { loading, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const { loading, error: chatsFailed, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
   const refresh = usePullRefresh(() => Promise.all([reloadActivity(), reloadChats()]));
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [q, setQ] = useState('');
@@ -115,11 +116,15 @@ export default function MessagesScreen() {
                 </>
               ) : loading ? (
                 <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+              ) : chatsFailed ? (
+                <InlineError text="Couldn’t load your chats" onRetry={reloadChats} />
               ) : (
-                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet · creators who invite you show up here'}</Text>
+                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread · you’re all caught up' : needle ? 'No chats match · try another name' : 'No chats yet · creators who invite you show up here'}</Text>
               )
             ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+            ) : chatsFailed && !list.length ? (
+              <InlineError text="Couldn’t load your chats" onRetry={reloadChats} />
             ) : list.length ? (
               list.map((c, i) => (
                 <Animated.View key={c.k} entering={slideIn(i)}>
@@ -127,7 +132,7 @@ export default function MessagesScreen() {
                 </Animated.View>
               ))
             ) : (
-              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet · message an editor from Marketplace'}</Text>
+              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread · you’re all caught up' : needle ? 'No chats match · try another name' : 'No chats yet · message an editor from Marketplace'}</Text>
             )}
           </View>
 

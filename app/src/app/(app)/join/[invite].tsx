@@ -17,6 +17,7 @@ import { usePaymentsEnabled } from '@/lib/payments';
 import { addDays, cents, editorFull, usd } from '@/lib/review';
 import { firstCutLabel } from '@/lib/dates';
 import { sendDm } from '@/lib/dms';
+import { humanError } from '@/lib/errors';
 import { weekday } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -128,7 +129,7 @@ export default function JoinScreen() {
       const { error } = await supabase.rpc('accept_invite', { invite_id: inviteId });
       if (error) {
         setBusy(false);
-        toast(/not found/i.test(error.message) ? 'This invite was for another email' : "Couldn't accept · check your connection", undefined, false);
+        toast(/not found/i.test(error.message) ? 'This invite was for another email' : humanError(error, 'Couldn’t accept · try again'), undefined, false);
         return;
       }
       await reload();
@@ -218,7 +219,7 @@ export default function JoinScreen() {
                         const to = remote!.creator.id!;
                         const { error } = await sendDm(to, `${p.name}: ${body}`);
                         if (error) {
-                          toast(/slow down/i.test(error.message) ? 'Slow down · try again in a minute' : "Couldn't send · check your connection", undefined, false);
+                          toast(humanError(error, 'Couldn’t send · try again'), undefined, false);
                           return;
                         }
                         closeSheet();

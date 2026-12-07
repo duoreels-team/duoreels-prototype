@@ -5,7 +5,10 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { isNetworkError } from '@/lib/errors';
 import { onLive } from '@/lib/live';
+import { isOffline } from '@/lib/net';
+import { enqueue, getQueued, isQueued, newId, patchQueued, removeQueued, retryQueued, type NoteItem } from '@/lib/offline-queue';
 import { fetchReview, type Note, type Version } from '@/lib/review';
 import { onUserChange } from '@/lib/reset-caches';
 import { supabase } from '@/lib/supabase';
@@ -46,7 +49,41 @@ export async function loadReview(id: string) {
     set(id, { ...getReview(id), status: getReview(id).versions.length ? 'ready' : 'error' });
     return;
   }
-  set(id, { status: 'ready', versions: res.versions ?? [], notes: res.notes ?? [] });
+  const notes = res.notes ?? [];
+  set(id, { status: 'ready', versions: res.versions ?? [], notes: withQueued(id, notes) });
+}
+
+/** Notes made offline that are still in the outbox stay on screen after a reload. */
+function withQueued(projectId: string, notes: Note[]) {
+  const have = new Set(notes.map((n) => n.id));
+  const waiting = getQueued()
+    .filter((q): q is NoteItem => q.kind === 'note' && q.projectId === projectId && !have.has(q.id))
+    .map((q) => localNote(q.row, q.created_at, q.failed));
+  return waiting.length ? [...notes, ...waiting].sort((a, b) => a.time_seconds - b.time_seconds) : notes;
+}
+
+function localNote(row: Record<string, unknown>, created_at: string, failed?: boolean): Note {
+  const n = {
+    end_seconds: null,
+    status: 'draft',
+    done: false,
+    by_key: 'M',
+    kind: 'text',
+    drawing_svg: null,
+    drawing_path: null,
+    audio_path: null,
+    image_path: null,
+    link_url: null,
+    reply_text: null,
+    reply_by_key: null,
+    spot_x: null,
+    spot_y: null,
+    ...row,
+    created_at,
+    pending: true,
+    failed: !!failed,
+  } as unknown as Note;
+  return { ...n, time_seconds: Number(n.time_seconds), end_seconds: n.end_seconds == null ? null : Number(n.end_seconds) };
 }
 
 /* ---------- live (020): the other phone's new versions, notes and ticks ---------- */
@@ -100,24 +137,91 @@ export function useWatchReview(projectId: string | undefined) {
 const NOTE_COLS =
   'id, version_id, time_seconds, end_seconds, body, kind, status, done, by_key, drawing_svg, drawing_path, audio_path, image_path, link_url, reply_text, reply_by_key, created_at';
 
+/**
+ * Save a note. It gets its id here (so a retry can't make two). Offline, or when the connection
+ * drops on the way, it shows at once with "Waiting to send" and goes up when you're back.
+ * Returns null only when the server refused it.
+ */
 export async function addNote(projectId: string, fields: Partial<Note> & { version_id: string; time_seconds: number; body: string }) {
-  const { data: user } = await supabase.auth.getUser();
-  const row = { author_id: user.user?.id, status: 'draft', by_key: 'M', kind: 'text', ...fields };
-  let { data, error } = await supabase.from('notes').insert(row).select(NOTE_COLS).single<Note>();
-  // 012 not run yet: save the note without the tap spot.
-  if (error && ('spot_x' in fields || 'spot_y' in fields)) {
-    const { spot_x: _x, spot_y: _y, ...rest } = row as typeof row & { spot_x?: number; spot_y?: number };
-    ({ data, error } = await supabase.from('notes').insert(rest).select(NOTE_COLS).single<Note>());
+  // getSession reads the phone's copy (works offline); getUser would ask the server.
+  const { data: s } = await supabase.auth.getSession();
+  const uid = s.session?.user.id;
+  const row: Record<string, unknown> = { id: newId(), author_id: uid, status: 'draft', by_key: 'M', kind: 'text', ...fields };
+  if (!isOffline()) {
+    const res = await insertNote(row);
+    if (res.note) {
+      const note = { ...res.note, spot_x: fields.spot_x ?? null, spot_y: fields.spot_y ?? null };
+      const cur = getReview(projectId);
+      set(projectId, { ...cur, notes: [...cur.notes.filter((n) => n.id !== note.id), note].sort((a, b) => a.time_seconds - b.time_seconds) });
+      return note;
+    }
+    if (!res.network || !uid) return null;
   }
-  if (error || !data) return null;
-  data = { ...data, spot_x: fields.spot_x ?? null, spot_y: fields.spot_y ?? null };
-  const note = { ...data, time_seconds: Number(data.time_seconds), end_seconds: data.end_seconds === null ? null : Number(data.end_seconds) };
+  if (!uid) return null;
+  // Offline: keep it in the outbox and show it now.
+  const created_at = new Date().toISOString();
+  enqueue({ kind: 'note', id: row.id as string, uid, projectId, row, created_at });
+  const note = localNote(row, created_at);
   const cur = getReview(projectId);
   set(projectId, { ...cur, notes: [...cur.notes, note].sort((a, b) => a.time_seconds - b.time_seconds) });
   return note;
 }
 
+/** Insert one note row (with its own id). A second insert of the same id counts as sent. */
+export async function insertNote(row: Record<string, unknown>): Promise<{ note: Note | null; network: boolean }> {
+  let { data, error } = await supabase.from('notes').insert(row).select(NOTE_COLS).single<Note>();
+  // 012 not run yet: save the note without the tap spot.
+  if (error && error.code !== '23505' && !isNetworkError(error) && ('spot_x' in row || 'spot_y' in row)) {
+    const { spot_x: _x, spot_y: _y, ...rest } = row;
+    ({ data, error } = await supabase.from('notes').insert(rest).select(NOTE_COLS).single<Note>());
+  }
+  if (error?.code === '23505') {
+    // Already there (an earlier try got through): read it back.
+    ({ data, error } = await supabase.from('notes').select(NOTE_COLS).eq('id', row.id as string).single<Note>());
+  }
+  if (error || !data) return { note: null, network: isNetworkError(error) || isOffline() };
+  const note = { ...data, time_seconds: Number(data.time_seconds), end_seconds: data.end_seconds === null ? null : Number(data.end_seconds) };
+  return { note, network: false };
+}
+
+/** The outbox sent this note: it's a normal note now. */
+export function noteSent(projectId: string, note: Note) {
+  const cur = getReview(projectId);
+  if (!cur.notes.some((n) => n.id === note.id)) return;
+  const local = cur.notes.find((n) => n.id === note.id)!;
+  // Changed on this phone while it was going up (sent, ticked, edited): keep that, and save it too.
+  const later: Partial<Note> = {};
+  for (const k of ['status', 'done', 'body', 'reply_text', 'reply_by_key'] as const) if (local[k] !== note[k]) (later as Record<string, unknown>)[k] = local[k];
+  patchNote(projectId, note.id, { ...note, ...later, spot_x: local.spot_x ?? null, spot_y: local.spot_y ?? null, pending: false, failed: false });
+  if (Object.keys(later).length) supabase.from('notes').update(later).eq('id', note.id).then(() => undefined);
+}
+
+/** The server refused a queued note: show "Couldn't send · tap to retry". */
+export function noteFailed(projectId: string, id: string) {
+  patchNote(projectId, id, { failed: true });
+}
+
+/** "Couldn't send · tap to retry" on a note. */
+export function retryNote(projectId: string, id: string) {
+  patchNote(projectId, id, { failed: false });
+  retryQueued(id);
+}
+
+/** Change a note that's still in the outbox (it goes up with the change). */
+function patchQueuedNote(projectId: string, id: string, fields: Partial<Note>) {
+  const q = getQueued().find((x): x is NoteItem => x.kind === 'note' && x.id === id);
+  if (!q) return false;
+  const { pending: _p, failed: _f, ...cols } = fields;
+  patchQueued(id, { row: { ...q.row, ...cols } } as Partial<NoteItem>);
+  patchNote(projectId, id, cols);
+  return true;
+}
+
 export async function updateNotes(projectId: string, ids: string[], fields: Partial<Note>) {
+  // Notes still in the outbox take the change with them.
+  const queued = ids.filter((i) => patchQueuedNote(projectId, i, fields));
+  ids = ids.filter((i) => !queued.includes(i));
+  if (!ids.length) return true;
   const cur = getReview(projectId);
   const before = cur.notes;
   set(projectId, { ...cur, notes: cur.notes.map((n) => (ids.includes(n.id) ? { ...n, ...fields } : n)) });
@@ -143,6 +247,7 @@ function patchNote(projectId: string, id: string, fields: Partial<Note>) {
 export async function setNoteDone(projectId: string, id: string, done: boolean, extra: Partial<Note> = {}) {
   const before = getReview(projectId).notes.find((n) => n.id === id);
   if (!before) return false;
+  if (patchQueuedNote(projectId, id, { ...extra, done })) return true;
   const old: Partial<Note> = { done: before.done };
   (Object.keys(extra) as (keyof Note)[]).forEach((k) => ((old as Record<string, unknown>)[k] = before[k]));
   patchNote(projectId, id, { ...extra, done });
@@ -169,7 +274,8 @@ export function deleteNoteLater(projectId: string, id: string, delayMs = 3200) {
   const note = cur.notes.find((n) => n.id === id);
   set(projectId, { ...cur, notes: cur.notes.filter((n) => n.id !== id) });
   const timer = setTimeout(() => {
-    supabase.from('notes').delete().eq('id', id);
+    if (isQueued(id)) removeQueued(id);
+    else supabase.from('notes').delete().eq('id', id);
   }, delayMs);
   return () => {
     clearTimeout(timer);

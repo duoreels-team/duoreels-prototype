@@ -111,7 +111,7 @@ function TodoList({ projectId, versionId, notes, all, onTick, onSeek }: Props) {
           <Text style={styles.retryText}>Couldn’t make the list · Try again</Text>
         </Pressable>
       )}
-      {state === 'ready' && !shown.length && <Text style={styles.metaLine}>Nothing to do yet.</Text>}
+      {state === 'ready' && !shown.length && <Text style={styles.metaLine}>Nothing to do yet · the creator’s notes turn into tasks here</Text>}
       {state === 'ready' &&
         shown.map(({ it, ids, done }) => (
           <View key={ids.join()} style={[styles.row, done && { opacity: 0.35 }]}>

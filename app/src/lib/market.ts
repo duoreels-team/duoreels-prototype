@@ -4,6 +4,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { onBackOnline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 import { rememberPerson } from '@/lib/people';
 import { onUserChange } from '@/lib/reset-caches';
@@ -117,6 +118,11 @@ export function loadMarket(force = false) {
   })();
   return loading;
 }
+
+// Back online after a failed load: load again by itself.
+onBackOnline(() => {
+  if (state.status === 'error') loadMarket(true);
+});
 
 export function useMarket() {
   const snap = useSyncExternalStore(

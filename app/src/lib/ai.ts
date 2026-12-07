@@ -4,18 +4,22 @@
  */
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import { handleSessionExpired, isNetworkError } from '@/lib/errors';
+import { isOffline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 
-export type AiFail = 'signin' | 'credits' | 'busy' | 'setup' | 'bad';
+export type AiFail = 'signin' | 'credits' | 'busy' | 'setup' | 'bad' | 'offline' | 'rate';
 export type AiMode = 'caption' | 'translate' | 'tidy' | 'todo' | 'brief';
 
 /** The toast for each failure. */
 export const AI_FAIL: Record<AiFail, string> = {
-  signin: 'Sign in again to use AI',
+  signin: 'Please sign back in',
   credits: 'No AI credits left · get more in Me',
   busy: 'AI is busy · try again',
   setup: "AI isn't set up yet · deploy the write function",
   bad: 'AI is busy · try again',
+  offline: 'You’re offline · AI works when you’re back',
+  rate: 'Too many tries · wait a minute',
 };
 
 /**
@@ -24,6 +28,12 @@ export const AI_FAIL: Record<AiFail, string> = {
  * server. The real error goes to the console (Metro / Expo Go logs) as "[ai] …".
  */
 export async function aiCall<T>(mode: AiMode, body: Record<string, unknown>): Promise<{ data: T; fail?: undefined } | { data?: undefined; fail: AiFail }> {
+  if (isOffline()) return { fail: 'offline' };
+  const fail = (f: AiFail) => {
+    // Session gone: back to Sign in.
+    if (f === 'signin') handleSessionExpired();
+    return { fail: f } as const;
+  };
   try {
     const { data, error } = await supabase.functions.invoke<T>('write', { body: { mode, ...body } });
     if (!error && data && typeof data === 'object') return { data };
@@ -36,17 +46,20 @@ export async function aiCall<T>(mode: AiMode, body: Record<string, unknown>): Pr
         /* not JSON */
       }
       console.warn(`[ai] ${mode} failed`, status, b?.code ?? '', b?.error ?? '');
-      if (b?.code && b.code in AI_FAIL) return { fail: b.code };
+      if (b?.code && b.code in AI_FAIL) return fail(b.code);
       // 404: the function isn't deployed
-      if (status === 404) return { fail: 'setup' };
-      if (status === 401) return { fail: 'signin' };
-      return { fail: 'busy' };
+      if (status === 404) return fail('setup');
+      if (status === 401) return fail('signin');
+      if (status === 429) return fail('rate');
+      return fail('busy');
     }
     console.warn(`[ai] ${mode} failed`, error?.name ?? '', error?.message ?? 'empty answer');
+    if (isNetworkError(error)) return fail('offline');
   } catch (e) {
     console.warn(`[ai] ${mode} threw`, e instanceof Error ? e.message : e);
+    if (isNetworkError(e)) return fail('offline');
   }
-  return { fail: 'busy' };
+  return fail('busy');
 }
 
 /* ---------- AI to-do list ---------- */

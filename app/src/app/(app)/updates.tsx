@@ -77,7 +77,7 @@ export default function UpdatesScreen() {
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         {editorView ? (
           <View style={styles.list}>
-            {!demo && <Text style={styles.empty}>Nothing new on your projects.</Text>}
+            {!demo && <Text style={styles.empty}>No updates yet · uploads, notes and approvals show up here</Text>}
             {(demo ? ED_ACTIVITY : []).map((a, i) => (
               <Pressable key={i} accessibilityRole="button" onPress={() => edGo(a)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: '#26262A' }]}>
                 <Avatar k={a.by} size={36} />

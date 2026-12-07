@@ -11,12 +11,17 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InlineError, WaitingToSend } from '@/components/brand/error-state';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, themed } from '@/constants/brand';
 import { edFullName } from '@/lib/ed-inbox';
 import { ED_INBOX, ED_REPLY, ED_THREAD, setEd } from '@/lib/ed-state';
-import { loadDm, markDmRead, onDm, sendDm, dmToMessage } from '@/lib/dms';
+import { loadDm, markDmRead, onDm, sendDm, dmToMessage, type DmRow } from '@/lib/dms';
+import { humanError, isNetworkError } from '@/lib/errors';
+import { isOffline, onBackOnline } from '@/lib/net';
+import { enqueue, newId, onQueueDone, retryQueued, useQueue, type DmItem } from '@/lib/offline-queue';
+import { useAuth } from '@/providers/auth-provider';
 import { useMarket } from '@/lib/market';
 import { isRealKey, person } from '@/lib/people';
 import { useIsDemo } from '@/lib/account';
@@ -49,17 +54,42 @@ export default function ThreadScreen() {
   const [, setNameTick] = useState(0);
   const replyTime = useMarket().editors.find((e) => e.key === k)?.real?.replyTime;
   const [text, setText] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
+  const uid = useAuth().session?.user.id;
+  const retryLoad = useRef<() => void>(() => undefined);
+  // Messages written offline: shown at once with "Waiting to send", sent when you're back.
+  const queue = useQueue();
+  const waiting = queue.filter((q): q is DmItem => q.kind === 'dm' && q.to === k && !msgs.some((m) => m.id === q.id));
+
+  // The outbox sent one: it's a normal message now.
+  useEffect(
+    () =>
+      onQueueDone((item, data) => {
+        if (item.kind !== 'dm' || item.to !== k || !data) return;
+        const row = data as DmRow;
+        setMsgs((m) => (m.some((x) => x.id === row.id) ? m : [...m, dmToMessage({ ...row, from_me: true }, k)]));
+      }),
+    [k],
+  );
 
   useEffect(() => {
     if (!real) return;
     let live = true;
-    loadDm(k).then((list) => {
-      if (!live || !list) return;
-      setMsgs(list);
-      setNameTick((n) => n + 1);
-      markDmRead(k);
-    });
+    const load = () =>
+      loadDm(k)
+        .then((list) => {
+          if (!live) return;
+          setLoadFailed(false);
+          if (!list) return;
+          setMsgs(list);
+          setNameTick((n) => n + 1);
+          markDmRead(k);
+        })
+        .catch(() => live && setLoadFailed(true));
+    load();
+    retryLoad.current = load;
+    const offNet = onBackOnline(load);
     // New messages arrive live; a message from them is read because you're looking at it.
     const off = onDm((row) => {
       if (row.sender_id !== k && row.recipient_id !== k) return;
@@ -70,6 +100,7 @@ export default function ThreadScreen() {
     return () => {
       live = false;
       off();
+      offNet();
     };
   }, [k, real]);
 
@@ -92,10 +123,21 @@ export default function ThreadScreen() {
     if (!v) return;
     setText('');
     if (real) {
-      const { row, error } = await sendDm(k, v);
+      // Its id is made here, so a retry can never send it twice.
+      const id = newId();
+      const queueIt = () => uid && enqueue({ kind: 'dm', id, uid, to: k, body: v, created_at: new Date().toISOString() });
+      if (isOffline() && uid) {
+        queueIt();
+        return;
+      }
+      const { row, error } = await sendDm(k, v, id);
       if (error || !row) {
+        if (uid && (isOffline() || isNetworkError(error))) {
+          queueIt();
+          return;
+        }
         setText(v);
-        toast(/yet/.test(error?.message ?? '') ? `${person(k).name} isn't taking messages right now` : /slow down/i.test(error?.message ?? '') ? 'Slow down · try again in a minute' : "Couldn't send · check your connection");
+        toast(/yet/.test(error?.message ?? '') ? `${person(k).name} isn't taking messages right now` : humanError(error, 'Couldn’t send · try again'), undefined, false);
         return;
       }
       setMsgs((m) => (m.some((x) => x.id === row.id) ? m : [...m, dmToMessage({ ...row, from_me: true }, k)]));
@@ -110,7 +152,7 @@ export default function ThreadScreen() {
     const { data, error } = await supabase.from('messages').insert({ editor_key: k, from_me: true, body: v }).select('id, editor_key, from_me, body, created_at').single();
     if (error || !data) {
       setText(v);
-      toast("Couldn't send · check your connection");
+      toast(humanError(error, 'Couldn’t send · try again'), undefined, false);
       return;
     }
     setMsgs((m) => [...m, data as Message]);
@@ -127,12 +169,22 @@ export default function ThreadScreen() {
       <PageTop title={real || !editorView ? editorFull(k) : edFullName(k)} sub={real ? replyTime || 'On Duoreels' : 'Usually replies in 1–2 h'} subAvatar={k} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+          {real && loadFailed && !msgs.length && <InlineError text="Couldn’t load this chat" onRetry={() => retryLoad.current()} />}
+          {real && !loadFailed && !msgs.length && !waiting.length && <Text style={styles.empty}>No messages yet · say hi to {person(k).name}</Text>}
           {msgs.map((m) => (
             <View key={m.id} style={{ gap: 2 }}>
               <Animated.View entering={ZoomIn.duration(350)} style={[styles.bubble, m.from_me ? styles.me : styles.them]}>
                 <Text style={[styles.bubbleText, m.from_me && { color: Color.black }]}>{m.body}</Text>
               </Animated.View>
               {!m.from_me && !real && (editorView ? m.body === ED_REPLY && m.id.startsWith('ed-re-') : m.body === AUTO_REPLY) && <Text style={styles.demo}>Demo reply</Text>}
+            </View>
+          ))}
+          {waiting.map((q) => (
+            <View key={q.id} style={{ gap: 4 }}>
+              <Animated.View entering={ZoomIn.duration(350)} style={[styles.bubble, styles.me, styles.queued]}>
+                <Text style={[styles.bubbleText, { color: Color.black }]}>{q.body}</Text>
+              </Animated.View>
+              <WaitingToSend align="right" failed={q.failed} onRetry={() => retryQueued(q.id)} />
             </View>
           ))}
         </ScrollView>
@@ -163,6 +215,8 @@ const styles = themed(() => StyleSheet.create({
   bubble: { maxWidth: '78%', paddingVertical: 10, paddingHorizontal: 13, borderRadius: 16 },
   me: { alignSelf: 'flex-end', backgroundColor: Color.violet, borderBottomRightRadius: 5 },
   them: { alignSelf: 'flex-start', backgroundColor: Color.surface, borderBottomLeftRadius: 5 },
+  queued: { opacity: 0.6 },
+  empty: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },
   demo: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.meta, marginLeft: 4 },
   bubbleText: { fontFamily: Font.regular, fontSize: 15, lineHeight: 21, color: Color.white },
   form: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingTop: 10, paddingHorizontal: 12 },

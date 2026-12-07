@@ -20,6 +20,7 @@ import { reelSource, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
 import { getEd, setEd, useEd, type Package } from '@/lib/ed-state';
+import { humanError } from '@/lib/errors';
 import { changeMyPhoto } from '@/lib/my-photo';
 import { pickReel, removeReelCover } from '@/lib/my-reels';
 import { parseMoney, usd } from '@/lib/review';
@@ -63,7 +64,9 @@ export default function EdPageScreen() {
         toast('Reel added from Photos');
       }
     } catch (e) {
-      failed((e as Error).message);
+      // pickReel's own lines are already friendly; anything else gets the plain one.
+      const m = e instanceof Error ? e.message : '';
+      failed(/^(Couldn’t|That video)/.test(m) ? m : humanError(e));
     } finally {
       setAdding(false);
     }

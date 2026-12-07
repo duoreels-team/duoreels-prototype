@@ -5,7 +5,7 @@
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AvatarStack, Cover34, IconButton, Section, SlantButton, Tag } from '@/components/brand/bits';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { Icon, type IconName } from '@/components/brand/icons';
-import { MainButton } from '@/components/brand/ui';
+import { ErrorState } from '@/components/brand/error-state';
 import { EditorHome } from '@/components/editor/editor-home';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { useViewRole } from '@/providers/view-role';
@@ -50,7 +50,6 @@ function HomeScreen() {
   const { status, error, reload, update, removeLater } = useProjects();
   const projects = useSideProjects('creator');
   const { openSheet, closeSheet, toast } = useOverlay();
-  const [retrying, setRetrying] = useState(false);
 
   const glass = useSharedValue(0);
 
@@ -179,19 +178,7 @@ function HomeScreen() {
           <ActivityIndicator color={Color.violet} />
         </View>
       ) : (
-        <View style={styles.centre}>
-          <Text style={styles.message}>{error}</Text>
-          <MainButton
-            label="Try again"
-            loading={retrying}
-            onPress={async () => {
-              setRetrying(true);
-              await reload();
-              setRetrying(false);
-            }}
-            style={{ alignSelf: 'stretch' }}
-          />
-        </View>
+        <ErrorState title="Couldn’t load your projects" line={error ?? undefined} onRetry={reload} />
       )}
 
       <Masthead title="Duoreels" glass={glass} />

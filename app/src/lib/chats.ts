@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { loadDmThreads, onDm, type DmThread } from '@/lib/dms';
 import { useLive } from '@/lib/live';
+import { onBackOnline } from '@/lib/net';
 import { isRealKey } from '@/lib/people';
 import type { Project } from '@/lib/projects';
 import type { Activity, Message } from '@/lib/review';
@@ -23,13 +24,22 @@ export type Chat = { k: string; last: Message; unread: boolean; project: string 
 export function useChats(projects: Project[], activity: Activity[], side: 'creator' | 'editor' = 'creator') {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [dms, setDms] = useState<DmThread[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const [{ data }, real] = await Promise.all([
-      supabase.from('messages').select('id, editor_key, from_me, body, created_at').order('created_at', { ascending: false }),
-      loadDmThreads(),
-    ]);
-    setMsgs((data as Message[]) ?? []);
-    setDms(real);
+    try {
+      const [{ data, error }, real] = await Promise.all([
+        supabase.from('messages').select('id, editor_key, from_me, body, created_at').order('created_at', { ascending: false }),
+        loadDmThreads(),
+      ]);
+      if (error) throw error;
+      setMsgs((data as Message[]) ?? []);
+      setDms(real);
+      setFailed(false);
+    } catch (e) {
+      console.warn('[chats] load failed', e instanceof Error ? e.message : e);
+      // Keep what's on screen; only an empty list turns into "Couldn't load".
+      setFailed(true);
+    }
   }, []);
   // Reload whenever Messages comes back into view (you may have read a chat), and live on new messages.
   useFocusEffect(
@@ -39,6 +49,7 @@ export function useChats(projects: Project[], activity: Activity[], side: 'creat
   );
   useEffect(() => onDm(() => load()), [load]);
   useLive('refresh', () => load());
+  useEffect(() => onBackOnline(() => load()), [load]);
 
   const withThem = (k: string) => projects.filter((p) => p.editor_keys.includes(k) || p.owner_id === k);
   const about = (k: string) => {
@@ -63,7 +74,8 @@ export function useChats(projects: Project[], activity: Activity[], side: 'creat
       ...about(t.other),
     }));
   const chats = [...real, ...sample].sort((a, b) => (b.last.created_at || '').localeCompare(a.last.created_at || ''));
-  return { loading: msgs === null || dms === null, chats, reload: load };
+  const empty = msgs === null || dms === null;
+  return { loading: empty && !failed, error: empty && failed, chats, reload: load };
 }
 
 /** Opening a chat reads its "sent a message" updates. */

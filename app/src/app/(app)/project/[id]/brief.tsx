@@ -12,6 +12,7 @@ import { BigButton, Chip } from '@/components/brand/bits';
 import { ReferencesSection } from '@/components/project/files';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
 import { useProjectFiles } from '@/lib/project-files';
@@ -44,7 +45,7 @@ export default function BriefScreen() {
   const files = useProjectFiles(id);
   const refCount = files.rows.filter((r) => r.kind === 'reference').length;
 
-  if (!p) return null;
+  if (!p) return <ProjectMissing />;
   const ed = editorName(p);
   const count = p.is_sample && !refCount ? 2 : refCount;
 

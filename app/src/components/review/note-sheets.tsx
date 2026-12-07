@@ -12,6 +12,7 @@ import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/R
 import Animated, { FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
+import { WaitingToSend } from '@/components/brand/error-state';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip } from '@/components/review/attachments';
 import { DrawingOverlay } from '@/components/review/draw-layer';
@@ -25,6 +26,7 @@ import { deleteNoteLater, drafts as draftsOf, sentNotes, updateNotes, useReviewD
 import { AI_FAIL, aiCall } from '@/lib/ai';
 import { useSignedUrl } from '@/lib/storage';
 import { useAuth } from '@/providers/auth-provider';
+import { retryQueued } from '@/lib/offline-queue';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
@@ -103,11 +105,14 @@ function NoteThumb({ picture, n }: { picture: ImageSource | null; n: Note }) {
 /** The picture, voice clip and link a note carries (tap to open / play). */
 function NoteExtras({ n }: { n: Note }) {
   const audio = n.kind === 'voice' ? null : n.audio_path; // a voice note plays from its Voice chip
-  if (!n.image_path && !audio && !n.link_url) return null;
+  // Made offline: "Waiting to send" until the outbox sends it.
+  const waiting = n.pending ? <WaitingToSend failed={n.failed} onRetry={() => retryQueued(n.id)} /> : null;
+  if (!n.image_path && !audio && !n.link_url) return waiting && <View style={{ marginTop: 6 }}>{waiting}</View>;
   return (
     <View style={styles.extras}>
       {n.image_path && <AttachedImage path={n.image_path} size={44} />}
       <View style={{ gap: 6, flexShrink: 1, minWidth: 0 }}>
+        {waiting}
         {audio && <AudioChip path={audio} />}
         {n.link_url && <LinkChip url={n.link_url} />}
       </View>
@@ -418,7 +423,7 @@ function NotesBody({
                 />
               ))
             ) : (
-              <Text style={styles.empty}>No drafts yet. Tap the video to pin a note.</Text>
+              <Text style={styles.empty}>No notes yet · tap the video to pin one</Text>
             )}
           </View>
           <View style={styles.nsend}>
@@ -456,7 +461,7 @@ function NotesBody({
                 </FocusRow>
               ))
             ) : (
-              <Text style={styles.empty}>Nothing open.</Text>
+              <Text style={styles.empty}>Nothing open · every note is ticked</Text>
             )}
           </View>
           {doneA.length > 0 && (

@@ -12,6 +12,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, SecButton } from '@/components/editor/ed-bits';
 import { EdMoreSheet, EdVideo, useAskShowReel, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
+import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Space } from '@/constants/brand';
 import { useEd } from '@/lib/ed-state';
 import { useIsDemo } from '@/lib/account';
@@ -30,13 +31,7 @@ export default function EdDone() {
   const askShow = useAskShowReel(id);
   const { openSheet } = useOverlay();
 
-  if (!p) {
-    return (
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <PageTop title="" />
-      </View>
-    );
-  }
+  if (!p) return <ProjectMissing />;
 
   const m = money(p.project);
   const asked = !!ed.asked[id];
