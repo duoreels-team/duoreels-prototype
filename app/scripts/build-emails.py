@@ -191,28 +191,29 @@ def block_html(b, accent):
     if k == 'small':
         return f'<p style="margin:0;font:14px/23px {TXT};color:{K_META}">{T(e(b[1]))}</p>'
     if k == 'rows':
-        # Desktop (week 12): label-over-value tiles that sit 3 across on a computer and 2 across on a
-        # phone (fluid inline-blocks, so it works without media queries; ghost table for Outlook).
-        tiles = []
-        for r in b[1]:
-            val = (f'font:900 30px/34px {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/22px {TXT};color:#FFFFFF')
-            wide = r[0] in ('Brief', 'Paid')   # long text gets the whole row
-            tiles.append(f'<div class="{"tilew" if wide else "tile"}" style="display:inline-block;vertical-align:top;width:100%;max-width:{"none" if wide else "180px"};padding:0 0 18px">'
-                         f'<div style="padding-right:14px"><div style="font:500 12px/16px {MONO_D};letter-spacing:1.2px;text-transform:uppercase;color:{K_META}">{T(e(r[0]))}</div>'
-                         f'<div style="padding-top:6px;{val}">{T(e(r[1]))}</div></div></div>')
-        ghost = '<!--[if mso]></td><td width="180" valign="top"><![endif]-->'
-        return ('<div style="font-size:0;line-height:0;margin-bottom:-18px"><!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="180" valign="top"><![endif]-->'
-                + ghost.join(tiles) + '<!--[if mso]></td></tr></table><![endif]--></div>')
+        out = ''
+        for i, r in enumerate(b[1]):
+            out += '' if i == 0 else LINE(2)
+            line = ''
+            val = (f'font:900 30px/36px {DSP};color:#FFFFFF' if len(r) > 2 else f'font:600 15px/24px {TXT};color:#FFFFFF')
+            out += (f'<tr><td class="lab" width="132" style="width:132px;padding:16px 12px 16px 0;{line}font:500 12px/16px {MONO_D};letter-spacing:1.2px;'
+                    f'text-transform:uppercase;color:{K_META};vertical-align:middle">{T(e(r[0]))}</td>'
+                    f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{T(e(r[1]))}</td></tr>')
+        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">{out}</table>'
     if k == 'steps':
-        # Desktop (week 12): three columns side by side; a phone stacks them (fluid inline-blocks).
+        # Week 12: a step bar (01 in the accent = where you are, then grey) over each step;
+        # three columns on a computer, stacked on a phone (fluid inline-blocks, ghost table for Outlook).
         cols = []
         for i, (t, d) in enumerate(b[1], 1):
-            cols.append(f'<div class="step" style="display:inline-block;vertical-align:top;width:100%;max-width:180px;padding:0 0 22px">'
-                        f'<div style="padding-right:18px"><div style="font:900 32px/30px {DSP};color:{accent}">{i:02d}</div>'
+            bar = accent if i == 1 else K_CTRL
+            cols.append(f'<div class="step" style="display:inline-block;vertical-align:top;width:100%;max-width:208px;padding:0 0 24px">'
+                        f'<div style="padding-right:16px">'
+                        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="4" style="height:4px;padding:0;font-size:0;line-height:4px;{BG(bar)}border-radius:2px">&nbsp;</td></tr></table>'
+                        f'<div style="padding-top:14px;font:900 28px/28px {DSP};color:{accent if i == 1 else K_META}">{i:02d}</div>'
                         f'<div style="padding-top:8px;font:600 16px/24px {TXT};color:#FFFFFF">{T(e(t))}</div>'
                         f'<div style="padding-top:4px;font:14px/22px {TXT};color:{K_META}">{T(e(d))}</div></div></div>')
-        ghost = '<!--[if mso]></td><td width="180" valign="top"><![endif]-->'
-        return ('<div style="font-size:0;line-height:0;margin-bottom:-22px"><!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="180" valign="top"><![endif]-->'
+        ghost = '<!--[if mso]></td><td width="208" valign="top"><![endif]-->'
+        return ('<div style="font-size:0;line-height:0;margin-bottom:-24px"><!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="208" valign="top"><![endif]-->'
                 + ghost.join(cols) + '<!--[if mso]></td></tr></table><![endif]--></div>')
     if k == 'box':
         return stack([chip(T(e(b[1])), K_CTRL, 26, 16, 0.96, '#FFFFFF', 7, 7, 'bx'),
@@ -248,9 +249,16 @@ def shell(m):
     a = m['accent']
     blue = a == BLUE
     hd, hd_phone = (f'{ART}/header-720-blue-tall.png', f'{ART}/header-351-blue-tall.png') if blue else (f'{ART}/header-720-tall.png', f'{ART}/header-351-tall.png')
-    card = stack([block_html(b, a) for b in m['blocks']], 26)
-    body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
-            f'<tr><td class="card" style="padding:36px 40px">{card}</td></tr></table>']
+    # Week 12: clear levels — intro text on black, details (rows) in their own grey card,
+    # steps on black with a step bar, "Who sees what" as a quiet note. One card never holds it all.
+    def card(x):
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
+                f'<tr><td class="card" style="padding:12px 28px">{x}</td></tr></table>')
+    body = []
+    for blk in m['blocks']:
+        kind = blk[0] if blk[0] != 'if' else blk[2][0]
+        h = block_html(blk, a)
+        body.append(card(h) if kind == 'rows' else h)
     if m['button']:
         label, url = m['button']
         body.append(f'<table class="btt" role="presentation" cellpadding="0" cellspacing="0" border="0" style="min-width:300px"><tr><td class="bt" align="center" bgcolor="{a}" style="{BG(a)}border-radius:12px">'
@@ -286,9 +294,8 @@ u + .body .hw{{line-height:78px;margin:-10px 0}}
   .tgm{{height:30px !important;font-size:18px !important;line-height:30px !important;letter-spacing:1.08px !important}}
   .h1{{font-size:42px !important;line-height:38px !important;padding-top:12px !important}}
   .bd{{padding:16px 20px 36px !important}}
-  .card{{padding:24px 18px !important}}
+  .card{{padding:8px 18px !important}}
   .lab{{width:96px !important}}
-  .tile{{max-width:50% !important}}
   .step{{max-width:none !important}}
   .ft{{padding:20px 20px 28px !important}}
   .btt{{width:100% !important;min-width:0 !important}}
@@ -411,7 +418,7 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
   .wm{{font-size:26px !important}}
   .h1{{font-size:42px !important;padding-top:45px !important}}
   .bd{{padding:16px 20px 36px !important}}
-  .card{{padding:24px 18px !important}}
+  .card{{padding:8px 18px !important}}
   .dg{{width:41px !important;height:48px !important;font-size:30px !important;line-height:48px !important;letter-spacing:1.8px !important;background-image:url({SIGNIN_ART}/slant-41.png) !important;background-size:43px 50px !important}}
   .gap{{width:2px !important}}
   .ft{{padding:20px 20px 28px !important}}
