@@ -141,6 +141,28 @@ export function EdMarket() {
     );
   }
 
+  function inviteClients() {
+    async function copy() {
+      await Clipboard.setStringAsync(WEB_BASE);
+      toast('Link copied');
+    }
+    openSheet(
+      <View>
+        <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your clients</Text>
+        <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Creators who join from your link work with you on Duoreels with no fee, ever.</Text>
+        <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+        <BigButton
+          label="Share link"
+          onPress={() => {
+            closeSheet();
+            Share.share({ message: `Let's work on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+          }}
+          style={{ marginTop: 14 }}
+        />
+      </View>,
+    );
+  }
+
   const kpis: [string, string, () => void][] = [
     [demo ? '2' : String(stats.invites), 'invites', () => router.push('/mkinbox')],
     [demo ? '5' : String(stats.saved), 'saved you', viewed],
@@ -272,9 +294,10 @@ export function EdMarket() {
               onPress={viewed}
             />
             <Row icon="people" title="Invite editor friends" sub="You both get a month of Editor VIP" onPress={inviteFriends} />
+            <Row icon="mail" title="Invite your clients" sub="Creators you bring pay no fee · 0%" onPress={inviteClients} />
           </List>
 
-          <Text style={[edStyles.meta, { marginTop: 14, marginHorizontal: 2 }]}>Fee only on clients who find you here. Clients you bring: 0%.</Text>
+          <Text style={[edStyles.meta, { marginTop: 14, marginHorizontal: 2 }]}>Fee only on clients who find you here. Clients you invite: 0%.</Text>
         </View>
       </ScrollView>
       <Masthead title="Marketplace" glass={glass} />

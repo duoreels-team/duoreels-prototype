@@ -103,7 +103,7 @@ export default function UpdatesScreen() {
               {a.unread && <View style={styles.dot} />}
             </Pressable>
           ))}
-          {!list.length && <Text style={styles.empty}>Nothing new on your projects.</Text>}
+          {!list.length && <Text style={styles.empty}>No updates yet · uploads, notes and approvals show up here</Text>}
         </View>
         )}
       </ScrollView>

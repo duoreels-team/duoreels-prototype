@@ -237,8 +237,8 @@ export default function CoverScreen() {
         title="Cover"
         sub="3:4 · used on Home, All projects and Done"
         right={
-          <Pressable accessibilityRole="button" onPress={save} disabled={saving} style={({ pressed }) => [styles.card, pressed && { backgroundColor: Color.white }]}>
-            {({ pressed }) => <Text style={[styles.cardText, pressed && { color: Color.black }]}>{saving ? 'SAVING' : 'SAVE'}</Text>}
+          <Pressable accessibilityRole="button" onPress={save} disabled={saving} style={({ pressed }) => [styles.card, pressed && { opacity: 0.6 }]}>
+            <Text style={styles.cardText}>{saving ? 'Saving…' : 'Save'}</Text>
           </Pressable>
         }
       />
@@ -332,8 +332,8 @@ export default function CoverScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
-  card: { height: 32, paddingHorizontal: 14, marginRight: 6, borderRadius: 12, borderWidth: 1.5, borderColor: Color.white, justifyContent: 'center' },
-  cardText: { fontFamily: Font.display, fontSize: 16, lineHeight: 20, paddingTop: 2, letterSpacing: 0.5, color: Color.white },
+  card: { height: 36, paddingHorizontal: 10, marginRight: 4, justifyContent: 'center' },
+  cardText: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.violet },
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 16 },
   cov: { maxWidth: '100%', borderRadius: 6, overflow: 'hidden', backgroundColor: Color.surface },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.4)' },

@@ -6,7 +6,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
+import { WEB_BASE } from '@/lib/links';
 import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -44,6 +45,9 @@ function MarketplaceScreen() {
   const market = useMarket();
   const { profile } = useAuth();
   const { openSheet, closeSheet } = useOverlay();
+  // Reel width: 3 across inside the card with the 4th peeking (card padding 12, gap 6).
+  const { width: screenW } = useWindowDimensions();
+  const reelW = Math.floor((screenW - 2 * Space.screenEdge - 24 - 12) / 3.25);
   const [q, setQ] = useState('');
   const [mf, setMf] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>('Best match');
@@ -163,16 +167,26 @@ function MarketplaceScreen() {
                         <Text style={styles.meta}>{e.real ? 'from' : 'from · 2 rounds'}</Text>
                       </View>
                     </View>
-                    <View style={styles.reels}>
-                      {e.reels.slice(0, 3).map((r, j) => (
-                        <View key={r} style={{ flex: 1 }}>
-                          <ReelTile img={r} dur={e.durations[j]} />
-                        </View>
+                    {/* Week 12: swipe through every reel; 3 visible, the 4th peeks. */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={reelW + 6} style={styles.reels} contentContainerStyle={{ gap: 6, paddingHorizontal: 12 }}>
+                      {e.reels.map((r, j) => (
+                        <ReelTile key={r} img={r} dur={e.durations[j]} width={reelW} />
                       ))}
-                    </View>
+                    </ScrollView>
                   </Pressable>
                 </Animated.View>
               ))}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => Share.share({ message: `Edit with me on Duoreels: ${WEB_BASE}` }).catch(() => undefined)}
+                style={({ pressed }) => [styles.savedRow, { height: 64, marginTop: 0 }, pressed && { opacity: 0.8 }]}>
+                <Icon name="people" size={22} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lab}>Have your own editor?</Text>
+                  <Text style={styles.meta}>Invite them with a link · no fee</Text>
+                </View>
+                <Icon name="chev" size={18} />
+              </Pressable>
             </View>
           )}
         </View>
@@ -192,7 +206,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   price: { fontFamily: Font.display, fontSize: 26, lineHeight: 30, paddingTop: 2, color: Color.white },
-  reels: { flexDirection: 'row', gap: 6, marginTop: 12 },
+  reels: { marginTop: 12, marginHorizontal: -12 },
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   empty: { alignItems: 'center', paddingVertical: 40, gap: 6 },

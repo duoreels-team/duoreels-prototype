@@ -282,7 +282,7 @@ const styles = themed(() => StyleSheet.create({
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   ctaRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  msgBtn: { width: 48, height: 48, borderRadius: 12, borderWidth: 1.5, borderColor: Color.white, alignItems: 'center', justifyContent: 'center' },
+  msgBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: Color.control, alignItems: 'center', justifyContent: 'center' },
   prices: { flexDirection: 'row', gap: 10, marginTop: 14 },
   pricecard: { flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Color.surface },
   priceBig: { fontFamily: Font.display, fontSize: 30, lineHeight: 34, paddingTop: 2, color: Color.white, marginVertical: 2 },

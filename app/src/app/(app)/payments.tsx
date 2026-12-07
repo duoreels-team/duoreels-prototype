@@ -66,7 +66,7 @@ export default function PaymentsScreen() {
 
         <Text style={styles.sec}>HISTORY</Text>
         <View style={styles.card}>
-          {m.list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>Nothing paid yet. Payments show up here when a project starts.</Text>}
+          {m.list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>No payments yet · money you pay or earn shows up here</Text>}
           {m.list.map((x, i) => (
             <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/payment/[id]', params: { id: x.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
               <Avatar k={editorView ? creatorKey(x.project) : x.editorKey} size={32} />

@@ -198,7 +198,7 @@ export default function AllProjectsScreen() {
             />
           ))}
         </View>
-        {!list.length && <Text style={styles.empty}>Nothing matches. Try another filter.</Text>}
+        {!list.length && <Text style={styles.empty}>{projects.length ? 'Nothing matches. Try another filter.' : 'No projects yet · tap New project on Home'}</Text>}
       </ScrollView>
       {sel && (
         <View style={[styles.selbar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>

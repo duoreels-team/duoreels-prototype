@@ -84,8 +84,8 @@ export default function EdPageScreen() {
               router.back();
               toast('Page updated');
             }}
-            style={({ pressed }) => [styles.save, pressed && { backgroundColor: Color.control }]}>
-            <Text style={styles.saveText}>SAVE</Text>
+            style={({ pressed }) => [styles.save, pressed && { opacity: 0.6 }]}>
+            <Text style={styles.saveText}>Save</Text>
           </Pressable>
         }
       />
@@ -309,8 +309,8 @@ const styles = themed(() =>
     pad: { paddingHorizontal: Space.screenEdge },
     flex: { flex: 1, minWidth: 0 },
     // .btn-card, 32 high: white outline, Big Shoulders 16 caps.
-    save: { height: 32, paddingHorizontal: 14, marginRight: 6, borderRadius: 8, borderWidth: 1.5, borderColor: Color.white, alignItems: 'center', justifyContent: 'center' },
-    saveText: { fontFamily: Font.display, fontSize: 16, lineHeight: 20, paddingTop: 2, letterSpacing: 0.48, color: Color.white },
+    save: { height: 36, paddingHorizontal: 10, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
+    saveText: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.violet },
     me: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 18 },
     pencil: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: Color.control, borderWidth: 3, borderColor: Color.black, alignItems: 'center', justifyContent: 'center' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 52 },

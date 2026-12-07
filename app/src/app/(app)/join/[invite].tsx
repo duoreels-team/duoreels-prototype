@@ -5,7 +5,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -195,12 +195,12 @@ export default function JoinScreen() {
         </View>
 
         <BigButton label="Accept" loading={busy} onPress={accept} style={{ marginTop: 22 }} />
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        {/* Week 12 buttons: Accept (main) · Suggest changes (secondary) · Decline (quiet grey text) */}
+        <View style={{ marginTop: 10 }}>
           {/* Messages between two real people aren't built yet: demo only. */}
           {!real && <BigButton
             label="Suggest changes"
             tone="control"
-            style={styles.flex}
             onPress={() =>
               openSheet(
                 <SuggestSheet
@@ -218,7 +218,9 @@ export default function JoinScreen() {
               )
             }
           />}
-          <BigButton label="Decline" tone="control" style={styles.flex} onPress={decline} />
+          <Pressable accessibilityRole="button" onPress={decline} style={({ pressed }) => [{ paddingVertical: 14, marginTop: 6, alignItems: 'center' }, pressed && { opacity: 0.6 }]}>
+            <Text style={{ fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.text2 }}>Decline</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>
