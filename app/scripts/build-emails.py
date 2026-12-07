@@ -155,6 +155,8 @@ ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
 DSP = "'Big Shoulders Display',Impact,'Arial Narrow Bold','Arial Narrow',sans-serif"
 TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+# Week 12: the page around the email follows the mail app — light grey in light mode, dark grey in dark mode.
+PAGE_LIGHT, PAGE_DARK = '#E9E9EE', '#1A1A1D'
 K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#A1A1AA', '#6A6A72'
 
 # Gmail's iPhone app in dark mode recolours every colour in an email (dark cards turn light, white text
@@ -271,14 +273,16 @@ def shell(m):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>{e(m['subject'])}</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400;600&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:dark;supported-color-schemes:dark}}
-body{{margin:0;padding:0;background:{K_PAGE}}}
+:root{{color-scheme:light dark;supported-color-schemes:light dark}}
+@media (prefers-color-scheme:dark){{body,.page{{background:{PAGE_DARK} !important}}}}
+[data-ogsc] .page,[data-ogsb] .page{{background:{PAGE_DARK} !important}}
+body{{margin:0;padding:0;background:{PAGE_LIGHT}}}
 a{{color:{K_META};text-decoration:none}}
 u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block;vertical-align:top}}
 u + .body .gw2{{background:#000;mix-blend-mode:difference;display:block}}
@@ -307,9 +311,9 @@ u + .body .hw{{line-height:78px;margin:-10px 0}}
 }}
 </style>
 </head>
-<body class="body" style="margin:0;padding:0;background:{K_PAGE}">
+<body class="body" style="margin:0;padding:0;background:{PAGE_LIGHT}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{e(m['preview'])}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_PAGE}" style="{BG(K_PAGE)}">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{PAGE_LIGHT}" style="background-color:{PAGE_LIGHT}">
 <tr><td class="outer" align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="720" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:720px;width:100%;{BG('#000000')}border-radius:16px;overflow:hidden;border-collapse:separate">
@@ -399,14 +403,16 @@ def signin_html(digits, email, preview):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Your Duoreels sign-in code</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400&amp;display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:dark;supported-color-schemes:dark}}
-body{{margin:0;padding:0;background:{S_PAGE}}}
+:root{{color-scheme:light dark;supported-color-schemes:light dark}}
+@media (prefers-color-scheme:dark){{body,.page{{background:{PAGE_DARK} !important}}}}
+[data-ogsc] .page,[data-ogsb] .page{{background:{PAGE_DARK} !important}}
+body{{margin:0;padding:0;background:{PAGE_LIGHT}}}
 a{{color:{S_META};text-decoration:none}}
 /* Gmail iOS dark mode: keep white text white */
 u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block}}
@@ -425,9 +431,9 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
 }}
 </style>
 </head>
-<body class="body" style="margin:0;padding:0;background:{S_PAGE}">
+<body class="body" style="margin:0;padding:0;background:{PAGE_LIGHT}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{preview}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{S_PAGE}" style="background:{S_PAGE};background-image:linear-gradient({S_PAGE},{S_PAGE})">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{PAGE_LIGHT}" style="background-color:{PAGE_LIGHT}">
 <tr><td class="outer" align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;background:#000000;background-image:linear-gradient(#000,#000);border-radius:16px;overflow:hidden;border-collapse:separate">
