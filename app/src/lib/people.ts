@@ -16,6 +16,8 @@ export const PEOPLE = {
   T: { name: 'Tess', last: 'Ng', color: '#2EC4B6' },
   // Not a person: a real account's project with no editor yet (017 / 020 "Decide later").
   E: { name: 'No editor yet', last: '', color: '#3D8BFF' },
+  // Not a person any more: someone who deleted their account (021). Their delivered work stays.
+  X: { name: 'Deleted user', last: '', color: '#A1A1AA' },
 } as const;
 
 export type PersonKey = keyof typeof PEOPLE;
@@ -71,6 +73,7 @@ export const isDemoMe = () => ME.demo;
 
 export function person(key: string | null | undefined): Person {
   if (key && REAL.has(key)) return REAL.get(key)!;
+  if (key === 'X') return PEOPLE.X;
   if (isRealKey(key)) return { name: 'Editor', last: '', color: '#3D8BFF' };
   return PEOPLE[(key ?? 'L') as PersonKey] ?? PEOPLE.L;
 }

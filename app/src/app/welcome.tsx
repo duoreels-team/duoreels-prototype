@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { LogoMark } from '@/components/brand/logo-mark';
 import { PhotoWall } from '@/components/brand/photo-wall';
+import { peekGoodbye, takeGoodbye } from '@/lib/account-data';
 import { Color, cssAngle, Font, MinTap, Radius, Type } from '@/constants/brand';
 
 // The library's class-based types don't line up with React 19.3's; the component itself works.
@@ -31,11 +32,17 @@ const slideIn = (index: number) =>
 export default function WelcomeScreen() {
   const { height } = useWindowDimensions();
   const heroHeight = Math.round((height * HERO_HEIGHT) / CANVAS_HEIGHT);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(() => (peekGoodbye() ? 'Your account is deleted' : null));
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
+  }, []);
+
+  // Just deleted your account (Me → Delete account): say so once.
+  useEffect(() => {
+    if (!takeGoodbye()) return;
+    noticeTimer.current = setTimeout(() => setNotice(null), 5000);
   }, []);
 
   function comingSoon(provider: string) {

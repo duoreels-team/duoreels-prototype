@@ -2,7 +2,7 @@
  * Me (prototype V.me, 2c64f23): masthead without a title, photo with a pencil badge
  * (Profile photo sheet), name + "Switch account", role · city; one plan card (plan,
  * renew date, storage bar, AI credits); Payments, Brief templates, Notifications,
- * Saved editors; plain "Sign out".
+ * Saved editors; plain "Sign out"; then Download my data and the red Delete account.
  */
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
@@ -17,6 +17,7 @@ import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMe } from '@/components/editor/ed-me';
+import { AccountRows } from '@/components/me/account-sheets';
 import { Icon, VipIcon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
@@ -344,6 +345,9 @@ export default function MeScreen() {
           <Pressable accessibilityRole="button" onPress={signOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>
             <Text style={[styles.rowTitle, { fontSize: 14, color: Color.text2, textAlign: 'center' }]}>Sign out</Text>
           </Pressable>
+
+          {/* Last on the page: your data, and deleting the account (Apple 5.1.1(v)). */}
+          <AccountRows style={{ marginTop: 8 }} />
         </View>
       </ScrollView>
       <Masthead glass={glass} />

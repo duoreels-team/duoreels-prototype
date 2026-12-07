@@ -2,7 +2,7 @@
  * Editor view · Me (prototype edMe, 2edde01): same layout as the creator Me — photo with
  * a pencil badge, "Leo" + Switch account, Editor · Los Angeles — then the editor plan card
  * (plan, page done, fee on new clients), Payouts, My page, Packages, Work on a computer,
- * Notifications, Sign out. Switch account / sign out / notifications come from Me.
+ * Notifications, Sign out, then Download my data and the red Delete account. Switch account / sign out / notifications come from Me.
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -16,6 +16,7 @@ import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { List, Row } from '@/components/editor/ed-bits';
 import { EdPlansSheet } from '@/components/editor/ed-plans';
+import { AccountRows } from '@/components/me/account-sheets';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
@@ -130,6 +131,9 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
           <Pressable accessibilityRole="button" onPress={onSignOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>
             <Text style={styles.signOutText}>Sign out</Text>
           </Pressable>
+
+          {/* Last on the page: your data, and deleting the account (Apple 5.1.1(v)). */}
+          <AccountRows style={{ marginTop: 8 }} />
         </View>
       </ScrollView>
       <Masthead glass={glass} />

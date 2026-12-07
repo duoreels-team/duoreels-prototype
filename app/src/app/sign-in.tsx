@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CODE_LENGTH, CodeBoxes, type CodeBoxesHandle } from '@/components/brand/code-boxes';
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
 import { Color, Font, Space, Type, themed } from '@/constants/brand';
 import { useAuth } from '@/providers/auth-provider';
 
-const CODE_LENGTH = 6;
 // Supabase only lets you ask for a new code once every 60 seconds.
 const RESEND_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,7 +25,7 @@ export default function SignInWithEmailScreen() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const codeInput = useRef<TextInputInstance>(null);
+  const codeInput = useRef<CodeBoxesHandle>(null);
 
   const emailValid = EMAIL_PATTERN.test(email.trim());
   const codeSent = sentTo !== null && sentTo === email.trim().toLowerCase();
@@ -68,8 +68,7 @@ export default function SignInWithEmailScreen() {
     // On success the app moves on by itself: Home, or Set up your profile the first time.
   }
 
-  function onCodeChange(text: string) {
-    const digits = text.replace(/\D/g, '').slice(0, CODE_LENGTH);
+  function onCodeChange(digits: string) {
     setCode(digits);
     if (error) setError(null);
     if (digits.length === CODE_LENGTH) {
@@ -110,33 +109,7 @@ export default function SignInWithEmailScreen() {
                 <FieldLabel>Code</FieldLabel>
                 <Text style={styles.sentLine}>We sent a 6-digit code to {sentTo}.</Text>
 
-                <Pressable
-                  onPress={() => codeInput.current?.focus()}
-                  accessibilityLabel={`Code, ${code.length} of ${CODE_LENGTH} digits entered`}
-                  style={styles.codeRow}>
-                  {Array.from({ length: CODE_LENGTH }, (_, i) => {
-                    const digit = code[i] ?? '';
-                    const active = i === Math.min(code.length, CODE_LENGTH - 1) && !codeComplete;
-                    return (
-                      <View key={i} style={[styles.codeBox, digit !== '' && styles.codeBoxFilled, active && styles.codeBoxActive]}>
-                        <Text style={styles.codeDigit}>{digit}</Text>
-                      </View>
-                    );
-                  })}
-                </Pressable>
-                {/* One hidden input drives the six boxes: typing fills the next box, backspace clears the last. */}
-                <TextInput
-                  ref={codeInput}
-                  value={code}
-                  onChangeText={onCodeChange}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  autoComplete="one-time-code"
-                  maxLength={CODE_LENGTH}
-                  caretHidden
-                  style={styles.hiddenInput}
-                  importantForAccessibility="no"
-                />
+                <CodeBoxes ref={codeInput} value={code} onChange={onCodeChange} />
 
                 <View style={styles.resendRow}>
                   {secondsLeft > 0 ? (
@@ -190,40 +163,6 @@ const styles = themed(() => StyleSheet.create({
     color: Color.meta,
     marginTop: -2,
     marginBottom: 10,
-  },
-  codeRow: {
-    flexDirection: 'row',
-    gap: Space.base,
-    marginTop: 4,
-  },
-  codeBox: {
-    flex: 1,
-    maxWidth: 48,
-    height: 58,
-    borderRadius: 8,
-    backgroundColor: Color.surface,
-    borderWidth: 1.5,
-    borderColor: Color.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  codeBoxFilled: {
-    borderColor: Color.white,
-  },
-  codeBoxActive: {
-    borderColor: Color.violet,
-  },
-  codeDigit: {
-    fontFamily: Font.semibold,
-    fontSize: 22,
-    lineHeight: 28,
-    color: Color.white,
-  },
-  hiddenInput: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    opacity: 0,
   },
   resendRow: {
     marginTop: 12,

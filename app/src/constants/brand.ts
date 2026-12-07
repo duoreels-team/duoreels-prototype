@@ -42,6 +42,8 @@ export const Color = {
   ink: '#100B19', // dark violet background (onboarding)
   green: '#3DE0A0', // done / new
   yellow: '#FFC94D', // waiting
+  /** The one exception to "no red": ONLY for destructive account actions (Delete account row + its final button). */
+  danger: '#FF5A5F',
   blue: '#3D8BFF', // first editor
   people: ['#8E6CFF', '#3D8BFF', '#FF9A4D', '#2EC4B6', '#C08BFF'],
 } as const;
