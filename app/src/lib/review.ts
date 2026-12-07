@@ -3,7 +3,7 @@
  */
 import type { ImageSource } from 'expo-image';
 
-import { person } from '@/lib/people';
+import { myId, person } from '@/lib/people';
 import { dotDate, editorName, finishedLabel, type Project } from '@/lib/projects';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
 import { signedUrl } from '@/lib/storage';
@@ -84,12 +84,19 @@ export async function fetchReview(projectId: string) {
   };
 }
 
+/**
+ * My updates: what I logged for myself, plus what the other person on a project shared with me
+ * ("Emily uploaded v2"). My own shared copies are for them, so they're left out here.
+ */
 export async function fetchActivity() {
-  return supabase
+  const res = await supabase
     .from('activity')
-    .select('id, project_id, by_key, title, body, tag, tag_tone, action, unread, created_at')
+    .select('id, project_id, by_key, title, body, tag, tag_tone, action, unread, created_at, owner_id, audience')
     .order('created_at', { ascending: false })
-    .returns<Activity[]>();
+    .returns<(Activity & { owner_id: string; audience?: string })[]>();
+  if (res.error) return res;
+  const me = myId();
+  return { ...res, data: (res.data ?? []).filter((a) => a.audience !== 'members' || a.owner_id !== me) };
 }
 
 /* ---------- what a version shows ---------- */
@@ -143,10 +150,39 @@ export function inboxTime(iso: string) {
 
 /* ---------- money (payment split from New project) ---------- */
 
+/** Highest price you can type (projects.price is numeric(10,2)). */
+export const MAX_PRICE = 99999.99;
+
+/** Round to whole cents, so 21.5 never turns into 21.499999. */
+export function cents(n: number) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+/** "$75" when whole, "$21.50" with cents. The one price formatter. */
+export function usd(n: number) {
+  const c = cents(n);
+  return `$${Number.isInteger(c) ? c : c.toFixed(2)}`;
+}
+
+/** Typed price → cents. Strips junk, "21,5" = 21.50, no negatives, max MAX_PRICE. Empty/junk → fallback. */
+export function parseMoney(text: string, fallback: number) {
+  const t = (text.includes('.') ? text.replace(/,/g, '') : text.replace(',', '.')).replace(/[^0-9.]/g, '');
+  const [whole, ...rest] = t.split('.');
+  const clean = rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
+  if (!/\d/.test(clean)) return fallback;
+  const n = Number(clean);
+  return Number.isFinite(n) ? Math.min(MAX_PRICE, cents(Math.max(0, n))) : fallback;
+}
+
+/**
+ * Payment split from New project, in exact cents: up front is rounded to cents and
+ * "on approval" is the rest, so the parts always add up to the price. `free` = $0 project
+ * (no payment steps at all).
+ */
 export function money(p: Pick<Project, 'price' | 'upfront_percent'>) {
-  const price = p.price ?? 75;
-  const now = Math.round((price * p.upfront_percent) / 100);
-  return { price, now, onApproval: price - now, fee: (price * 0.05).toFixed(2) };
+  const price = cents(Math.max(0, p.price ?? 75));
+  const now = cents((price * p.upfront_percent) / 100);
+  return { price, now, onApproval: cents(price - now), fee: cents(price * 0.05), free: price <= 0 };
 }
 
 /* ---------- dates for the extra-day ask ---------- */
@@ -172,6 +208,7 @@ export function canNote(p: Project) {
 export function reviewSubtitle(p: Project) {
   const ed = editorName(p);
   if (p.status === 'done') return `${finishedLabel(p)} · v${p.current_version} is final`;
+  if (p.editor_keys[0] === 'E') return 'No editor yet · invite one';
   if (!p.current_version) return `Waiting for v1 · round 1 of ${p.rounds}`;
   if (canNote(p)) return `Your turn · v${p.current_version} · round ${p.round} of ${p.rounds}`;
   if (p.asks_extra_day) return `${ed} wants until ${dotDate(addDays(p.due_date, 1))} · v${p.current_version}`;
@@ -185,6 +222,6 @@ export function whoKey(p: Project) {
 export const EDITOR_LAST: Record<string, string> = { L: 'Park', S: 'Kim', J: 'Diaz' };
 
 export function editorFull(k: string) {
-  const last = EDITOR_LAST[k];
+  const last = k.length > 1 ? person(k).last : EDITOR_LAST[k];
   return `${person(k).name}${last ? ` ${last}` : ''}`;
 }

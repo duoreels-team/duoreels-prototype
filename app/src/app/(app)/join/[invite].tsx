@@ -13,7 +13,7 @@ import { Avatar, BigButton } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { FootageSection, ReferencesSection } from '@/components/project/files';
 import { Color, Font, Space } from '@/constants/brand';
-import { addDays, editorFull } from '@/lib/review';
+import { addDays, cents, editorFull, usd } from '@/lib/review';
 import { firstCutLabel } from '@/lib/dates';
 import { weekday } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
@@ -27,6 +27,16 @@ const slide = new Keyframe({
 }).duration(550);
 
 type Invite = { id: string; project_id: string; editor_key: string };
+
+/** What a real editor sees before joining (invite_for_me, 017): they aren't on the project yet. */
+type Remote = {
+  id: string;
+  project_id: string;
+  editor_key: string;
+  status: string;
+  project: { name: string; type: string; brief: string | null; price: number | null; rounds: number; first_cut_at: string | null; due_date: string | null; upfront_percent: number };
+  creator: { name: string | null; avatar_url: string | null };
+};
 function SuggestSheet({ price, due, me, onSend }: { price: number; due: string | null; me: string; onSend: (text: string) => void }) {
   const [why, setWhy] = useState('');
   return (
@@ -36,7 +46,7 @@ function SuggestSheet({ price, due, me, onSend }: { price: number; due: string |
         <View style={styles.row}>
           <Text style={[styles.t15, styles.flex]}>Price</Text>
           <Text style={styles.lab}>
-            ${price} → ${price + 10}
+            {usd(price)} → {usd(cents(price + 10))}
           </Text>
         </View>
         <View style={[styles.row, styles.rowLine]}>
@@ -65,12 +75,16 @@ export default function JoinScreen() {
   const { invite: inviteId } = useLocalSearchParams<{ invite: string }>();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const { refreshProject } = useProjects();
+  const { refreshProject, reload } = useProjects();
+  const [remote, setRemote] = useState<Remote | null>(null);
   const { openSheet, closeSheet, toast } = useOverlay();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [busy, setBusy] = useState(false);
-  const p = useProject(invite?.project_id);
-  const me = profile?.name || 'Your creator';
+  const mine = useProject(invite?.project_id ?? remote?.project_id);
+  // Your own project (the demo plays the editor) or a creator's project you were invited to.
+  const p = mine ?? (remote ? ({ id: remote.project_id, ...remote.project } as unknown as NonNullable<typeof mine>) : null);
+  const real = !mine && !!remote;
+  const me = real ? remote!.creator.name || 'A creator' : profile?.name || 'Your creator';
 
   useEffect(() => {
     supabase
@@ -79,9 +93,12 @@ export default function JoinScreen() {
       .eq('id', inviteId)
       .maybeSingle()
       .then(({ data }) => setInvite(data as Invite | null));
+    supabase.rpc('invite_for_me', { p_invite: inviteId }).then(({ data }) => {
+      if (data) setRemote(data as Remote);
+    });
   }, [inviteId]);
 
-  if (!invite || !p) {
+  if (!(invite || remote) || !p) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <PageTop title="" backIcon="close" />
@@ -92,22 +109,37 @@ export default function JoinScreen() {
 
   const up = p.upfront_percent;
   const terms: [string, string, string?][] = [
-    ['Price', `$${p.price ?? 75}`],
+    ['Price', usd(p.price ?? 75)],
     ['Rounds', String(p.rounds)],
     ['First cut due', p.first_cut_at ? firstCutLabel(new Date(p.first_cut_at)) : weekday(p.due_date)],
     ['You get paid', `${up}% · ${100 - up}%`, 'when you start · on approval'],
   ];
-  const ed = editorFull(invite.editor_key);
+  const inv = (invite ?? remote)!;
+  const ed = real ? profile?.name || 'You' : editorFull(inv.editor_key);
 
   async function accept() {
     setBusy(true);
+    if (real) {
+      // A real invite to your email: you join the creator's project for real.
+      const { error } = await supabase.rpc('accept_invite', { invite_id: inviteId });
+      if (error) {
+        setBusy(false);
+        toast(/not found/i.test(error.message) ? 'This invite was for another email' : "Couldn't accept · check your connection", undefined, false);
+        return;
+      }
+      await reload();
+      setBusy(false);
+      router.back();
+      setTimeout(() => toast(`Joined ${p!.name} · first cut due ${weekday(p!.due_date)}`), 400);
+      return;
+    }
     const { error } = await supabase.rpc('accept_demo_invite', { invite_id: inviteId });
     setBusy(false);
     if (error) {
       toast("Couldn't accept · run 009 in Supabase, or check your connection");
       return;
     }
-    await supabase.from('activity').insert({ project_id: p!.id, by_key: invite!.editor_key, title: `${ed.split(' ')[0]} joined ${p!.name}`, body: `${ed.split(' ')[0]} accepted your invite.`, action: 'review', unread: true });
+    await supabase.from('activity').insert({ project_id: p!.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} joined ${p!.name}`, body: `${ed.split(' ')[0]} accepted your invite.`, action: 'review', unread: true });
     refreshProject(p!.id);
     router.back();
     setTimeout(() => toast(`Joined ${p!.name} · first cut due ${weekday(p!.due_date)}`), 400);
@@ -125,7 +157,7 @@ export default function JoinScreen() {
       <PageTop title="" backIcon="close" />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <Animated.View entering={slide} style={styles.head}>
-          <Avatar k="M" size={44} />
+          <Avatar k={real ? inv.editor_key : 'M'} size={44} />
           <View>
             <Text style={styles.t20b}>{me} invited you</Text>
             <Text style={styles.meta}>{p.name}</Text>
@@ -138,11 +170,16 @@ export default function JoinScreen() {
         </View>
 
         {/* Same sections as project details: tap to watch, links open in the browser. */}
-        <Text style={styles.lbl}>REFERENCES</Text>
-        <ReferencesSection projectId={p.id} />
+        {/* Files open once you've joined (they're private to the project). */}
+        {!real && (
+          <>
+            <Text style={styles.lbl}>REFERENCES</Text>
+            <ReferencesSection projectId={p.id} />
 
-        <Text style={styles.lbl}>FOOTAGE</Text>
-        <FootageSection projectId={p.id} />
+            <Text style={styles.lbl}>FOOTAGE</Text>
+            <FootageSection projectId={p.id} />
+          </>
+        )}
 
         <Text style={styles.lbl}>TERMS</Text>
         <View style={styles.card}>
@@ -159,7 +196,8 @@ export default function JoinScreen() {
 
         <BigButton label="Accept" loading={busy} onPress={accept} style={{ marginTop: 22 }} />
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <BigButton
+          {/* Messages between two real people aren't built yet: demo only. */}
+          {!real && <BigButton
             label="Suggest changes"
             tone="control"
             style={styles.flex}
@@ -171,15 +209,15 @@ export default function JoinScreen() {
                   me={me}
                   onSend={async (why) => {
                     closeSheet();
-                    const body = `Could we do $${(p.price ?? 75) + 10} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
-                    await supabase.from('messages').insert({ editor_key: invite.editor_key, from_me: false, body });
-                    await supabase.from('activity').insert({ project_id: p.id, by_key: invite.editor_key, title: `${ed.split(' ')[0]} suggested changes`, body, action: 'thread', unread: true });
+                    const body = `Could we do ${usd(cents((p.price ?? 75) + 10))} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
+                    await supabase.from('messages').insert({ editor_key: inv.editor_key, from_me: false, body });
+                    await supabase.from('activity').insert({ project_id: p.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} suggested changes`, body, action: 'thread', unread: true });
                     toast(`Sent to ${me} · they can accept or reply`);
                   }}
                 />,
               )
             }
-          />
+          />}
           <BigButton label="Decline" tone="control" style={styles.flex} onPress={decline} />
         </View>
       </ScrollView>

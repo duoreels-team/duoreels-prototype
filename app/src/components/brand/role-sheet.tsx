@@ -10,16 +10,20 @@ import { useOverlay } from '@/providers/overlay-provider';
 import { useViewRole } from '@/providers/view-role';
 
 function RoleSheet() {
-  const { role, setRole } = useViewRole();
+  const { role, setRole, roles } = useViewRole();
   const { closeSheet, toast } = useOverlay();
-  const options: [typeof role, IconName, number, string, string][] = [
+  // Only the views this account has (020). Adding the other one is in Me › Switch account.
+  const options = ([
     ['creator', 'video', 28, 'Creator', 'I make the videos'],
     ['editor', 'pen', 26, 'Editor', 'I edit for creators'],
-  ];
+  ] as [typeof role, IconName, number, string, string][]).filter(([k]) => roles.includes(k));
+  const other = role === 'creator' ? 'an editor' : 'a creator';
   return (
     <View>
       <Text style={styles.t20}>Use Duoreels as</Text>
-      <Text style={[styles.meta, { marginBottom: 14 }]}>Same account. Only the actions and the wording change.</Text>
+      <Text style={[styles.meta, { marginBottom: 14 }]}>
+        {options.length > 1 ? 'Same account. Only the actions and the wording change.' : `Want to work as ${other} too? Add it in Me › Switch account.`}
+      </Text>
       <View style={styles.roles}>
         {options.map(([key, icon, size, title, line]) => {
           const on = role === key;

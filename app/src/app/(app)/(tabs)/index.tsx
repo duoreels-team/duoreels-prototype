@@ -21,7 +21,8 @@ import { ProjectSheet } from '@/components/home/project-sheet';
 import { Color, Font, Space, Type } from '@/constants/brand';
 import { doneDate, homeOrder, metaLine, needsYou, tagFor, type Project } from '@/lib/projects';
 import { useOverlay } from '@/providers/overlay-provider';
-import { useProjects } from '@/providers/projects-provider';
+import { useProjects, useSideProjects } from '@/providers/projects-provider';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 
@@ -46,7 +47,8 @@ function HomeScreen() {
   // Done rail: 3 cards across with the 4th peeking (prototype .rail, 112 pt on a 390 phone).
   const { width: screenW } = useWindowDimensions();
   const railW = Math.floor((screenW - Space.screenEdge - 2 * 10 - 26) / 3);
-  const { status, error, projects, reload, update, removeLater } = useProjects();
+  const { status, error, reload, update, removeLater } = useProjects();
+  const projects = useSideProjects('creator');
   const { openSheet, closeSheet, toast } = useOverlay();
   const [retrying, setRetrying] = useState(false);
 
@@ -66,6 +68,7 @@ function HomeScreen() {
     openSheet(<ProjectSheet project={p} actions={{ close: closeSheet, open: openSheet, toast, update, removeLater }} />);
 
   const top = insets.top + MAST;
+  const refresh = usePullRefresh(reload, top);
 
   return (
     <View style={styles.screen}>
@@ -74,6 +77,7 @@ function HomeScreen() {
       {status === 'ready' ? (
         <ScrollView
           style={styles.flex}
+          refreshControl={refresh}
           contentContainerStyle={{ paddingTop: top, paddingBottom: 110 }}
           scrollEventThrottle={16}
           onScroll={(e) => {

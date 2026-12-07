@@ -20,6 +20,7 @@ import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
 import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
+import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useViewRole } from '@/providers/view-role';
 
@@ -110,6 +111,12 @@ function MarketplaceScreen() {
               <Text style={styles.emptyTitle}>Couldn&apos;t load editors</Text>
               <Text style={styles.meta}>Check your connection, or run 009 in Supabase.</Text>
             </View>
+          ) : market.editors.length === 0 ? (
+            // Nobody has put up an editor page yet.
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No editors yet</Text>
+              <Text style={[styles.meta, { textAlign: 'center' }]}>Editors show up here once they open their page for work. Invite yours with a link from a project.</Text>
+            </View>
           ) : list.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No editors match</Text>
@@ -134,17 +141,26 @@ function MarketplaceScreen() {
                       <Avatar k={e.key} size={36} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.name}>
-                          {e.name} <Icon name="star" size={12} color={Color.violet} />
-                          <Text style={styles.meta}>
-                            {' '}
-                            {e.stars.toFixed(1)} ({reviewsOf(e.key).length})
-                          </Text>
+                          {e.name}{' '}
+                          {e.real ? (
+                            <Text style={styles.meta}>· New</Text>
+                          ) : (
+                            <>
+                              <Icon name="star" size={12} color={Color.violet} />
+                              <Text style={styles.meta}>
+                                {' '}
+                                {e.stars.toFixed(1)} ({reviewsOf(e.key).length})
+                              </Text>
+                            </>
+                          )}
                         </Text>
-                        <Text style={styles.meta}>{e.style}</Text>
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {e.is_sample ? `SAMPLE · ${e.style}` : e.style}
+                        </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.price}>${e.price}</Text>
-                        <Text style={styles.meta}>from · 2 rounds</Text>
+                        <Text style={styles.price}>{usd(e.price)}</Text>
+                        <Text style={styles.meta}>{e.real ? 'from' : 'from · 2 rounds'}</Text>
                       </View>
                     </View>
                     <View style={styles.reels}>

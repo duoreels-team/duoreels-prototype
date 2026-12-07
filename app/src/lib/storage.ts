@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
+import { onUserChange } from '@/lib/reset-caches';
 
 export const BUCKET = 'project-files';
 
@@ -56,6 +57,8 @@ export function uploadWithProgress(opts: {
   name: string;
   mimeType: string;
   onProgress?: (percent: number) => void;
+  /** Defaults to "project-files"; editor reels go to the public "avatars" bucket. */
+  bucket?: string;
 }): UploadTask {
   let xhr: XMLHttpRequest | null = null;
   let cancelled = false;
@@ -72,11 +75,13 @@ export function uploadWithProgress(opts: {
       await resumable(opts, size, token, () => cancelled, (x) => (xhr = x));
       return opts.path;
     }
+    // On the web a file is a blob: URL; send its bytes (the {uri} form below is React Native only).
+    const webBlob = Platform.OS === 'web' ? await (await fetch(opts.uri)).blob() : null;
 
     return new Promise<string>((resolve, reject) => {
       const x = new XMLHttpRequest();
       xhr = x;
-      x.open('POST', `${SUPABASE_URL}/storage/v1/object/${BUCKET}/${opts.path.split('/').map(encodeURIComponent).join('/')}`);
+      x.open('POST', `${SUPABASE_URL}/storage/v1/object/${opts.bucket ?? BUCKET}/${opts.path.split('/').map(encodeURIComponent).join('/')}`);
       x.setRequestHeader('Authorization', `Bearer ${token}`);
       x.setRequestHeader('apikey', SUPABASE_KEY);
       x.setRequestHeader('x-upsert', 'false');
@@ -98,8 +103,9 @@ export function uploadWithProgress(opts: {
 
       const form = new FormData();
       form.append('cacheControl', '3600');
-      // React Native reads the file from its uri.
-      form.append('', { uri: opts.uri, name: opts.name, type: opts.mimeType } as unknown as Blob);
+      // React Native reads the file from its uri; the web sends the blob.
+      if (webBlob) form.append('', new Blob([webBlob], { type: opts.mimeType }), opts.name);
+      else form.append('', { uri: opts.uri, name: opts.name, type: opts.mimeType } as unknown as Blob);
       x.send(form);
     });
   })();
@@ -153,7 +159,7 @@ function request(
 
 /** Supabase resumable upload (TUS 1.0): create, then send 6 MB pieces; resume after a drop. */
 async function resumable(
-  opts: { path: string; uri: string; mimeType: string; onProgress?: (percent: number) => void },
+  opts: { path: string; uri: string; mimeType: string; onProgress?: (percent: number) => void; bucket?: string },
   size: number,
   token: string,
   isCancelled: () => boolean,
@@ -168,7 +174,7 @@ async function resumable(
       'Upload-Length': String(size),
       'x-upsert': 'false',
       'Upload-Metadata': [
-        `bucketName ${b64(BUCKET)}`,
+        `bucketName ${b64(opts.bucket ?? BUCKET)}`,
         `objectName ${b64(opts.path)}`,
         `contentType ${b64(opts.mimeType)}`,
         `cacheControl ${b64('3600')}`,
@@ -243,6 +249,7 @@ export async function removeFiles(paths: (string | null | undefined)[]) {
 /* ---------- show a private file: short-lived signed link, cached ---------- */
 
 const signed = new Map<string, { url: string; until: number }>();
+onUserChange(() => signed.clear());
 
 export async function signedUrl(path: string) {
   const hit = signed.get(path);

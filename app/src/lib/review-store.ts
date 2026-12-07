@@ -3,15 +3,18 @@
  * (sheets render above the screen, so they read from here, not from props).
  * Every change is saved to Supabase; the screen updates first.
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
+import { onLive } from '@/lib/live';
 import { fetchReview, type Note, type Version } from '@/lib/review';
+import { onUserChange } from '@/lib/reset-caches';
 import { supabase } from '@/lib/supabase';
 
 export type ReviewData = { status: 'loading' | 'ready' | 'error'; versions: Version[]; notes: Note[] };
 
 const EMPTY: ReviewData = { status: 'loading', versions: [], notes: [] };
 const store = new Map<string, ReviewData>();
+onUserChange(() => store.clear());
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -46,6 +49,52 @@ export async function loadReview(id: string) {
   set(id, { status: 'ready', versions: res.versions ?? [], notes: res.notes ?? [] });
 }
 
+/* ---------- live (020): the other phone's new versions, notes and ticks ---------- */
+
+let watchN = 0;
+/**
+ * While a project screen is open: new versions and notes from the other person arrive by
+ * themselves, and a tick on one phone shows on the other. Leaves when the screen closes.
+ */
+export function useWatchReview(projectId: string | undefined) {
+  useEffect(() => {
+    if (!projectId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadReview(projectId), 250);
+    };
+    const mine = (versionId: string | undefined) => !!versionId && getReview(projectId).versions.some((v) => v.id === versionId);
+    const ch = supabase
+      .channel(`review-${projectId}-${++watchN}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'versions', filter: `project_id=eq.${projectId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, (e) => {
+        const row = (e.eventType === 'DELETE' ? e.old : e.new) as Partial<Note> & { id?: string; version_id?: string };
+        if (!mine(row.version_id)) return;
+        if (e.eventType === 'UPDATE' && row.id && getReview(projectId).notes.some((n) => n.id === row.id)) {
+          // A tick, a reply, a draft sent: change just that note, so nothing jumps.
+          const { time_seconds, end_seconds, ...rest } = row;
+          patchNote(projectId, row.id, {
+            ...rest,
+            ...(time_seconds !== undefined ? { time_seconds: Number(time_seconds) } : {}),
+            ...(end_seconds !== undefined ? { end_seconds: end_seconds === null ? null : Number(end_seconds) } : {}),
+          } as Partial<Note>);
+          return;
+        }
+        soon();
+      })
+      .subscribe();
+    const off = onLive((ev) => {
+      if (ev.kind === 'refresh') soon();
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(ch);
+      off();
+    };
+  }, [projectId]);
+}
+
 /* ---------- notes ---------- */
 
 const NOTE_COLS =
@@ -76,6 +125,40 @@ export async function updateNotes(projectId: string, ids: string[], fields: Part
   if (error) {
     set(projectId, { ...getReview(projectId), notes: before });
     return false;
+  }
+  return true;
+}
+
+/** Change one note's fields here only (no save); keeps every other note as it is now. */
+function patchNote(projectId: string, id: string, fields: Partial<Note>) {
+  const cur = getReview(projectId);
+  set(projectId, { ...cur, notes: cur.notes.map((n) => (n.id === id ? { ...n, ...fields } : n)) });
+}
+
+/**
+ * Tick or untick one note. Shows it at once, then saves `done`. A save that changes no row
+ * (RLS) counts as failed: the note goes back and this returns false. `extra` (e.g. the
+ * "Fixed in v4." reply) is saved after, best effort.
+ */
+export async function setNoteDone(projectId: string, id: string, done: boolean, extra: Partial<Note> = {}) {
+  const before = getReview(projectId).notes.find((n) => n.id === id);
+  if (!before) return false;
+  const old: Partial<Note> = { done: before.done };
+  (Object.keys(extra) as (keyof Note)[]).forEach((k) => ((old as Record<string, unknown>)[k] = before[k]));
+  patchNote(projectId, id, { ...extra, done });
+  const { data, error } = await supabase.from('notes').update({ done }).eq('id', id).select('id');
+  // Put it back only if nothing newer (another tap, a live update) changed it since.
+  const stillOurs = () => getReview(projectId).notes.find((n) => n.id === id)?.done === done;
+  if (error || !data?.length) {
+    if (stillOurs()) patchNote(projectId, id, old);
+    return false;
+  }
+  if (Object.keys(extra).length) {
+    const r = await supabase.from('notes').update(extra).eq('id', id).select('id');
+    if ((r.error || !r.data?.length) && stillOurs()) {
+      const { done: _d, ...rest } = old;
+      patchNote(projectId, id, rest);
+    }
   }
   return true;
 }

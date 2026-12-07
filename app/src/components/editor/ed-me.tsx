@@ -18,8 +18,13 @@ import { List, Row } from '@/components/editor/ed-bits';
 import { EdPlansSheet } from '@/components/editor/ed-plans';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Color, Font, Space, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { edFee, edPct, useEd } from '@/lib/ed-state';
+import { moneySummary, usd } from '@/lib/me';
+import { changeMyPhoto } from '@/lib/my-photo';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
+import { useProjects } from '@/providers/projects-provider';
 
 const slide = new Keyframe({
   0: { opacity: 0, transform: [{ translateX: -44 }, { translateY: 20 }] },
@@ -30,7 +35,13 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
   const insets = useSafeAreaInsets();
   const glass = useSharedValue(0);
   const ed = useEd();
+  const demo = useIsDemo();
+  const { session, profile, reloadProfile } = useAuth();
+  const { projects } = useProjects();
+  const m = moneySummary(projects);
   const { openSheet, toast } = useOverlay();
+  const first = demo ? 'Leo' : (profile?.name ?? '').split(' ')[0] || 'You';
+  const city = demo ? 'Los Angeles' : profile?.city;
   const vip = ed.plan !== 'free';
   const pct = edPct(ed);
 
@@ -47,9 +58,14 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
         <StripeHeader />
         <View style={styles.pad}>
           <Animated.View entering={slide} style={styles.head}>
-            {/* prototype edPhoto: Leo is a demo editor, so this only confirms */}
-            <Pressable accessibilityRole="button" accessibilityLabel="Change photo" onPress={() => toast('Photo updated')} hitSlop={6} style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
-              <Avatar k="L" size={64} />
+            {/* Your own photo; the demo account's sample editor (Leo) only confirms. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change photo"
+              onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, (msg) => toast(msg, undefined, false)))}
+              hitSlop={6}
+              style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
+              <Avatar k={demo ? 'L' : 'M'} size={64} />
               <View style={styles.pencil}>
                 <Icon name="pen" size={13} strokeWidth={1.9} />
               </View>
@@ -57,11 +73,11 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             <View style={styles.flex}>
               <View style={styles.nameRow}>
                 <Text style={styles.t28} numberOfLines={1}>
-                  Leo
+                  {first}
                 </Text>
                 <Chip label="Switch account" height={26} fontSize={13} onPress={onSwitchAccount} style={{ paddingHorizontal: 12 }} />
               </View>
-              <Text style={styles.meta}>Editor · Los Angeles</Text>
+              <Text style={styles.meta}>{city ? `Editor · ${city}` : 'Editor'}</Text>
             </View>
           </Animated.View>
 
@@ -75,7 +91,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
               {vip && <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={34} />}
               <View style={styles.flex}>
                 <Text style={styles.tier}>{vip ? `EDITOR ${ed.plan.toUpperCase()}` : 'FREE'}</Text>
-                <Text style={styles.meta}>{vip ? 'Renews 12.30' : 'Editor VIP from $29 / mo'}</Text>
+                <Text style={styles.meta}>{vip ? (demo ? 'Renews 12.30' : 'Demo plan · no charge') : 'Editor VIP from $29 / mo'}</Text>
               </View>
               <View style={styles.mlink}>
                 <Text style={styles.mlinkText}>Plan</Text>
@@ -98,9 +114,15 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
           </Pressable>
 
           <List style={{ marginTop: 24 }}>
-            <Row first title="Payouts and earnings" sub="$37.50 on its way · arrives 12.1" right={<Text style={styles.money}>$412</Text>} onPress={() => router.push('/payments')} />
+            <Row
+              first
+              title="Payouts and earnings"
+              sub={demo ? '$37.50 on its way · arrives 12.1' : m.waitingCount ? `${usd(m.waitingAmount)} when approved` : 'No payouts yet'}
+              right={<Text style={styles.money}>{demo ? '$412' : usd(m.paidTotal)}</Text>}
+              onPress={() => router.push('/payments')}
+            />
             <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
-            <Row title="Packages and prices" sub={ed.pk.map((x) => `${x[0]} $${x[2]}`).join(' · ')} onPress={() => router.push('/ed-page')} />
+            <Row title="Packages and prices" sub={ed.pk.length ? ed.pk.map((x) => `${x[0]} ${usd(x[2])}`).join(' · ') : 'Add your first package'} onPress={() => router.push('/ed-page')} />
             <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />
             <Row title="Notifications" sub="Notes, approvals, payouts" right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
           </List>

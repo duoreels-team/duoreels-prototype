@@ -1,7 +1,18 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useCallback, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
 
+import { resetUserCaches } from '@/lib/reset-caches';
 import { supabase, type Profile } from '@/lib/supabase';
+
+/** The profile row plus whether this is the team's demo account (the server decides, 016). */
+async function loadProfile(id: string) {
+  const [row, demo] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', id).maybeSingle(),
+    supabase.rpc('is_demo_account'),
+  ]);
+  if (demo.error) console.warn('[profile] demo check failed:', demo.error.message);
+  return { data: row.data ? ({ ...row.data, is_demo: demo.data === true } as Profile) : null, error: row.error };
+}
 
 type ProfileState =
   | { status: 'idle' } // signed out
@@ -70,16 +81,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const userId = session?.user.id;
 
+  // A different person (or nobody) is signed in now: forget everything the last one loaded,
+  // so nothing of theirs can show for a moment (saved editors, files, links, editor page…).
+  // (Signing out unmounts the whole app first, so the next person always starts clean.)
+  const lastUser = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (lastUser.current !== undefined && lastUser.current !== userId) resetUserCaches();
+    lastUser.current = userId;
+  }, [userId]);
+
   // Refresh the profile in place. Once it has loaded, it never goes back to "loading" or
   // "error": the root layout swaps the whole app for a spinner then, which unmounts every
   // screen and drops you on Home (that was the "AI / + New type sends me Home" bug).
   const fetchProfile = useCallback(async (id: string) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
+      const { data, error } = await loadProfile(id);
       if (error || !data) {
         if (error) console.warn('[profile] refresh failed:', error.message);
         setProfileState((s) => (s.status === 'ready' && s.userId === id ? s : { status: 'error', userId: id }));
@@ -95,12 +111,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
+    loadProfile(userId).then(({ data, error }) => {
         if (cancelled) return;
         setProfileState(
           error || !data

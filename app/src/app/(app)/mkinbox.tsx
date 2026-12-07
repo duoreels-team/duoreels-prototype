@@ -15,26 +15,43 @@ import { ChatRow } from '@/components/messages/rows';
 import { Color, Font, Space } from '@/constants/brand';
 import { openChat, useChats } from '@/lib/chats';
 import { edChat, ED_LAST, openEdChat } from '@/lib/ed-inbox';
+import { useIsDemo } from '@/lib/account';
 import { ED_INBOX, useEd } from '@/lib/ed-state';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 
 export default function MarketInboxScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
-  const { loading, chats } = useChats(projects, activity);
-  const mk = chats.filter((c) => !c.hired);
   const editorView = useViewRole().role === 'editor';
+  const { loading, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const refresh = usePullRefresh(() => Promise.all([reloadActivity(), reloadChats()]));
+  const mk = chats.filter((c) => !c.hired);
   const ed = useEd();
-  const edMk = ED_INBOX.map((m, i) => ({ m, i })).filter(({ m }) => m.mk);
+  const demo = useIsDemo();
+  const edMk = (demo ? ED_INBOX : []).map((m, i) => ({ m, i })).filter(({ m }) => m.mk);
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
       <PageTop title="Marketplace" sub={editorView ? 'Creators who asked about you' : 'Editors you asked about'} />
-      <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
+      <ScrollView refreshControl={refresh} contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.list}>
           {editorView ? (
-            edMk.map(({ m, i }, j) => <ChatRow key={i} chat={edChat(m, i, ed)} first={j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />)
+            edMk.length || mk.length ? (
+              <>
+                {mk.map((c, i) => (
+                  <ChatRow key={c.k} chat={c} first={i === 0} onPress={() => openChat(c, reloadActivity)} />
+                ))}
+                {edMk.map(({ m, i }, j) => (
+                  <ChatRow key={i} chat={edChat(m, i, ed)} first={mk.length + j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />
+                ))}
+              </>
+            ) : loading ? (
+              <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
+            ) : (
+              <Text style={styles.empty}>No creators have asked about you yet.</Text>
+            )
           ) : loading ? (
             <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
           ) : mk.length ? (

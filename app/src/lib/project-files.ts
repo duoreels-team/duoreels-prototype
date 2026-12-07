@@ -9,6 +9,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { logActivity } from '@/lib/flow';
+import { onUserChange } from '@/lib/reset-caches';
 import { MAX_UPLOAD_BYTES, removeFiles, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 
@@ -35,6 +36,7 @@ type Files = { status: 'loading' | 'ready' | 'error'; rows: FileRow[]; ups: Uplo
 
 const EMPTY: Files = { status: 'loading', rows: [], ups: [] };
 const store = new Map<string, Files>();
+onUserChange(() => store.clear());
 const listeners = new Set<() => void>();
 
 function get(pid: string) {

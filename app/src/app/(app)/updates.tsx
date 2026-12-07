@@ -16,11 +16,13 @@ import { usePendingInvites } from '@/components/editor/editor-home';
 import { AskSheet } from '@/components/review/project-sheets';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { edOpen, edView } from '@/lib/ed-projects';
+import { useIsDemo } from '@/lib/account';
 import { ED_ACTIVITY, type EdAct } from '@/lib/ed-state';
 import { markProjectRead } from '@/lib/flow';
 import { dotDate } from '@/lib/projects';
 import type { Activity } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
+import { creatorName } from '@/lib/people';
 import { useAuth } from '@/providers/auth-provider';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
@@ -31,6 +33,7 @@ export default function UpdatesScreen() {
   const { openSheet, toast } = useOverlay();
   const list = activity.filter((a) => a.action !== 'thread');
   const editorView = useViewRole().role === 'editor';
+  const demo = useIsDemo();
   const invites = usePendingInvites();
   const { profile } = useAuth();
 
@@ -63,7 +66,7 @@ export default function UpdatesScreen() {
       return;
     }
     const p = projects.find((x) => x.cover_image === `sample:${a.open}`);
-    if (p) edOpen(edView(p, profile?.name || 'Your creator'));
+    if (p) edOpen(edView(p, creatorName(p, profile?.name || 'Your creator')));
     else toast('That sample project isn’t in your list', undefined, false);
   }
 
@@ -74,7 +77,8 @@ export default function UpdatesScreen() {
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         {editorView ? (
           <View style={styles.list}>
-            {ED_ACTIVITY.map((a, i) => (
+            {!demo && <Text style={styles.empty}>Nothing new on your projects.</Text>}
+            {(demo ? ED_ACTIVITY : []).map((a, i) => (
               <Pressable key={i} accessibilityRole="button" onPress={() => edGo(a)} style={({ pressed }) => [styles.row, i > 0 && styles.line, pressed && { backgroundColor: '#26262A' }]}>
                 <Avatar k={a.by} size={36} />
                 <View style={styles.tx}>

@@ -4,13 +4,14 @@
  * the next version from the photo library (striped progress) or send a link.
  */
 import { type ImageSource } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, interpolateColor, LayoutAnimationConfig, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, Chip, IconButton, Tag } from '@/components/brand/bits';
@@ -21,11 +22,14 @@ import { FocusRow, PinChooser } from '@/components/review/note-sheets';
 import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
+import { useCreatorName } from '@/components/editor/ed-sheets';
+import { creatorKey } from '@/lib/people';
 import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { saveFileToPhotos, SaveError } from '@/lib/download';
 import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
@@ -33,11 +37,10 @@ import { usd } from '@/lib/me';
 import { SMALLER_VIDEO } from '@/lib/project-files';
 import { editorName, finishedLabel, weekday, type Project } from '@/lib/projects';
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
-import { currentVersion, loadReview, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
+import { currentVersion, loadReview, setNoteDone, updateNotes, useReviewData, versionNumber, useWatchReview } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
 import { MAX_UPLOAD_BYTES, safeFileName, tooBigLine, uploadWithProgress, UploadError, type UploadTask } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
@@ -56,61 +59,65 @@ function useMedia(v: Version | null) {
   return { picture: v ? picture : null, videoUrl: v ? videoUrl : null };
 }
 
-/* ---------- Maya's notes (edNotesSheet) ---------- */
+/* ---------- the creator's notes (edNotesSheet) ---------- */
+
+/** How long a just-ticked note stays where it is before it moves to its new group. */
+const TICK_HOLD_MS = 650;
 
 function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projectId: string; me: string; onUpload: () => void; focusId?: string | null; onSeekNote?: (n: Note) => void }) {
   const p = useProject(projectId);
   const data = useReviewData(projectId);
   const [doneOpen, setDoneOpen] = useState(() => !!focusId && !!data.notes.find((n) => n.id === focusId)?.done);
-  const { openSheet } = useOverlay();
+  // Notes just ticked or unticked stay in their old group for a moment (id → done before the tap).
+  const [held, setHeld] = useState<Record<string, boolean>>({});
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const t = timers.current;
+    return () => t.forEach(clearTimeout);
+  }, []);
+  const { openSheet, toast } = useOverlay();
   if (!p) return null;
   const v = p.current_version;
   const ed = p.editor_keys[0] ?? 'L';
   const notes = data.notes.filter((n) => n.by_key === 'M' && n.status === 'sent' && n.kind !== 'pin');
   const open = notes.filter((n) => !n.done);
   const done = notes.filter((n) => n.done);
+  // Which group a row sits in: its saved `done`, unless it was ticked a moment ago.
+  const inOpen = (n: Note) => (n.id in held ? !held[n.id] : !n.done);
+  const openRows = notes.filter(inOpen);
+  const doneRows = notes.filter((n) => !inOpen(n));
   const waiting = p.turn === 'me';
   const cur = currentVersion(data);
+
+  const hold = (id: string, was: boolean) => {
+    setHeld((h) => (id in h ? h : { ...h, [id]: was }));
+    const t = timers.current.get(id);
+    if (t) clearTimeout(t);
+    timers.current.set(
+      id,
+      setTimeout(() => {
+        timers.current.delete(id);
+        setHeld(({ [id]: _gone, ...rest }) => rest);
+      }, TICK_HOLD_MS),
+    );
+  };
   const tick = (ids: string[], on: boolean) => {
-    if (!on) return updateNotes(projectId, ids, { done: false });
+    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
     ids.forEach((i) => {
       const n = notes.find((x) => x.id === i);
-      if (n && !n.done) updateNotes(projectId, [i], { done: true, reply_text: n.reply_text ?? `Fixed in v${v + 1}.`, reply_by_key: n.reply_by_key ?? ed });
+      if (!n || n.done === on) return;
+      hold(i, n.done);
+      if (on) setDoneOpen(true);
+      const extra: Partial<Note> = on && !n.reply_text ? { reply_text: `Fixed in v${v + 1}.`, reply_by_key: n.reply_by_key ?? ed } : {};
+      setNoteDone(projectId, i, on, extra).then((ok) => {
+        if (!ok) toast('Couldn’t save that · try again', undefined, false);
+      });
     });
   };
 
-  const row = (n: Note) => {
-    const nv = versionNumber(data, n.version_id);
-    return (
-      <FocusRow key={n.id} on={n.id === focusId}>
-      <View style={[styles.nrow, n.done && { opacity: 0.35 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Go to ${fmt(n.time_seconds)}`} disabled={!onSeekNote} onPress={() => onSeekNote?.(n)} style={styles.flex}>
-          <View style={styles.nwho}>
-            <Avatar k="M" size={20} />
-            <Text style={styles.nwhoName}>{me}</Text>
-            <Text style={styles.ntime}>{fmt(n.time_seconds)}</Text>
-            {nv < v && !n.done && <Text style={styles.nfrom}>FROM V{nv} · OPEN</Text>}
-          </View>
-          {n.body ? <Text style={styles.ntxt}>{n.body}</Text> : null}
-          {n.reply_text && (
-            <View style={styles.nrep}>
-              <Avatar k={n.reply_by_key ?? ed} size={18} />
-              <Text style={styles.nrepText}>{n.reply_text}</Text>
-            </View>
-          )}
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={n.done ? 'Reopen' : 'Mark fixed'}
-          onPress={() => tick([n.id], !n.done)}
-          hitSlop={8}
-          style={[styles.circ, n.done && styles.circOn]}>
-          {n.done && <Icon name="check" size={16} strokeWidth={2.4} />}
-        </Pressable>
-      </View>
-      </FocusRow>
-    );
-  };
+  const row = (n: Note) => (
+    <EdNoteRow key={n.id} n={n} nv={versionNumber(data, n.version_id)} v={v} me={me} ck={p ? creatorKey(p) : 'M'} ed={ed} focused={n.id === focusId} onTick={() => tick([n.id], !n.done)} onSeek={onSeekNote} />
+  );
 
   return (
     <View>
@@ -144,20 +151,106 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
           }}
         />
       )}
-      {open.length ? open.map(row) : <Text style={styles.empty}>All fixed.</Text>}
-      {done.length > 0 && (
-        <>
-          <Pressable accessibilityRole="button" onPress={() => setDoneOpen((o) => !o)} style={styles.ndone}>
-            <Text style={styles.ndoneText}>Fixed · {done.length}</Text>
-            <View style={{ transform: [{ rotate: doneOpen ? '180deg' : '0deg' }] }}>
-              <Icon name="down" size={16} color={Color.text2} />
-            </View>
-          </Pressable>
-          {doneOpen && done.map(row)}
-        </>
+      {/* One flat keyed list, so a ticked row slides to its new group instead of being remade. */}
+      <LayoutAnimationConfig skipEntering>
+        <View>
+          {[
+            ...openRows.map(row),
+            ...(openRows.length
+              ? []
+              : [
+                  <Animated.View key="empty" layout={LinearTransition.duration(300)} entering={FadeIn.duration(220)} exiting={FadeOut.duration(150)}>
+                    <Text style={styles.empty}>All fixed.</Text>
+                  </Animated.View>,
+                ]),
+            ...(doneRows.length
+              ? [
+                  <Animated.View key="fixed-head" layout={LinearTransition.duration(300)} entering={FadeIn.duration(220)} exiting={FadeOut.duration(150)}>
+                    <Pressable accessibilityRole="button" onPress={() => setDoneOpen((o) => !o)} style={styles.ndone}>
+                      <Text style={styles.ndoneText}>Fixed · {doneRows.length}</Text>
+                      <View style={{ transform: [{ rotate: doneOpen ? '180deg' : '0deg' }] }}>
+                        <Icon name="down" size={16} color={Color.text2} />
+                      </View>
+                    </Pressable>
+                  </Animated.View>,
+                  ...(doneOpen ? doneRows.map(row) : []),
+                ]
+              : []),
+          ]}
+        </View>
+      </LayoutAnimationConfig>
+      {!waiting && p.status !== 'done' && (
+        <Animated.View layout={LinearTransition.duration(300)}>
+          <BigButton label={`Upload v${v + 1}${open.length ? ` · ${open.length} open` : ''}`} onPress={onUpload} style={{ marginTop: 16 }} />
+        </Animated.View>
       )}
-      {!waiting && p.status !== 'done' && <BigButton label={`Upload v${v + 1}${open.length ? ` · ${open.length} open` : ''}`} onPress={onUpload} style={{ marginTop: 16 }} />}
     </View>
+  );
+}
+
+/** One of the creator's notes in the editor's list. Ticked: text struck through and dimmed. */
+function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note; nv: number; v: number; me: string; ck: string; ed: string; focused: boolean; onTick: () => void; onSeek?: (n: Note) => void }) {
+  const dim = useSharedValue(n.done ? 1 : 0);
+  useEffect(() => {
+    dim.set(withTiming(n.done ? 1 : 0, { duration: 220 }));
+  }, [n.done, dim]);
+  const fade = useAnimatedStyle(() => ({ opacity: 1 - dim.get() * 0.6 }));
+  return (
+    <Animated.View layout={LinearTransition.duration(300)} entering={FadeIn.duration(220)} exiting={FadeOut.duration(180)}>
+      <FocusRow on={focused}>
+        <View style={styles.nrow}>
+          <Animated.View style={[styles.flex, fade]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Go to ${fmt(n.time_seconds)}`} disabled={!onSeek} onPress={() => onSeek?.(n)}>
+              <View style={styles.nwho}>
+                <Avatar k={ck} size={20} />
+                <Text style={styles.nwhoName}>{me}</Text>
+                <Text style={styles.ntime}>{fmt(n.time_seconds)}</Text>
+                {nv < v && !n.done && <Text style={styles.nfrom}>FROM V{nv} · OPEN</Text>}
+              </View>
+              {n.body ? <Text style={[styles.ntxt, n.done && styles.struck]}>{n.body}</Text> : null}
+              {n.reply_text && (
+                <View style={styles.nrep}>
+                  <Avatar k={n.reply_by_key ?? ed} size={18} />
+                  <Text style={styles.nrepText}>{n.reply_text}</Text>
+                </View>
+              )}
+            </Pressable>
+          </Animated.View>
+          <TickCircle on={n.done} onPress={onTick} />
+        </View>
+      </FocusRow>
+    </Animated.View>
+  );
+}
+
+/** Empty circle → filled accent circle with a white check, with a small pop. And back. */
+function TickCircle({ on, onPress }: { on: boolean; onPress: () => void }) {
+  const accent = Color.violet;
+  const clear = `${accent}00`;
+  const ring = Color.meta;
+  const t = useSharedValue(on ? 1 : 0);
+  const scale = useSharedValue(1);
+  const was = useRef(on);
+  useEffect(() => {
+    if (was.current === on) return;
+    was.current = on;
+    t.set(withTiming(on ? 1 : 0, { duration: 180 }));
+    scale.set(withSequence(withTiming(on ? 1.2 : 0.9, { duration: 110 }), withSpring(1, { damping: 12, stiffness: 320 })));
+  }, [on, t, scale]);
+  const circ = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+    backgroundColor: interpolateColor(t.get(), [0, 1], [clear, accent]),
+    borderColor: interpolateColor(t.get(), [0, 1], [ring, accent]),
+  }));
+  const check = useAnimatedStyle(() => ({ opacity: t.get(), transform: [{ scale: 0.4 + 0.6 * t.get() }] }));
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={on ? 'Reopen' : 'Mark fixed'} accessibilityState={{ checked: on }} onPress={onPress} hitSlop={8}>
+      <Animated.View style={[styles.circ, circ]}>
+        <Animated.View style={check}>
+          <Icon name="check" size={16} strokeWidth={2.4} color={Color.white} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -329,20 +422,23 @@ export default function EditorProject() {
   const insets = useSafeAreaInsets();
   const p = useProject(id);
   const data = useReviewData(id);
-  const { profile } = useAuth();
   const { refreshProject } = useProjects();
   const { openSheet, closeSheet, toast, banner } = useOverlay();
+  const isDemo = useIsDemo();
   const saveFailed = useSaveFailed();
   const cur = currentVersion(data);
   const { picture, videoUrl } = useMedia(cur);
   const [t, setT] = useState(3);
   const [clock, setClock] = useState<Clock>({ playing: false, seekNonce: 0, seekTo: 3 });
   const [pending, setPending] = useState<Pending | null>(null);
-  const me = profile?.name || 'Your creator';
+  // The creator: their real name and photo, never mine (020). The demo account plays both sides.
+  const me = useCreatorName(id);
+  const ck = p ? creatorKey(p) : 'M';
 
   useEffect(() => {
     loadReview(id);
   }, [id]);
+  useWatchReview(id);
 
   const notes = useMemo(() => data.notes.filter((n) => n.by_key === 'M' && n.status === 'sent' && n.kind !== 'pin'), [data.notes]);
   const open = notes.filter((n) => !n.done);
@@ -485,7 +581,7 @@ export default function EditorProject() {
   const briefSheet = () => openSheet(<BriefSheet projectId={id} />);
 
   function replySheet() {
-    openSheet(<ReplySheet me={me} onSend={async (txt) => {
+    openSheet(<ReplySheet me={me} ck={ck} onSend={async (txt) => {
       closeSheet();
       await supabase.from('messages').insert({ editor_key: ed, from_me: false, body: txt });
       await supabase.from('activity').insert({ project_id: id, by_key: ed, title: `${editorName(p!)} sent a message`, body: txt, action: 'thread', unread: true });
@@ -504,7 +600,7 @@ export default function EditorProject() {
               ['compare', 'Versions', v ? `v${v} current${v > 1 ? ` · v${v - 1}` : ''}${v > 2 ? ' · v1' : ''}` : 'No version yet', () => openSheet(<VersionsSheet projectId={id} />)],
               ['footage', 'Footage', 'Watch, add or save the clips', footageSheet],
               ['list', 'Brief and references', p!.brief ? 'Brief written · tap to read' : 'No brief yet', briefSheet],
-              ['money', 'Money', `${usd(m.now)} earned · ${usd(m.onApproval)} on approval`, null],
+              ['money', 'Money', m.free ? 'Free project · nothing to pay' : `${usd(m.now)} earned · ${usd(m.onApproval)} on approval`, null],
             ] as [IconName, string, string, (() => void) | null][]
           ).map(([i, title, sub, onPress]) => (
             <Pressable key={title} accessibilityRole="button" disabled={!onPress} onPress={() => onPress && (closeSheet(), setTimeout(onPress, 380))} style={({ pressed }) => [styles.card, styles.row, pressed && { opacity: 0.8 }]}>
@@ -530,32 +626,32 @@ export default function EditorProject() {
     await refreshProject(id);
     banner(
       <>
-        <Avatar k="M" size={36} />
+        <Avatar k={ck} size={36} />
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>
             {me} approved v{v}
           </Text>
           <Text style={styles.meta}>
-            {usd(m.onApproval)} is on its way to you · {p!.name}
+            {m.free ? `It's final · ${p!.name}` : `${usd(m.onApproval)} is on its way to you · ${p!.name}`}
           </Text>
         </View>
       </>,
       () => {},
     );
-    setTimeout(() => toast(`Paid ${usd(m.onApproval)} · arrives ${shortDate(addDays(null, 2))}`), 900);
+    if (!m.free) setTimeout(() => toast(`Paid ${usd(m.onApproval)} · arrives ${shortDate(addDays(null, 2))}`), 900);
   }
 
   let decide: React.ReactNode;
-  if (p.status === 'done') decide = <DecisionBar who="M" title={`v${v} is final`} sub={`${usd(m.price)} paid · thanks from ${me}`} />;
+  if (p.status === 'done') decide = <DecisionBar who={ck} title={`v${v} is final`} sub={m.free ? `Thanks from ${me}` : `${usd(m.price)} paid · thanks from ${me}`} />;
   else if (waiting)
     decide = (
-      <DecisionBar who="M" title={`v${v} sent to ${me}`} sub={`${usd(m.now)} earned · ${me} is reviewing`}>
-        <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />
+      <DecisionBar who={ck} title={`v${v} sent to ${me}`} sub={m.free ? `${me} is reviewing` : `${usd(m.now)} earned · ${me} is reviewing`}>
+        {isDemo && <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />}
       </DecisionBar>
     );
   else
     decide = (
-      <DecisionBar who="M" title={`${notes.length} notes · ${notes.length - open.length} fixed`} sub={open.length ? `${open.length} open · v${v + 1} due ${weekday(p.due_date)}` : `All fixed · ready for v${v + 1}`}>
+      <DecisionBar who={ck} title={`${notes.length} notes · ${notes.length - open.length} fixed`} sub={open.length ? `${open.length} open · v${v + 1} due ${weekday(p.due_date)}` : `All fixed · ready for v${v + 1}`}>
         <DButton label={`Upload v${v + 1}`} onPress={upload} />
       </DecisionBar>
     );
@@ -577,7 +673,7 @@ export default function EditorProject() {
             {p.name}
           </Text>
           <View style={styles.ttSub}>
-            <Avatar k="M" size={14} />
+            <Avatar k={ck} size={14} />
             <Text style={styles.ttSubText} numberOfLines={1}>
               {p.status === 'done' ? `${finishedLabel(p)} · v${v} is final` : waiting ? `Waiting on ${me} · v${v} sent` : `Your turn · v${v + 1} due ${weekday(p.due_date)} 6 pm`}
             </Text>
@@ -663,12 +759,12 @@ export default function EditorProject() {
   );
 }
 
-function ReplySheet({ me, onSend }: { me: string; onSend: (text: string) => void }) {
+function ReplySheet({ me, ck, onSend }: { me: string; ck: string; onSend: (text: string) => void }) {
   const [text, setText] = useState('');
   return (
     <View>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 4, marginBottom: 12 }}>
-        <Avatar k="M" size={26} />
+        <Avatar k={ck} size={26} />
         <Text style={styles.rowTitle}>Message {me}</Text>
       </View>
       <TextInput autoFocus value={text} onChangeText={setText} multiline placeholder="Ask about a note, or tell them what changed" placeholderTextColor={Color.meta} selectionColor={Color.violet} keyboardAppearance="dark" style={styles.area} />
@@ -716,7 +812,7 @@ const styles = themed(() => StyleSheet.create({
   nrep: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: '#3A3A42' },
   nrepText: { flex: 1, fontFamily: Font.regular, fontSize: 15, lineHeight: 20, color: Color.text2 },
   circ: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: Color.meta, alignItems: 'center', justifyContent: 'center' },
-  circOn: { backgroundColor: '#3A3A40', borderColor: '#3A3A40' },
+  struck: { textDecorationLine: 'line-through' },
   ndone: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
   ndoneText: { fontFamily: Font.medium, fontSize: 15, lineHeight: 20, color: Color.text2 },
   empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },

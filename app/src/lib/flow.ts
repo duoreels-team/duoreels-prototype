@@ -3,15 +3,39 @@
  * The editor's side is a demo (prototype simUpload / simAsk) until editors are real people.
  */
 import { isoDay } from '@/lib/dates';
+import { isDemoMe, myId, person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
-import { addDays, money, type Note } from '@/lib/review';
+import { addDays, money, usd, type Note } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 
 type Result = { error: string | null };
 
+const dotDay = (iso: string | null) => (iso ? `${Number(iso.slice(5, 7))}.${Number(iso.slice(8, 10))}` : '');
+
 function friendly(e: { message?: string } | null | undefined): string {
   if (!e) return "Couldn't save that. Try again.";
   return /network|fetch/i.test(e.message ?? '') ? "Can't reach Duoreels. Check your connection." : "Couldn't save that. Try again.";
+}
+
+/**
+ * Something the OTHER person on the project should see (020): "Emily uploaded v2", "Gaby sent
+ * 3 notes". Saved with audience 'members', so their phone shows it live (with a toast).
+ * The demo account plays both sides itself, so it keeps the prototype's own rows.
+ */
+export async function shareActivity(p: Project, row: { title: (me: string) => string; body: string; tag?: string; tag_tone?: string; action?: 'review' | 'ask' | 'thread' }) {
+  const me = myId();
+  if (isDemoMe() || !me) return;
+  await supabase.from('activity').insert({
+    project_id: p.id,
+    by_key: me,
+    title: row.title(person(me).name),
+    body: row.body,
+    tag: row.tag ?? null,
+    tag_tone: row.tag_tone ?? null,
+    action: row.action ?? 'review',
+    unread: true,
+    audience: 'members',
+  });
 }
 
 /* ---------- the editor uploads the next version (simUpload) ---------- */
@@ -79,15 +103,12 @@ export async function simUpload(p: Project, given?: VersionMedia, whatChanged?: 
     }
   }
 
-  await supabase.from('activity').insert({
-    project_id: p.id,
-    by_key: ed,
-    title: `${editorName(p)} uploaded v${v}`,
-    body: whatChanged?.trim() ? `v${v} is up. ${whatChanged.trim()}` : `v${v} is up. Take a look when you can.`,
-    tag: `NEW V${v} · REVIEW`,
-    tag_tone: 'violet',
-    action: 'review',
-  });
+  const body = whatChanged?.trim() ? `v${v} is up. ${whatChanged.trim()}` : `v${v} is up. Take a look when you can.`;
+  if (isDemoMe()) {
+    await supabase.from('activity').insert({ project_id: p.id, by_key: ed, title: `${editorName(p)} uploaded v${v}`, body, tag: `NEW V${v} · REVIEW`, tag_tone: 'violet', action: 'review' });
+  } else {
+    await shareActivity(p, { title: (me) => `${me} uploaded v${v}`, body, tag: `NEW V${v} · REVIEW`, tag_tone: 'violet' });
+  }
   return { error: null, v };
 }
 
@@ -98,15 +119,13 @@ export async function simAsk(p: Project): Promise<Result> {
   const upd = await supabase.from('projects').update({ asks_extra_day: true, turn: 'me' }).eq('id', p.id);
   if (upd.error) return { error: friendly(upd.error) };
   const due = p.due_date ?? isoDay(new Date());
-  await supabase.from('activity').insert({
-    project_id: p.id,
-    by_key: ed,
-    title: `${editorName(p)} asks for 1 more day`,
-    body: 'Could I have one more day? Want to redo the colour.',
-    tag: `REPLY BY ${Number(due.slice(5, 7))}.${Number(due.slice(8, 10))}`,
-    tag_tone: 'yellow',
-    action: 'ask',
-  });
+  const tag = `REPLY BY ${Number(due.slice(5, 7))}.${Number(due.slice(8, 10))}`;
+  const body = 'Could I have one more day? Want to redo the colour.';
+  if (isDemoMe()) {
+    await supabase.from('activity').insert({ project_id: p.id, by_key: ed, title: `${editorName(p)} asks for 1 more day`, body, tag, tag_tone: 'yellow', action: 'ask' });
+  } else {
+    await shareActivity(p, { title: (me) => `${me} asks for 1 more day`, body: `${p.name} · until ${dotDay(addDays(p.due_date, 1))}`, tag, tag_tone: 'yellow', action: 'ask' });
+  }
   return { error: null };
 }
 
@@ -139,6 +158,8 @@ export async function sendNotes(p: Project, drafts: Note[]): Promise<Result> {
   const u = await supabase.from('projects').update({ new_version: false, turn: 'them' }).eq('id', p.id);
   if (u.error) return { error: friendly(u.error) };
   await markProjectRead(p.id);
+  const k = drafts.length;
+  await shareActivity(p, { title: (me) => `${me} sent ${k} note${k === 1 ? '' : 's'}`, body: `v${p.current_version} · ${p.name}`, tag: `${k} NEW NOTE${k === 1 ? '' : 'S'}`, tag_tone: 'violet' });
   return { error: null };
 }
 
@@ -160,9 +181,11 @@ export async function approve(p: Project): Promise<Result> {
     project_id: p.id,
     by_key: 'M',
     title: `You approved ${p.name}`,
-    body: `You approved it · $${money(p).onApproval} released to ${editorName(p)}`,
+    body: money(p).free ? `You approved it · ${editorName(p)}'s final is ready` : `You approved it · ${usd(money(p).onApproval)} released to ${editorName(p)}`,
     tag: 'DONE',
     tag_tone: 'grey',
   });
+  const m = money(p);
+  await shareActivity(p, { title: (me) => `${me} approved ${p.name}`, body: m.free ? `v${p.current_version} is final` : `v${p.current_version} is final · ${usd(m.onApproval)} on its way to you`, tag: 'DONE', tag_tone: 'grey' });
   return { error: null };
 }

@@ -9,6 +9,7 @@ import { BigButton, Chip } from '@/components/brand/bits';
 import { DateTimeField } from '@/components/new-project/date-time-field';
 import { Color, Font } from '@/constants/brand';
 import { firstCutLabel } from '@/lib/dates';
+import { money, usd } from '@/lib/review';
 
 /* ---------- First cut ---------- */
 
@@ -52,14 +53,14 @@ export function paymentLabel(up: number) {
 }
 
 export function splitMoney(price: number, up: number) {
-  const now = Math.round((price * up) / 100);
-  return { now, later: price - now };
+  const m = money({ price, upfront_percent: up });
+  return { now: m.now, later: m.onApproval };
 }
 
 export function PaymentSheet({ price, initial, onDone }: { price: number; initial: number; onDone: (up: number) => void }) {
   const [text, setText] = useState(String(initial));
   const up = text === '' ? null : Math.min(100, Math.max(0, parseInt(text, 10) || 0));
-  const money = up === null ? null : splitMoney(price, up);
+  const split = up === null ? null : splitMoney(price, up);
 
   return (
     <View>
@@ -111,7 +112,7 @@ export function PaymentSheet({ price, initial, onDone }: { price: number; initia
         })}
       </View>
 
-      <Text style={[styles.meta, styles.summary]}>{money ? `$${money.now} now · $${money.later} on approval` : 'Type how much is paid up front.'}</Text>
+      <Text style={[styles.meta, styles.summary]}>{split ? `${usd(split.now)} now · ${usd(split.later)} on approval` : 'Type how much is paid up front.'}</Text>
 
       <BigButton label="Done" disabled={up === null} onPress={() => up !== null && onDone(up)} />
     </View>

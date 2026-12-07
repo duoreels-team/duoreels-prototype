@@ -17,13 +17,16 @@ import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { Icon } from '@/components/brand/icons';
 import { EdMoreSheet } from '@/components/editor/ed-sheets';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 import { Color, Font, Space } from '@/constants/brand';
 import { edOpen, edView, type EdP } from '@/lib/ed-projects';
+import { useLive } from '@/lib/live';
 import { moneySummary, usd } from '@/lib/me';
+import { creatorKey, creatorName, rememberPerson } from '@/lib/people';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
-import { useProjects } from '@/providers/projects-provider';
+import { useProjects, useSideProjects } from '@/providers/projects-provider';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 const slideIn = (i: number) =>
@@ -38,15 +41,22 @@ export type PendingInvite = { id: string; project_id: string; editor_key: string
 
 export function usePendingInvites() {
   const [list, setList] = useState<PendingInvite[]>([]);
+  const { session, profile } = useAuth();
+  const demo = profile?.is_demo === true;
+  const myId = session?.user.id;
   const load = useCallback(async () => {
     const { data } = await supabase.from('invites').select('id, project_id, editor_key, created_at').eq('status', 'pending').not('editor_key', 'is', null).order('created_at', { ascending: false });
-    setList((data as PendingInvite[]) ?? []);
-  }, []);
+    // Real accounts: only invites sent to you (the demo account accepts its own, to play the editor).
+    setList(((data as PendingInvite[]) ?? []).filter((i) => demo || i.editor_key === myId));
+  }, [demo, myId]);
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+  // A new invite shows up by itself (020).
+  useLive('invites', () => load());
+  useLive('refresh', () => load());
   return { list, reload: load };
 }
 
@@ -56,14 +66,17 @@ export function usePendingInvites() {
  */
 export function useEdProjects() {
   const { profile } = useAuth();
-  const { projects } = useProjects();
+  const { projects, reload } = useProjects();
+  const side = useSideProjects('editor');
   const invites = usePendingInvites();
   const [openCounts, setOpenCounts] = useState<Record<string, number>>({});
-  const me = profile?.name || 'Your creator';
+  const mine = profile?.name || 'Your creator';
+  // Rows say the creator's real name ("v2 · Gaby · due 12.9"), never mine (020).
+  const me = mine;
 
   const pendingIds = useMemo(() => new Set(invites.list.map((i) => i.project_id)), [invites.list]);
-  const mine = projects.filter((p) => !p.is_draft && !pendingIds.has(p.id));
-  const turnIds = mine.filter((p) => p.status === 'in_progress' && p.turn === 'them' && !p.asks_extra_day).map((p) => p.id);
+  const joined = side.filter((p) => !p.is_draft && !pendingIds.has(p.id));
+  const turnIds = joined.filter((p) => p.status === 'in_progress' && p.turn === 'them' && !p.asks_extra_day).map((p) => p.id);
   const turnKey = turnIds.join(',');
 
   // Open notes per project (what the creator sent and the editor hasn't ticked).
@@ -88,8 +101,8 @@ export function useEdProjects() {
     };
   }, [turnKey]);
 
-  const list = mine.map((p) => edView(p, me, openCounts[p.id] ?? 0));
-  return { list, me, invites, projects };
+  const list = joined.map((p) => edView(p, creatorName(p, mine), openCounts[p.id] ?? 0));
+  return { list, me, invites, projects, reload };
 }
 
 /* ---------- one project row (prototype edRow) ---------- */
@@ -108,7 +121,7 @@ export function EdRow({ p, first }: { p: EdP; first?: boolean }) {
         </Text>
         {p.tag && <Tag label={p.tag} tone="violet" height={24} style={{ marginTop: 6, alignSelf: 'flex-start' }} />}
       </View>
-      <Avatar k="M" size={24} />
+      <Avatar k={creatorKey(p.project)} size={24} />
       <IconButton name="more" size={20} color={Color.meta} width={30} label="More" onPress={() => openSheet(<EdMoreSheet id={p.id} />)} style={{ marginRight: -6 }} />
     </Pressable>
   );
@@ -128,20 +141,39 @@ export function EdList({ items, style }: { items: EdP[]; style?: StyleProp<ViewS
 
 export function EditorHome() {
   const insets = useSafeAreaInsets();
-  const { list, me, invites, projects } = useEdProjects();
+  const { list, me, invites, projects, reload } = useEdProjects();
   const glass = useSharedValue(0);
+  const refresh = usePullRefresh(() => Promise.all([reload(), invites.reload()]), insets.top + MAST);
 
   const a1 = list.filter((p) => p.tag && p.st !== 'done');
   const a2 = list.filter((p) => !p.tag && p.st !== 'done');
   const done = list.filter((p) => p.st === 'done');
   const invite = invites.list[0];
-  const inviteProject = invite ? projects.find((p) => p.id === invite.project_id) : null;
+  // A real creator's project isn't yours to read until you join: ask the server (017).
+  const [remote, setRemote] = useState<{ id: string; project: { name: string; price: number | null; rounds: number }; creator: { name: string | null } } | null>(null);
+  const local = invite ? projects.find((p) => p.id === invite.project_id) : null;
+  useEffect(() => {
+    if (!invite || local) return;
+    let live = true;
+    supabase.rpc('invite_for_me', { p_invite: invite.id }).then(({ data }) => {
+      if (live) setRemote(data ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [invite, local]);
+  const inviteProject = local ?? (remote && invite && remote.id === invite.id ? remote.project : null);
+  const inviter = local ? creatorName(local, me) : remote?.creator.name || 'A creator';
+  // The person who invited you: their photo and initial, not yours (020).
+  const inviterKey = local ? creatorKey(local) : invite ? `inviter-${invite.id}` : 'E';
+  if (!local && invite && remote) rememberPerson(inviterKey, remote.creator.name || 'A creator', (remote.creator as { avatar_url?: string | null }).avatar_url, '#8E6CFF');
   const earned = moneySummary(projects).paidThisMonth;
 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
       <ScrollView
+        refreshControl={refresh}
         contentContainerStyle={{ paddingTop: insets.top + MAST, paddingBottom: 110 }}
         scrollEventThrottle={16}
         onScroll={(e) => {
@@ -154,11 +186,11 @@ export function EditorHome() {
             <Animated.View entering={slideIn(0)}>
               <Pressable accessibilityRole="button" onPress={() => router.push(`/join/${invite.id}`)} style={styles.inviteCard}>
                 <LinearGradient colors={[Color.surface, '#13203a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                <Avatar k="M" size={40} />
+                <Avatar k={inviterKey} size={40} />
                 <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>{me} invited you</Text>
+                  <Text style={styles.rowTitle}>{inviter} invited you</Text>
                   <Text style={styles.meta}>
-                    {inviteProject.name} · ${inviteProject.price ?? 75} · {inviteProject.rounds} rounds
+                    {inviteProject.name} · {usd(inviteProject.price ?? 75)} · {inviteProject.rounds} rounds
                   </Text>
                 </View>
                 <Icon name="chev" size={18} />

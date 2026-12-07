@@ -5,7 +5,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,11 +15,15 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { ReelTile, Stars } from '@/components/market/bits';
 import { ReelViewer } from '@/components/market/story';
+import { logEditorVisit } from '@/lib/editor-stats';
 import { Color, Font, Space, themed } from '@/constants/brand';
-import { reviewsOf, toggleSaved, useMarket } from '@/lib/market';
-import { person } from '@/lib/people';
+import { useEd } from '@/lib/ed-state';
+import { reviewsOf, toggleSaved, useMarket, type Editor } from '@/lib/market';
+import { isRealKey, person } from '@/lib/people';
 import { editorName, useCover, type Project } from '@/lib/projects';
+import { usd } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 import { Image } from 'expo-image';
@@ -39,9 +43,22 @@ function InviteEditorSheet({ k }: { k: string }) {
   const { projects, refreshProject } = useProjects();
   const { closeSheet, toast } = useOverlay();
   const name = person(k).name;
-  const mine = projects.filter((p) => p.status === 'in_progress').slice(0, 3);
+  const real = isRealKey(k);
+  // Real editors join your own projects; the demo's sample projects stay with the samples.
+  const mine = projects.filter((p) => p.status === 'in_progress' && !p.is_draft && (!real || !p.is_sample)).slice(0, 3);
   async function inviteTo(p: Project) {
     closeSheet();
+    if (real) {
+      // A real editor (017): the server sends the invite to their email; you never see it.
+      const { error } = await supabase.rpc('invite_market_editor', { p_project: p.id, p_editor: k });
+      if (error) {
+        toast(/taking work/.test(error.message) ? `${name} isn’t taking work right now` : "Couldn't send the invite · check your connection", undefined, false);
+        return;
+      }
+      refreshProject(p.id);
+      toast(`Invite emailed to ${name} · ${p.name}`);
+      return;
+    }
     const { data: user } = await supabase.auth.getUser();
     const inv = await supabase.from('invites').insert({ project_id: p.id, editor_key: k, invited_by: user.user?.id, status: 'pending' });
     if (inv.error) {
@@ -93,8 +110,32 @@ export default function EditorProfile() {
   const { openSheet, toast } = useOverlay();
   const [tab, setTab] = useState<'reels' | 'reviews'>('reels');
   const [reel, setReel] = useState<number | null>(null);
-  const e = market.editors.find((x) => x.key === k);
+  // k = 'me': "Preview my page" in the editor view — your own page, as creators will see it.
+  const me = k === 'me';
+  const ed = useEd();
+  const { profile } = useAuth();
+  const e: Editor | undefined = me
+    ? {
+        key: 'me',
+        name: profile?.name || 'You',
+        stars: 0,
+        style: ed.page.Headline || 'Reels',
+        tags: ed.tags,
+        price: ed.pk[0]?.[2] ?? 0,
+        projects: 0,
+        reels: ed.reels.map((r) => r.img),
+        durations: ed.reels.map((r) => r.dur ?? ''),
+        videos: ed.reels.map((r) => r.video),
+        sort: 0,
+      }
+    : market.editors.find((x) => x.key === k);
   const saved = market.saved.includes(k);
+  const real = e?.real;
+  // A creator opening a real editor's page: counts in their "saw you this week" (019).
+  const isReal = !!real;
+  useEffect(() => {
+    if (isReal) logEditorVisit(k);
+  }, [isReal, k]);
 
   if (!e) {
     return (
@@ -114,6 +155,7 @@ export default function EditorProfile() {
       <PageTop
         title=""
         right={
+          me ? undefined : (
           <>
             <IconButton
               name={saved ? 'heart-filled' : 'heart'}
@@ -127,38 +169,48 @@ export default function EditorProfile() {
             />
             <IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${e.name} on Duoreels · ${e.style}\n${link}`, url: link })} />
           </>
+          )
         }
       />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <Animated.View entering={slide} style={styles.head}>
-          <Avatar k={k} size={64} />
+          <Avatar k={me ? 'M' : k} size={64} />
           <View style={styles.flex}>
             <Text style={styles.t28}>{e.name}</Text>
-            <Text style={styles.meta}>Short-form editor · {e.style}</Text>
-            <Text style={styles.meta}>
-              <Icon name="star" size={11} color={Color.violet} /> {e.stars.toFixed(1)} ({reviews.length}) · {e.projects} projects · replies in 1–2 h
-            </Text>
+            <Text style={styles.meta}>{me || real ? e.style : `Short-form editor · ${e.style}`}</Text>
+            {me || real ? (
+              <Text style={styles.meta}>
+                New on Duoreels
+                {real?.city ? ` · ${real.city}` : ''}
+                {(me ? ed.page['Reply time'] : real?.replyTime) ? ` · ${(me ? ed.page['Reply time'] : real!.replyTime).toLowerCase()}` : ''}
+              </Text>
+            ) : (
+              <Text style={styles.meta}>
+                {e.is_sample ? 'SAMPLE · ' : ''}
+                <Icon name="star" size={11} color={Color.violet} /> {e.stars.toFixed(1)} ({reviews.length}) · {e.projects} projects · replies in 1–2 h
+              </Text>
+            )}
           </View>
         </Animated.View>
 
+        {!me && (
         <View style={styles.ctaRow}>
           <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
+          {/* Real editors: a real chat (018); the samples answer with the demo reply. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
             <Icon name="chat" size={20} />
           </Pressable>
         </View>
+        )}
 
         <View style={styles.prices}>
-          <View style={styles.pricecard}>
-            <Text style={styles.meta}>Short</Text>
-            <Text style={styles.priceBig}>${e.price}</Text>
-            <Text style={styles.meta}>≤ 60 s · 2 rounds</Text>
-          </View>
-          <View style={styles.pricecard}>
-            <Text style={styles.meta}>Long</Text>
-            <Text style={styles.priceBig}>${e.price + 80}</Text>
-            <Text style={styles.meta}>1–5 min · 3 rounds</Text>
-          </View>
+          {(me ? ed.pk.slice(0, 2) : real ? real.packages.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
+            <View key={`${n}-${pr}`} style={styles.pricecard}>
+              <Text style={styles.meta}>{n}</Text>
+              <Text style={styles.priceBig}>{usd(pr)}</Text>
+              <Text style={styles.meta}>{d}</Text>
+            </View>
+          ))}
         </View>
 
         <Seg options={[['reels', 'Reels'], ['reviews', `Reviews · ${reviews.length}`]] as const} value={tab} onChange={setTab} style={{ width: 220, marginTop: 16 }} />

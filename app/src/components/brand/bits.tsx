@@ -9,7 +9,7 @@ import Svg, { Defs, Line, LinearGradient as SvgGradient, Path, Polygon, Stop, Te
 
 import { CLAP, Icon, TIER_INK, TIER_STOPS, type IconName, type PlanTier } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
-import { person } from '@/lib/people';
+import { isMe, person } from '@/lib/people';
 import { usePendingPhoto } from '@/lib/my-photo';
 import { useAuth } from '@/providers/auth-provider';
 import { useCover, mmss, type Project, type TagTone } from '@/lib/projects';
@@ -235,13 +235,15 @@ export function Chip({
 /* ---------- avatar: coloured circle with the initial ---------- */
 
 export function Avatar({ k, size = 24, ring }: { k: string; size?: number; ring?: string }) {
-  const p = person(k);
   const { profile } = useAuth();
+  const p = isMe(k) ? person('M') : person(k);
   const justPicked = usePendingPhoto();
-  // "M" is you: your photo (the one you just picked, while it uploads) and your initial.
-  const mine = k === 'M';
-  const photo = mine ? (justPicked ?? profile?.avatar_url) : null;
-  const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k;
+  // "M" (or your own account id) is you: your photo (the one you just picked, while it
+  // uploads) and your initial.
+  const mine = isMe(k);
+  // A real editor (their account id as the key, 017): their photo, else their initial.
+  const photo = mine ? (justPicked ?? profile?.avatar_url) : (p.photo ?? null);
+  const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k.length > 1 ? (p.name[0] ?? 'E').toUpperCase() : k;
   return (
     // No ring on its own (2c64f23); stacked avatars get a 2 pt ring in the card colour.
     <View style={[styles.avatar, ring ? { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2, backgroundColor: ring } : { margin: 0, backgroundColor: 'transparent' }]}>

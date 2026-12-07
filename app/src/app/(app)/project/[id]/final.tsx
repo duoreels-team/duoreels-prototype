@@ -16,7 +16,7 @@ import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
 import { Color, Font, Space } from '@/constants/brand';
 import { editorName } from '@/lib/projects';
-import { money, versionPicture, versionVideoUrl } from '@/lib/review';
+import { money, usd, versionPicture, versionVideoUrl } from '@/lib/review';
 import { currentVersion, loadReview, useReviewData } from '@/lib/review-store';
 import { useProject } from '@/providers/projects-provider';
 
@@ -86,15 +86,17 @@ export default function FinalScreen() {
           <Icon name="chev" size={18} />
         </Pressable>
 
-        <View style={styles.card}>
-          <Avatar k={p.editor_keys[0] ?? 'L'} size={34} />
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle}>
-              ${m.onApproval} released to {editorName(p)}
-            </Text>
-            <Text style={styles.meta}>Paid when you approved · receipt in Me</Text>
+        {!m.free && (
+          <View style={styles.card}>
+            <Avatar k={p.editor_keys[0] ?? 'L'} size={34} />
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>
+                {usd(m.onApproval)} released to {editorName(p)}
+              </Text>
+              <Text style={styles.meta}>Paid when you approved · receipt in Me</Text>
+            </View>
           </View>
-        </View>
+        )}
       </ScrollView>
       {downloading && cur && <DownloadOverlay version={cur} projectName={p.name} onClose={() => setDownloading(false)} />}
     </View>

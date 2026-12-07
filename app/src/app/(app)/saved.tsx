@@ -16,6 +16,7 @@ import { ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
 import { reviewsOf, toggleSaved, useMarket } from '@/lib/market';
 import { person } from '@/lib/people';
+import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export default function SavedEditors() {
@@ -65,7 +66,7 @@ export default function SavedEditors() {
                       <Text style={styles.meta}>
                         <Icon name="star" size={11} color={Color.violet} /> {e.stars.toFixed(1)} ({reviewsOf(e.key).length}) · {e.style}
                       </Text>
-                      <Text style={styles.meta}>from ${e.price}</Text>
+                      <Text style={styles.meta}>from {usd(e.price)}</Text>
                     </View>
                     <View style={{ width: 44 }}>
                       <ReelTile img={e.reels[0]} />

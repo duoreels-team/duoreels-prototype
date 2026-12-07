@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 
 import { Color } from '@/constants/brand';
+import { useLive } from '@/lib/live';
 import { useWebOpen } from '@/lib/web-open';
-import { OverlayProvider } from '@/providers/overlay-provider';
+import { OverlayProvider, useOverlay } from '@/providers/overlay-provider';
 import { ProjectsProvider } from '@/providers/projects-provider';
 import { ViewRoleProvider, useViewRole } from '@/providers/view-role';
 
@@ -16,10 +17,18 @@ export default function SignedInLayout() {
       <ViewRoleProvider>
       <OverlayProvider>
         <Screens />
+        <LiveToasts />
       </OverlayProvider>
       </ViewRoleProvider>
     </ProjectsProvider>
   );
+}
+
+/** "Emily uploaded v2" / "Gaby sent 3 notes": a toast when the other person does something (020). */
+function LiveToasts() {
+  const { toast } = useOverlay();
+  useLive('news', (e) => toast(e.title, undefined, true, 3600));
+  return null;
 }
 
 /** Drawn again from the start when you switch Creator / Editor, so every screen takes the new colour. */

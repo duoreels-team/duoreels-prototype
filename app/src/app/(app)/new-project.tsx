@@ -19,13 +19,15 @@ import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
 import { NewTypeSheet } from '@/components/new-project/new-type-sheet';
 import { Icon } from '@/components/brand/icons';
 import { UploadBar } from '@/components/brand/upload-bar';
+import { NumStepper } from '@/components/brand/num-stepper';
 import { transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
-import { InviteSheet, PickEditorSheet, editorFullName } from '@/components/new-project/sheets';
+import { InviteSheet, NO_PICK, PickEditorSheet, editorFullName, typedWho } from '@/components/new-project/sheets';
 import { FirstCutSheet, PaymentSheet, paymentLabel } from '@/components/new-project/terms-sheets';
 import { Color, Font, Space } from '@/constants/brand';
 import { defaultFirstCut, firstCutLabel, isoDay } from '@/lib/dates';
-import { person } from '@/lib/people';
+import { isRealKey, person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
+import { onUserChange } from '@/lib/reset-caches';
 import { AI_FAIL, aiCall } from '@/lib/ai';
 import { SMALLER_VIDEO } from '@/lib/project-files';
 import { fetchTemplates } from '@/lib/templates';
@@ -55,6 +57,9 @@ type Ref = { key: string; thumb: string; paths: string[]; footageId?: string };
 
 /* The clip list sheet reads the clips live (they keep uploading while it's open). */
 let clipSnap: Clip[] = [];
+onUserChange(() => {
+  clipSnap = [];
+});
 const clipListeners = new Set<() => void>();
 function publishClips(list: Clip[]) {
   clipSnap = list;
@@ -142,6 +147,7 @@ export default function NewProjectScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ editor?: string }>();
   const { session, profile, reloadProfile } = useAuth();
+  const demo = profile?.is_demo === true;
   const { projects, reload } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
 
@@ -160,7 +166,23 @@ export default function NewProjectScreen() {
   const [newTypes, setNewTypes] = useState<string[]>([]);
   const typeChips = [...myTypes, ...newTypes.filter((t) => !myTypes.includes(t))];
   const [brief, setBrief] = useState('');
-  const [editor, setEditor] = useState(params.editor && /^[A-Z]$/.test(params.editor) ? params.editor : 'L');
+  // Nobody is your editor until you choose (020): someone you worked with or saved, a real
+  // editor from the Marketplace, an invite by email or @username, or "Decide later" ('E').
+  // Never yourself.
+  const [editor, setEditor] = useState(() => {
+    const k = params.editor;
+    if (k && isRealKey(k) && k !== session?.user.id) return k;
+    if (demo && k && /^[A-Z]$/.test(k)) return k;
+    return NO_PICK;
+  });
+  const unpicked = editor === NO_PICK;
+  const typed = typedWho(editor);
+  const noEditor = editor === 'E' || unpicked;
+  /** What goes in editor_keys: a real or sample editor, else 'E' (no editor yet). */
+  const editorKey = unpicked || typed !== null ? 'E' : editor;
+  // Real editors I've had on my other projects (offered first in "Who edits?").
+  const uid = session?.user.id;
+  const past = useMemo(() => [...new Set(projects.filter((p) => p.owner_id === uid).flatMap((p) => p.editor_keys.filter((k) => isRealKey(k) && k !== uid)))], [projects, uid]);
   const [price, setPrice] = useState(75);
   const [rounds, setRounds] = useState(3);
   const [firstCut, setFirstCut] = useState(defaultFirstCut);
@@ -181,7 +203,7 @@ export default function NewProjectScreen() {
   const mic = useVoiceRecorder({ live: true });
   const listening = mic.recording;
 
-  const ed = person(editor).name;
+  const ed = typed ?? (noEditor ? 'your editor' : person(editor).name);
   const okFoot = clips.length > 0;
 
   /* ---------- the draft project in Supabase ---------- */
@@ -191,7 +213,7 @@ export default function NewProjectScreen() {
       draftId.current = (async () => {
         const { data, error } = await supabase
           .from('projects')
-          .insert({ name: name.trim() || 'Project 1', type, is_draft: true, editor_keys: [editor], rounds, price })
+          .insert({ name: name.trim() || 'Project 1', type, is_draft: true, editor_keys: [editorKey], rounds, price })
           .select('id')
           .single();
         if (error || !data) {
@@ -470,6 +492,7 @@ export default function NewProjectScreen() {
     openSheet(
       <PickEditorSheet
         selected={editor}
+        past={past}
         onPick={(k) => {
           setEditor(k);
           closeSheet();
@@ -480,7 +503,7 @@ export default function NewProjectScreen() {
             const pid = await ensureDraft();
             const { data, error } = await supabase
               .from('invites')
-              .insert({ project_id: pid, editor_key: editor, invited_by: session?.user.id, status: 'pending' })
+              .insert({ project_id: pid, editor_key: editorKey, invited_by: session?.user.id, status: 'pending' })
               .select('code')
               .single();
             if (error) throw error;
@@ -588,6 +611,11 @@ export default function NewProjectScreen() {
   /* ---------- Send invite (sendInvite) ---------- */
 
   async function sendInvite() {
+    if (unpicked) {
+      toast('Choose an editor first · or pick Decide later');
+      pickEditor();
+      return;
+    }
     if (!clips.length) {
       toast('Add your footage first');
       return;
@@ -595,6 +623,18 @@ export default function NewProjectScreen() {
     setSending(true);
     try {
       const pid = await ensureDraft();
+      // Invite by email or @username first: if the server says no (that's you, no such
+      // @username), nothing is created yet and you can fix it.
+      let invitedName: string | null = null;
+      if (typed !== null) {
+        const inv = await supabase.rpc('invite_editor', { p_project: pid, p_who: typed });
+        if (inv.error) {
+          setSending(false);
+          toast(/own editor|username|email|taking work|That is you/i.test(inv.error.message) ? inv.error.message : "Couldn't send the invite · check your connection", undefined);
+          return;
+        }
+        invitedName = (inv.data as { name?: string } | null)?.name ?? typed;
+      }
       const firstClip = await supabase
         .from('footage')
         .select('thumb_path')
@@ -620,20 +660,27 @@ export default function NewProjectScreen() {
           due_date: isoDay(firstCut),
           upfront_percent: upfront,
           price,
-          editor_keys: [editor],
+          // An email / @username invite already set the editor (or left 'E') on the server.
+          ...(typed === null ? { editor_keys: [editorKey] } : {}),
           duration_seconds: 30,
           cover_image: firstClip.data?.thumb_path ?? 'sample:s23',
         })
         .eq('id', pid);
       if (error) throw error;
-      if (!inviteMade.current) {
+      if (typed !== null) {
+        // sent above
+      } else if (isRealKey(editor)) {
+        // A real editor (017): the server emails them the invite.
+        const invite = await supabase.rpc('invite_market_editor', { p_project: pid, p_editor: editor });
+        if (invite.error) throw invite.error;
+      } else if (!inviteMade.current && !noEditor) {
         const invite = await supabase.from('invites').insert({ project_id: pid, editor_key: editor, invited_by: session?.user.id, status: 'pending' });
         if (invite.error) throw invite.error;
       }
       sent.current = true;
       await reload();
       router.replace(`/project/${pid}`);
-      setTimeout(() => toast(`Invite sent to ${ed} · footage shared`), 420);
+      setTimeout(() => toast(invitedName ? `Invite sent to ${invitedName}` : noEditor ? 'Project created · invite an editor any time' : `Invite sent to ${ed} · footage shared`), 420);
     } catch {
       setSending(false);
       toast("Couldn't send the invite · check your connection", undefined);
@@ -801,51 +848,44 @@ export default function NewProjectScreen() {
             <View style={styles.list}>
               <Pressable accessibilityRole="button" onPress={pickEditor} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
                 <Text style={[styles.rowText, styles.flex]}>Editor</Text>
-                <Avatar k={editor} size={22} />
-                <Text style={styles.lab}>{editorFullName(editor)}</Text>
+                {!noEditor && typed === null && <Avatar k={editor} size={22} />}
+                {typed !== null && <Icon name="mail" size={18} color={Color.text2} />}
+                <Text style={[styles.lab, unpicked && { color: Color.meta }]} numberOfLines={1}>
+                  {editorFullName(editor)}
+                </Text>
                 <Icon name="chev" size={16} />
               </Pressable>
               <View style={[styles.row, styles.rowLine]}>
                 <Text style={[styles.rowText, styles.flex]}>
                   Price <Text style={styles.meta}>fair $50–150</Text>
                 </Text>
-                <Stepper label="Lower the price" icon="minus" onPress={() => setPrice((v) => Math.max(25, v - 5))} />
-                <Text style={styles.stepValue}>${price}</Text>
-                <Stepper label="Raise the price" icon="plus" onPress={() => setPrice((v) => v + 5)} />
+                <NumStepper kind="money" step={5} value={price} onChange={setPrice} lessLabel="Lower the price" moreLabel="Raise the price" valueLabel="Price" />
               </View>
               <View style={[styles.row, styles.rowLine]}>
                 <Text style={[styles.rowText, styles.flex]}>Rounds</Text>
-                <Stepper label="Fewer rounds" icon="minus" onPress={() => setRounds((v) => Math.max(1, v - 1))} />
-                <Text style={styles.stepValue}>{rounds}</Text>
-                <Stepper label="More rounds" icon="plus" onPress={() => setRounds((v) => Math.min(5, v + 1))} />
+                <NumStepper kind="count" step={1} value={rounds} onChange={setRounds} lessLabel="Fewer rounds" moreLabel="More rounds" valueLabel="Rounds" />
               </View>
               <Pressable accessibilityRole="button" onPress={openFirstCut} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
                 <Text style={[styles.rowText, styles.flex]}>First cut</Text>
                 <Text style={styles.lab}>{firstCutLabel(firstCut)}</Text>
                 <Icon name="chev" size={16} />
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={openPayment} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
-                <Text style={[styles.rowText, styles.flex]}>Payment</Text>
-                <Text style={styles.lab}>{paymentLabel(upfront)}</Text>
-                <Icon name="chev" size={16} />
-              </Pressable>
+              {price > 0 && (
+                <Pressable accessibilityRole="button" onPress={openPayment} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+                  <Text style={[styles.rowText, styles.flex]}>Payment</Text>
+                  <Text style={styles.lab}>{paymentLabel(upfront)}</Text>
+                  <Icon name="chev" size={16} />
+                </Pressable>
+              )}
             </View>
 
-            <Text style={styles.fee}>Service fee 5% · nothing is charged until {ed} accepts</Text>
+            <Text style={styles.fee}>{price > 0 ? `Service fee 5% · nothing is charged until ${ed} accepts` : 'Free project · nothing to pay'}</Text>
 
-            <BigButton label={okFoot ? `Send invite to ${ed}` : 'Add footage to continue'} disabled={!okFoot} loading={sending} onPress={sendInvite} />
+            <BigButton label={okFoot ? (noEditor ? 'Create project' : `Send invite to ${ed}`) : 'Add footage to continue'} disabled={!okFoot} loading={sending} onPress={sendInvite} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
-  );
-}
-
-function Stepper({ icon, label, onPress }: { icon: 'plus' | 'minus'; label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={7} style={({ pressed }) => [styles.stepper, pressed && { backgroundColor: Color.controlPressed }]}>
-      <Icon name={icon} size={16} strokeWidth={2} />
-    </Pressable>
   );
 }
 
@@ -1078,22 +1118,6 @@ const styles = StyleSheet.create({
   rowText: {
     fontFamily: Font.regular,
     fontSize: 15,
-    lineHeight: 20,
-    color: Color.white,
-  },
-  stepper: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: Color.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: {
-    width: 44,
-    textAlign: 'center',
-    fontFamily: Font.mono,
-    fontSize: 14,
     lineHeight: 20,
     color: Color.white,
   },

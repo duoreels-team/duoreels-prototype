@@ -1,6 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
 import { deleteProjectForReal } from '@/lib/delete-project';
+import { emitLive } from '@/lib/live';
+import { loadMarket } from '@/lib/market';
+import { isRealKey, rememberPerson, setMe } from '@/lib/people';
 import { fetchProjects, PROJECT_COLUMNS, type Project } from '@/lib/projects';
 import { fetchActivity, type Activity } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
@@ -21,7 +25,6 @@ type ProjectsContextValue = {
   setLocal: (id: string, fields: Partial<Project>) => void;
   /** Change fields now, save in the background; puts them back if saving fails. */
   update: (id: string, fields: Partial<Project>) => Promise<string | null>;
-  /** Hide now and delete after `delayMs` unless the returned undo is called. */
   /** Hide now, really delete (rows + files) after delayMs unless the returned undo runs first. */
   removeLater: (ids: string | string[], delayMs: number, onError?: (msg: string) => void) => () => void;
   /** Me › Sample projects: copy the Maya/Leo demo projects in, or take them all out. Returns an error line or null. */
@@ -35,6 +38,19 @@ export function useProjects() {
   const value = useContext(ProjectsContext);
   if (!value) throw new Error('useProjects must be used inside <ProjectsProvider>');
   return value;
+}
+
+/**
+ * The two sides of one account (017). Creator view: projects you own. Editor view: projects a
+ * creator invited you to and you joined. (The demo account plays both sides of its own
+ * projects, so it sees them in both views, like the prototype.)
+ */
+export function useSideProjects(side: 'creator' | 'editor') {
+  const { projects } = useProjects();
+  const { session, profile } = useAuth();
+  const me = session?.user.id;
+  if (profile?.is_demo) return projects;
+  return projects.filter((p) => (side === 'creator' ? p.owner_id === me : p.owner_id !== me));
 }
 
 export function useProject(id: string | undefined) {
@@ -52,13 +68,19 @@ function loadError(error: { code?: string; message?: string }) {
 }
 
 export function ProjectsProvider({ children }: PropsWithChildren) {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id;
+  const isDemo = profile?.is_demo === true;
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  // Bumped when the other people's names and photos arrive, so every row shows them.
+  const [, setPeopleN] = useState(0);
+  // Who's signed in, for "the other person on this project" everywhere (020).
+  setMe(userId ?? null, isDemo);
+  if (userId && profile) rememberPerson(userId, profile.name || 'You', profile.avatar_url, '#8E6CFF');
   const projectsRef = useRef(projects);
   useEffect(() => {
     projectsRef.current = projects;
@@ -66,8 +88,20 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
 
   const reload = useCallback(async () => {
     if (!userId) return;
-    // New accounts start empty (week-12 review): sample projects are only added from
-    // Me › Sample projects, never on their own.
+    // Demo account only (the server checks too, 016): the first time, copy the prototype's
+    // sample projects and their versions, notes, activity and chats into the account.
+    // Every other email starts with an empty workspace (week-12 review).
+    if (isDemo) {
+      const seeded = await supabase.rpc('add_sample_projects');
+      const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
+      if (seeded.error || details.error) {
+        setError(loadError((seeded.error ?? details.error)!));
+        setStatus('error');
+        return;
+      }
+    }
+    // Real editors' names and photos, so projects with a real editor show them (017).
+    loadMarket();
     const { data, error: fetchError } = await fetchProjects();
     if (fetchError) {
       setError(loadError(fetchError));
@@ -75,11 +109,25 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       return;
     }
     setProjects(data ?? []);
+    if (!isDemo) {
+      // The real people on my projects (the creator, the editor): their names and photos.
+      const ids = new Set<string>();
+      for (const p of data ?? []) {
+        if (p.owner_id !== userId) ids.add(p.owner_id);
+        for (const k of p.editor_keys ?? []) if (isRealKey(k) && k !== userId) ids.add(k);
+      }
+      if (ids.size) {
+        const { data: people } = await supabase.from('profiles').select('id, name, avatar_url').in('id', [...ids]);
+        const owners = new Set((data ?? []).map((p) => p.owner_id));
+        for (const x of people ?? []) rememberPerson(x.id, x.name || 'Someone', x.avatar_url, owners.has(x.id) ? '#8E6CFF' : '#3D8BFF');
+        setPeopleN((n) => n + 1);
+      }
+    }
     const acts = await fetchActivity();
     setActivity(acts.data ?? []);
     setError(null);
     setStatus('ready');
-  }, [userId]);
+  }, [userId, isDemo]);
 
   const reloadActivity = useCallback(async () => {
     const acts = await fetchActivity();
@@ -111,6 +159,61 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       live = false;
     };
   }, [reload]);
+
+  /* ---------- live (020): changes from the other phone show up by themselves ---------- */
+
+  useEffect(() => {
+    if (!userId) return;
+    let actTimer: ReturnType<typeof setTimeout> | null = null;
+    let allTimer: ReturnType<typeof setTimeout> | null = null;
+    const soonActivity = () => {
+      if (actTimer) clearTimeout(actTimer);
+      actTimer = setTimeout(reloadActivity, 250);
+    };
+    const soonAll = () => {
+      if (allTimer) clearTimeout(allTimer);
+      allTimer = setTimeout(reload, 300);
+    };
+    const ch = supabase
+      .channel(`home-${userId}-${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, (e) => {
+        if (e.eventType === 'DELETE') {
+          const id = (e.old as { id?: string }).id;
+          if (id) setProjects((list) => list.filter((p) => p.id !== id));
+          return;
+        }
+        const row = e.new as Project;
+        if (row.is_draft && row.owner_id !== userId) return;
+        if (!projectsRef.current.some((p) => p.id === row.id)) {
+          soonAll(); // a project I just joined: fetch it with its people
+          return;
+        }
+        setProjects((list) => list.map((p) => (p.id === row.id ? { ...p, ...row, price: row.price === null ? null : Number(row.price) } : p)));
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_members' }, soonAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invites' }, () => emitLive({ kind: 'invites' }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity' }, (e) => {
+        soonActivity();
+        const row = e.new as { owner_id?: string; title?: string; project_id?: string | null; audience?: string };
+        if (e.eventType === 'INSERT' && row.owner_id && row.owner_id !== userId && row.audience === 'members' && row.title) {
+          emitLive({ kind: 'news', title: row.title, projectId: row.project_id ?? null });
+        }
+      })
+      .subscribe();
+    // Back from the background: read everything again (we may have missed live changes).
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') {
+        reload();
+        emitLive({ kind: 'refresh' });
+      }
+    });
+    return () => {
+      if (actTimer) clearTimeout(actTimer);
+      if (allTimer) clearTimeout(allTimer);
+      supabase.removeChannel(ch);
+      sub.remove();
+    };
+  }, [userId, reload, reloadActivity]);
 
   const update = useCallback(async (id: string, fields: Partial<Project>) => {
     const before = projectsRef.current.find((p) => p.id === id);

@@ -38,6 +38,8 @@ export type Profile = {
   id: string;
   name: string;
   role: Role;
+  /** The views this account has (020): the one picked at sign-up, plus any added in Me. */
+  roles?: Role[];
   avatar_url: string | null;
   /** Empty until "Set up your profile" is finished. */
   onboarded_at: string | null;
@@ -57,4 +59,10 @@ export type Profile = {
   notify_more_time?: boolean;
   notify_messages?: boolean;
   notify_payments?: boolean;
+  // From 016.
+  username?: string | null;
+  language?: string;
+  payment_method?: string | null;
+  /** Not a column: true only for the team's demo account (is_demo_account(), 016). */
+  is_demo?: boolean;
 };

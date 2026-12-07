@@ -17,6 +17,7 @@ import { Color, Font, Space } from '@/constants/brand';
 import { edFee, useEd } from '@/lib/ed-state';
 import { moneySummary, usd } from '@/lib/me';
 import { shortDate } from '@/lib/review';
+import { creatorKey, isDemoMe } from '@/lib/people';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
@@ -31,7 +32,8 @@ export default function PaymentsScreen() {
   const ed = useEd();
   const { profile } = useAuth();
   const { openSheet, closeSheet } = useOverlay();
-  const creator = profile?.name || 'the creator';
+  // Editor view: "after Gaby approves" — the creator, never me (020). Demo plays both sides.
+  const creator = isDemoMe() ? profile?.name || 'the creator' : 'the creator';
 
   /* prototype edBank */
   function bankSheet() {
@@ -67,7 +69,7 @@ export default function PaymentsScreen() {
           {m.list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>Nothing paid yet. Payments show up here when a project starts.</Text>}
           {m.list.map((x, i) => (
             <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/payment/[id]', params: { id: x.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
-              <Avatar k={editorView ? 'M' : x.editorKey} size={32} />
+              <Avatar k={editorView ? creatorKey(x.project) : x.editorKey} size={32} />
               <View style={styles.flex}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {x.project.name}

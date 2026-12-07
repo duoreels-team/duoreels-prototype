@@ -19,6 +19,7 @@ import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMe } from '@/components/editor/ed-me';
 import { Icon, VipIcon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { useMarket } from '@/lib/market';
 import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
 import { changeMyPhoto, clearMyPhoto } from '@/lib/my-photo';
@@ -60,10 +61,11 @@ function Row({ icon, iconColor, title, sub, onPress, right, first }: { icon?: Ic
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
   const { profile, session, signOut, reloadProfile } = useAuth();
+  const demo = useIsDemo();
   const { projects, addSamples, removeSamples } = useProjects();
   const hasSamples = projects.some((p) => p.is_sample);
   const [samplesBusy, setSamplesBusy] = useState(false);
-  const { role, setRole } = useViewRole();
+  const { role, setRole, roles, addRole } = useViewRole();
   const { toast, openSheet, closeSheet } = useOverlay();
   const glass = useSharedValue(0);
   const market = useMarket();
@@ -132,10 +134,13 @@ export default function MeScreen() {
 
   /* prototype accounts: Switch account (creator ↔ editor view of the same account) */
   function accountsSheet() {
-    const me = editorView ? 'L' : 'M';
-    const other = editorView ? 'M' : 'L';
+    // Both views are you. Only the demo account plays the sample editor (Leo) in the editor view.
+    const me = editorView && demo ? 'L' : 'M';
+    const other = !editorView && demo ? 'L' : 'M';
     const nm = (k: string) => (k === 'M' ? profile?.name || 'You' : editorFull('L'));
-    const rl = (k: string) => (k === 'M' ? 'Creator' : 'Editor');
+    const rl = (k: 'me' | 'other') => ((k === 'me') === editorView ? 'Editor' : 'Creator');
+    const otherRole = editorView ? 'creator' : 'editor';
+    const hasOther = roles.includes(otherRole);
     openSheet(
       <View>
         <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Switch account</Text>
@@ -144,28 +149,54 @@ export default function MeScreen() {
             <Avatar k={me} size={36} />
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(me)}</Text>
-              <Text style={styles.meta}>{rl(me)} · signed in</Text>
+              <Text style={styles.meta}>{rl('me')} · signed in</Text>
             </View>
             <View style={styles.tick}>
               <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              closeSheet();
-              setRole(editorView ? 'creator' : 'editor');
-              router.navigate('/');
-              toast(`Now in ${editorView ? 'creator' : 'editor'} view`, undefined, false);
-            }}
-            style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
-            <Avatar k={other} size={36} />
-            <View style={styles.flex}>
-              <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
-              <Text style={styles.meta}>{rl(other)}</Text>
-            </View>
-            <Icon name="chev" size={18} />
-          </Pressable>
+          {hasOther ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                closeSheet();
+                setRole(otherRole);
+                router.navigate('/');
+                toast(`Now in ${otherRole} view`, undefined, false);
+              }}
+              style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+              <Avatar k={other} size={36} />
+              <View style={styles.flex}>
+                <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
+                <Text style={styles.meta}>{rl('other')}</Text>
+              </View>
+              <Icon name="chev" size={18} />
+            </Pressable>
+          ) : (
+            // Never automatic (020): you add the other view yourself.
+            <Pressable
+              accessibilityRole="button"
+              onPress={async () => {
+                closeSheet();
+                const ok = await addRole(otherRole);
+                if (!ok) {
+                  toast("Couldn't add that · check your connection", undefined, false);
+                  return;
+                }
+                router.navigate('/');
+                toast(`You're ${otherRole === 'editor' ? 'an editor' : 'a creator'} too · now in ${otherRole} view`, undefined, false);
+              }}
+              style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+              <View style={styles.addAcct}>
+                <Icon name={otherRole === 'editor' ? 'pen' : 'video'} size={18} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[styles.rowTitle, { fontSize: 16 }]}>Become {otherRole === 'editor' ? 'an editor' : 'a creator'} too</Text>
+                <Text style={styles.meta}>{otherRole === 'editor' ? 'Edit for other creators' : 'Start your own projects'} · same account</Text>
+              </View>
+              <Icon name="chev" size={18} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -300,7 +331,8 @@ export default function MeScreen() {
             {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : `${templates} saved`} onPress={() => router.push('/templates')} />}
             <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
             {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}
-            {!editorView && (
+            {/* Sample projects belong to the demo account only (the server checks too). */}
+            {!editorView && demo && (
               <Row
                 title="Sample projects"
                 sub={samplesBusy ? '…' : hasSamples ? 'Maya and Leo demo · shown' : 'Off · your projects only'}

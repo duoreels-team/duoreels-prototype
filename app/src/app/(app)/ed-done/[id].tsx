@@ -14,15 +14,16 @@ import { edStyles, SecButton } from '@/components/editor/ed-bits';
 import { EdMoreSheet, EdVideo, useAskShowReel, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
 import { Color, Space } from '@/constants/brand';
 import { useEd } from '@/lib/ed-state';
+import { money, usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export default function EdDone() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const ed = useEd();
-  const askShow = useAskShowReel();
+  const askShow = useAskShowReel(id);
   const { openSheet } = useOverlay();
 
   if (!p) {
@@ -33,7 +34,7 @@ export default function EdDone() {
     );
   }
 
-  const half = String(p.price / 2).replace(/\.5$/, '.50');
+  const m = money(p.project);
   const asked = !!ed.asked[id];
 
   return (
@@ -46,13 +47,15 @@ export default function EdDone() {
         <Text style={edStyles.meta}>
           {me} approved it on {p.paid}.
         </Text>
-        <View style={styles.card}>
-          <Text style={edStyles.meta}>Paid to you</Text>
-          <Text style={[edStyles.disp44, { marginVertical: 2, paddingTop: 2 }]}>${half}</Text>
-          <Text style={edStyles.meta}>
-            Arrived {p.paid} · total ${p.price}
-          </Text>
-        </View>
+        {!m.free && (
+          <View style={styles.card}>
+            <Text style={edStyles.meta}>Paid to you</Text>
+            <Text style={[edStyles.disp44, { marginVertical: 2, paddingTop: 2 }]}>{usd(m.onApproval)}</Text>
+            <Text style={edStyles.meta}>
+              Arrived {p.paid} · total {usd(m.price)}
+            </Text>
+          </View>
+        )}
         <View style={styles.lock}>
           <Icon name="lock" size={20} />
           <Text style={[edStyles.meta, styles.flex]}>{me} owns the final video. Only she can download or post it.</Text>
