@@ -12,8 +12,8 @@ import { supabase } from '@/lib/supabase';
 
 export type EdPlan = 'free' | 'vip' | 'svip';
 export type Package = [name: string, detail: string, price: number];
-/** img: a sample key (demo account) or the picture's web address (your own reels). */
-export type Reel = { img: string; dur?: string };
+/** img: a sample key (demo account) or the cover's web address; video: the reel itself (018b). */
+export type Reel = { img: string; dur?: string; video?: string };
 
 export type EdState = {
   status: 'loading' | 'ready' | 'error';

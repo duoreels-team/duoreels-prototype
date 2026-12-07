@@ -18,6 +18,8 @@ export type Editor = {
   projects: number;
   reels: string[];
   durations: string[];
+  /** The playable reel for each cover, when there is one (real editors' uploads). */
+  videos?: (string | undefined)[];
   sort: number;
   /** A prototype editor, not a real person (016): only the demo account sees these, marked SAMPLE. */
   is_sample?: boolean;
@@ -40,7 +42,7 @@ type RealRow = {
   reply_time: string;
   tags: string[];
   packages: [string, string, number][];
-  reels: { img: string; dur?: string }[];
+  reels: { img: string; dur?: string; video?: string }[];
   plan: string;
   top: boolean;
 };
@@ -60,6 +62,7 @@ function fromReal(r: RealRow): Editor {
     projects: 0,
     reels: reels.map((x) => x.img),
     durations: reels.map((x) => x.dur ?? ''),
+    videos: reels.map((x) => x.video),
     sort: 0,
     is_sample: false,
     real: { photo: r.avatar_url, city: r.city, replyTime: r.reply_time, packages: pk, top: r.top },

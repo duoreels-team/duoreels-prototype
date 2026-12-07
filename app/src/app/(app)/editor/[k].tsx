@@ -5,7 +5,7 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { ReelTile, Stars } from '@/components/market/bits';
 import { ReelViewer } from '@/components/market/story';
+import { logEditorVisit } from '@/lib/editor-stats';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useEd } from '@/lib/ed-state';
 import { reviewsOf, toggleSaved, useMarket, type Editor } from '@/lib/market';
@@ -123,11 +124,17 @@ export default function EditorProfile() {
         projects: 0,
         reels: ed.reels.map((r) => r.img),
         durations: ed.reels.map((r) => r.dur ?? ''),
+        videos: ed.reels.map((r) => r.video),
         sort: 0,
       }
     : market.editors.find((x) => x.key === k);
   const saved = market.saved.includes(k);
   const real = e?.real;
+  // A creator opening a real editor's page: counts in their "saw you this week" (019).
+  const isReal = !!real;
+  useEffect(() => {
+    if (isReal) logEditorVisit(k);
+  }, [isReal, k]);
 
   if (!e) {
     return (

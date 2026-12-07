@@ -23,6 +23,7 @@ import { Color, cssAngle, Font, Space, themed } from '@/constants/brand';
 import { openEdChat } from '@/lib/ed-inbox';
 import { useIsDemo } from '@/lib/account';
 import { edPct, useEd } from '@/lib/ed-state';
+import { seenWhen, useEditorStats } from '@/lib/editor-stats';
 import { useAuth } from '@/providers/auth-provider';
 import { shortLink, WEB_BASE } from '@/lib/links';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -61,13 +62,16 @@ export function EdMarket() {
   const { profile } = useAuth();
   const { openSheet, closeSheet, toast } = useOverlay();
 
-  // The numbers below are the prototype's sample numbers: only the demo account sees them.
-  // Everyone else starts at zero (there's no view tracking yet).
+  // The demo account sees the prototype's sample numbers; everyone else their real ones (019).
+  const stats = useEditorStats(!demo);
   const vip = ed.plan !== 'free';
-  const n = demo ? (ed.top ? 71 : 46) : 0;
-  const bars = demo ? [18, 22, 25, 24, 30, 34, n] : [0, 0, 0, 0, 0, 0, 0];
+  const n = demo ? (ed.top ? 71 : 46) : stats.week;
+  const bars = demo ? [18, 22, 25, 24, 30, 34, n] : stats.bars;
+  const barMax = Math.max(1, ...bars);
   const rank = demo ? (ed.plan === 'svip' || ed.top ? 1 : 14) : null;
-  const viewers = demo ? VIEWERS : [];
+  const viewers: [k: string, name: string, detail: string, when: string][] = demo
+    ? VIEWERS
+    : stats.viewers.map((v) => [v.id, v.name || 'Creator', v.saved ? 'Saved you' : 'Viewed your page', seenWhen(v.at)]);
   const left = 6 - ed.reels.length;
   const pct = edPct(ed);
 
@@ -92,7 +96,9 @@ export function EdMarket() {
               chevron={false}
               onPress={() => {
                 closeSheet();
-                openEdChat(k);
+                // Real creators: you can write to the ones who saved you (019).
+                if (demo) openEdChat(k);
+                else if (d === 'Saved you') router.push(`/thread/${k}`);
               }}
             />
           ))}
@@ -136,8 +142,8 @@ export function EdMarket() {
   }
 
   const kpis: [string, string, () => void][] = [
-    [demo ? '2' : '0', 'invites', () => router.push('/mkinbox')],
-    [demo ? '5' : '0', 'saved you', viewed],
+    [demo ? '2' : String(stats.invites), 'invites', () => router.push('/mkinbox')],
+    [demo ? '5' : String(stats.saved), 'saved you', viewed],
     [rank ? `#${rank}` : '–', 'in Vlog search', rankSheet],
   ];
 
@@ -175,13 +181,13 @@ export function EdMarket() {
               <Text style={styles.num}>{n}</Text>
               <Text style={edStyles.t17}>creators saw you this week</Text>
               <Text style={edStyles.meta}>
-                {demo ? `Up ${n - 34} from last week` : 'Finish your page to show up'}
+                {demo ? `Up ${n - 34} from last week` : n ? 'Last 7 days' : ed.open ? 'No visits yet this week' : 'Finish your page to show up'}
                 {ed.top ? ' · top for 7 days' : ''}
               </Text>
             </View>
             <View style={styles.spark}>
               {bars.map((h, i) => (
-                <View key={i} style={[styles.bar, { height: n ? Math.round((h / n) * SPARK_H) : 2, opacity: i === bars.length - 1 ? 1 : 0.35 }]} />
+                <View key={i} style={[styles.bar, { height: h ? Math.max(2, Math.round((h / barMax) * SPARK_H)) : 2, opacity: i === bars.length - 1 ? 1 : 0.35 }]} />
               ))}
             </View>
           </Pressable>
