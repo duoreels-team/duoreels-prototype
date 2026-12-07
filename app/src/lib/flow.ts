@@ -5,7 +5,7 @@
 import { isoDay } from '@/lib/dates';
 import { isDemoMe, myId, person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
-import { addDays, money, usd, type Note } from '@/lib/review';
+import { addDays, type Note } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 
 type Result = { error: string | null };
@@ -181,11 +181,11 @@ export async function approve(p: Project): Promise<Result> {
     project_id: p.id,
     by_key: 'M',
     title: `You approved ${p.name}`,
-    body: money(p).free ? `You approved it · ${editorName(p)}'s final is ready` : `You approved it · ${usd(money(p).onApproval)} released to ${editorName(p)}`,
+    // The payment itself (if any) is reported by the server when it's sent (release-payment, 023).
+    body: `You approved it · ${editorName(p)}'s final is ready`,
     tag: 'DONE',
     tag_tone: 'grey',
   });
-  const m = money(p);
-  await shareActivity(p, { title: (me) => `${me} approved ${p.name}`, body: m.free ? `v${p.current_version} is final` : `v${p.current_version} is final · ${usd(m.onApproval)} on its way to you`, tag: 'DONE', tag_tone: 'grey' });
+  await shareActivity(p, { title: (me) => `${me} approved ${p.name}`, body: `v${p.current_version} is final`, tag: 'DONE', tag_tone: 'grey' });
   return { error: null };
 }

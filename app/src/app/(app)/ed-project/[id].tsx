@@ -36,6 +36,7 @@ import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
 import { SMALLER_VIDEO } from '@/lib/project-files';
 import { dotDate, editorName, weekday, type Project } from '@/lib/projects';
+import { centsUsd, statusLabel, useProjectPayment } from '@/lib/payments';
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, setNoteDone, updateNotes, useReviewData, versionNumber, useWatchReview } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
@@ -428,6 +429,7 @@ export default function EditorProject() {
   const { refreshProject } = useProjects();
   const { openSheet, closeSheet, toast, banner } = useOverlay();
   const isDemo = useIsDemo();
+  const { payment } = useProjectPayment(id);
   const saveFailed = useSaveFailed();
   const cur = currentVersion(data);
   const { picture, videoUrl } = useMedia(cur);
@@ -617,10 +619,13 @@ export default function EditorProject() {
   }
 
   let decide: React.ReactNode;
-  if (p.status === 'done') decide = <DecisionBar who={ck} title={`v${v} is final`} sub={m.free ? `Thanks from ${me}` : `${usd(m.price)} paid · thanks from ${me}`} />;
+  // Real accounts: what the payment really is (023). The demo account keeps the sample lines.
+  const payLine = payment ? `${centsUsd(payment.amount_cents)} · ${statusLabel(payment, true).toLowerCase()}` : null;
+  if (p.status === 'done')
+    decide = <DecisionBar who={ck} title={`v${v} is final`} sub={isDemo ? (m.free ? `Thanks from ${me}` : `${usd(m.price)} paid · thanks from ${me}`) : (payLine ?? `Thanks from ${me}`)} />;
   else if (waiting)
     decide = (
-      <DecisionBar who={ck} title={`v${v} sent to ${me}`} sub={m.free ? `${me} is reviewing` : `${usd(m.now)} earned · ${me} is reviewing`}>
+      <DecisionBar who={ck} title={`v${v} sent to ${me}`} sub={isDemo ? (m.free ? `${me} is reviewing` : `${usd(m.now)} earned · ${me} is reviewing`) : payLine ? `${payLine} · ${me} is reviewing` : `${me} is reviewing`}>
         {isDemo && <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />}
       </DecisionBar>
     );

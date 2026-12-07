@@ -1,11 +1,13 @@
 /**
  * Editor view · Me (prototype edMe, 2edde01): same layout as the creator Me — photo with
  * a pencil badge, "Leo" + Switch account, Editor · Los Angeles — then the editor plan card
- * (plan, page done, fee on new clients), Payouts, My page, Packages, Work on a computer,
+ * (plan, page done, fee on new clients), Payouts, Get paid (Stripe payouts, while payments are
+ * switched on), My page, Packages, Work on a computer,
  * Notifications, Sign out, then Download my data and the red Delete account. Switch account / sign out / notifications come from Me.
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,11 +23,12 @@ import { WebSheet } from '@/components/editor/web-sheet';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
 import { edFee, edPct, useEd } from '@/lib/ed-state';
-import { moneySummary, usd } from '@/lib/me';
+import { usd } from '@/lib/me';
+import { centsUsd, openPayoutSetup, PAY_FAIL_TEXT, useMyPayments, usePaymentsEnabled, usePayoutReady } from '@/lib/payments';
+import { myId } from '@/lib/people';
 import { changeMyPhoto } from '@/lib/my-photo';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
-import { useProjects } from '@/providers/projects-provider';
 
 const slide = new Keyframe({
   0: { opacity: 0, transform: [{ translateX: -44 }, { translateY: 20 }] },
@@ -38,8 +41,13 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
   const ed = useEd();
   const demo = useIsDemo();
   const { session, profile, reloadProfile } = useAuth();
-  const { projects } = useProjects();
-  const m = moneySummary(projects);
+  const payOn = usePaymentsEnabled();
+  const ready = usePayoutReady();
+  const [settingUp, setSettingUp] = useState(false);
+  const { rows } = useMyPayments();
+  const earned = (rows ?? []).filter((p) => p.editor_id === myId());
+  const sentCents = earned.filter((p) => p.status === 'released').reduce((s, p) => s + p.amount_cents, 0);
+  const heldCents = earned.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount_cents, 0);
   const { openSheet, toast } = useOverlay();
   const first = demo ? 'Leo' : (profile?.name ?? '').split(' ')[0] || 'You';
   const city = demo ? 'Los Angeles' : profile?.city;
@@ -92,7 +100,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
               {vip && <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={34} />}
               <View style={styles.flex}>
                 <Text style={styles.tier}>{vip ? `EDITOR ${ed.plan.toUpperCase()}` : 'FREE'}</Text>
-                <Text style={styles.meta}>{vip ? (demo ? 'Renews 12.30' : 'Demo plan · no charge') : 'Editor VIP from $29 / mo'}</Text>
+                <Text style={styles.meta}>{vip ? (demo ? 'Renews 12.30' : 'Monthly plan') : 'Editor VIP from $29 / mo'}</Text>
               </View>
               <View style={styles.mlink}>
                 <Text style={styles.mlinkText}>Plan</Text>
@@ -118,10 +126,24 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             <Row
               first
               title="Payouts and earnings"
-              sub={demo ? '$37.50 on its way · arrives 12.1' : m.waitingCount ? `${usd(m.waitingAmount)} when approved` : 'No payouts yet'}
-              right={<Text style={styles.money}>{demo ? '$412' : usd(m.paidTotal)}</Text>}
+              sub={demo ? '$37.50 on its way · arrives 12.1' : heldCents ? `${centsUsd(heldCents)} when approved` : 'No payouts yet'}
+              right={<Text style={styles.money}>{demo ? '$412' : centsUsd(sentCents)}</Text>}
               onPress={() => router.push('/payments')}
             />
+            {payOn && (
+              <Row
+                title="Get paid"
+                sub={settingUp ? 'Opening Stripe…' : ready === undefined ? '…' : ready ? 'Payouts on · bank and payouts in Stripe' : ready === false ? 'Finish setting up payouts' : 'Set up payouts with Stripe · about 5 minutes'}
+                onPress={async () => {
+                  if (settingUp) return;
+                  setSettingUp(true);
+                  const r = await openPayoutSetup(ready ? 'dashboard' : undefined);
+                  setSettingUp(false);
+                  if (!r.ok) toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+                  else router.push('/payments');
+                }}
+              />
+            )}
             <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
             <Row title="Packages and prices" sub={ed.pk.length ? ed.pk.map((x) => `${x[0]} ${usd(x[2])}`).join(' · ') : 'Add your first package'} onPress={() => router.push('/ed-page')} />
             <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />

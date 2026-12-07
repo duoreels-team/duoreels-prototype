@@ -53,7 +53,8 @@ function Screens() {
           <Stack.Screen name="profile-edit" />
           <Stack.Screen name="payments" />
           <Stack.Screen name="payment/[id]" />
-          <Stack.Screen name="pay-with" />
+          <Stack.Screen name="pay-return" options={{ animation: 'none' }} />
+          <Stack.Screen name="connect-return" options={{ animation: 'none' }} />
           <Stack.Screen name="plan" />
           <Stack.Screen name="credits" />
           <Stack.Screen name="templates" />

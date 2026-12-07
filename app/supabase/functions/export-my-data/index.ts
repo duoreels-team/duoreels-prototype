@@ -4,11 +4,12 @@
 // plus private links (valid 7 days) to their files.
 //
 //   POST {} → { exported_at, user, profile, projects, notes, dms, activity, invites,
-//               editor_page, saved_editors, brief_templates, payments, payout_accounts, files: [{ path, url }] }
+//               editor_page, saved_editors, brief_templates, payments (paid or earned), payout_accounts,
+//               subscriptions, purchases, files: [{ path, url }] }
 //   Errors: { error, code: "signin" | "setup" | "failed" }
 //
 // Uses the service role with explicit "this person" filters on every query. Tables a later part
-// creates (payments, payout_accounts) are skipped while missing.
+// creates (payments, payout_accounts, subscriptions, purchases — 023) are skipped while missing.
 // Deploy: app/deploy-functions.command
 
 import { adminClient, caller, cors, json, missing, walk } from '../_shared/account.ts';
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     }));
 
     const email = (user.email ?? '').toLowerCase();
-    const [dms, activity, invitesMade, invitesToMe, editorPage, saved, templates, payments, payouts] = await Promise.all([
+    const [dms, activity, invitesMade, invitesToMe, editorPage, saved, templates, payments, payouts, subscriptions, purchases] = await Promise.all([
       rows('dms', admin.from('dms').select('*').or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order('created_at')),
       rows('activity', admin.from('activity').select('*').eq('owner_id', uid).order('created_at')),
       rows('invites made', admin.from('invites').select('*').eq('invited_by', uid)),
@@ -67,8 +68,10 @@ Deno.serve(async (req) => {
       rows('editor page', admin.from('editor_pages').select('*').eq('owner_id', uid)),
       rows('saved editors', admin.from('saved_editors').select('*').eq('owner_id', uid)),
       rows('brief templates', admin.from('brief_templates').select('*').eq('owner_id', uid)),
-      rows('payments', admin.from('payments').select('*').eq('user_id', uid)),
+      rows('payments', admin.from('payments').select('*').or(`user_id.eq.${uid},editor_id.eq.${uid}`).order('created_at')),
       rows('payout accounts', admin.from('payout_accounts').select('*').eq('user_id', uid)),
+      rows('subscriptions', admin.from('subscriptions').select('*').eq('user_id', uid)),
+      rows('purchases', admin.from('purchases').select('*').eq('user_id', uid).order('created_at')),
     ]);
 
     // Files: everything in the projects they own, what they added to others', and their photos.
@@ -109,6 +112,8 @@ Deno.serve(async (req) => {
       brief_templates: templates,
       payments,
       payout_accounts: payouts,
+      subscriptions,
+      purchases,
       files,
       links_valid_until: new Date(Date.now() + WEEK * 1000).toISOString(),
     });

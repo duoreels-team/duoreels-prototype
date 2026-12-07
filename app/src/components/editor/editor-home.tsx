@@ -22,8 +22,9 @@ import { usePullRefresh } from '@/components/brand/pull-refresh';
 import { Color, Font, Space } from '@/constants/brand';
 import { edOpen, edView, type EdP } from '@/lib/ed-projects';
 import { useLive } from '@/lib/live';
-import { moneySummary, usd } from '@/lib/me';
-import { creatorKey, creatorName, rememberPerson } from '@/lib/people';
+import { usd } from '@/lib/me';
+import { centsUsd, useMyPayments } from '@/lib/payments';
+import { creatorKey, creatorName, isDemoMe, myId as meId, rememberPerson } from '@/lib/people';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -175,7 +176,12 @@ export function EditorHome() {
   // The person who invited you: their photo and initial, not yours (020).
   const inviterKey = local ? creatorKey(local) : invite ? `inviter-${invite.id}` : 'E';
   if (!local && invite && remote) rememberPerson(inviterKey, remote.creator.name || 'A creator', (remote.creator as { avatar_url?: string | null }).avatar_url, '#8E6CFF');
-  const earned = moneySummary(projects).paidThisMonth;
+  // Sent to me this month (real payments, 023). The demo account shows its sample projects' prices.
+  const { rows: payRows } = useMyPayments();
+  const thisMonth = (iso: string | null | undefined) => !!iso && new Date(iso).getMonth() === new Date().getMonth() && new Date(iso).getFullYear() === new Date().getFullYear();
+  const earned = isDemoMe()
+    ? usd(projects.filter((p) => thisMonth(p.approved_at)).reduce((s, p) => s + (p.price ?? 0), 0))
+    : centsUsd((payRows ?? []).filter((p) => p.editor_id === meId() && p.status === 'released' && thisMonth(p.released_at)).reduce((s, p) => s + p.amount_cents, 0));
 
   return (
     <View style={styles.screen}>
@@ -241,7 +247,7 @@ export function EditorHome() {
             <>
           <View style={styles.sec}>
             <Text style={styles.secText}>DONE · {done.length}</Text>
-            <Text style={styles.meta}>{usd(earned)} this month</Text>
+            <Text style={styles.meta}>{earned} this month</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
             {done.map((p) => (

@@ -19,7 +19,7 @@ import { DownloadOverlay } from '@/components/review/download-overlay';
 import { captureDrawing, DRAW_COLORS, DrawingOverlay, DrawLayer, strokesToSvg, type DrawTool, type Stroke } from '@/components/review/draw-layer';
 import { NoteSheet, type Drawing, type NoteDraft } from '@/components/review/note-sheet';
 import { NotesSheet, PinChooser } from '@/components/review/note-sheets';
-import { ApproveSheet, DetailsSheet, EditProjectSheet, SendSheet, useAskActions, VersionsSheet } from '@/components/review/project-sheets';
+import { ApproveSheet, DetailsSheet, EditProjectSheet, SendSheet, useAskActions, usePayProject, VersionsSheet } from '@/components/review/project-sheets';
 import { ProjectSheet } from '@/components/home/project-sheet';
 import { useInviteEditor } from '@/components/new-project/invite-editor';
 import { Stage, type Clock } from '@/components/review/stage';
@@ -28,6 +28,8 @@ import { useDemo } from '@/components/review/use-demo';
 import { useIsDemo } from '@/lib/account';
 import { Color, Font } from '@/constants/brand';
 import { approve as saveApprove } from '@/lib/flow';
+import { centsUsd, releaseProjectPayment, usePaymentsEnabled, useProjectPayment } from '@/lib/payments';
+import { isRealKey } from '@/lib/people';
 import { dotDate, editorName } from '@/lib/projects';
 import { addDays, canNote, fmt, money, reviewSubtitle, usd, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
 import { addNote, currentVersion, drafts as draftsOf, loadReview, pins as pinsOf, useReviewData, useWatchReview } from '@/lib/review-store';
@@ -66,6 +68,9 @@ export default function ReviewScreen() {
   }>();
   const insets = useSafeAreaInsets();
   const project = useProject(id);
+  const payOn = usePaymentsEnabled();
+  const { payment, reload: reloadPayment } = useProjectPayment(id);
+  const { pay, busy: paying } = usePayProject(project, reloadPayment);
   const inviteEditor = useInviteEditor(project);
   const data = useReviewData(id);
   const { refreshProject, setLocal, update, removeLater } = useProjects();
@@ -235,7 +240,21 @@ export default function ReviewScreen() {
             turn: 'them',
           });
           refreshProject(id);
-          setTimeout(() => toast(money(project).free ? 'Approved · final is ready to download' : `Approved · ${usd(money(project).onApproval)} paid to ${editorName(project)} · final is ready to download`), 300);
+          // The held payment goes to the editor now (or waits until they've set up payouts).
+          const sent = payment?.status === 'paid' ? await releaseProjectPayment(id) : null;
+          reloadPayment();
+          const edName = editorName(project);
+          setTimeout(
+            () =>
+              toast(
+                sent === 'released' && payment
+                  ? `Approved · ${centsUsd(payment.amount_cents)} sent to ${edName} · final is ready to download`
+                  : sent === 'waiting'
+                    ? `Approved · payment goes to ${edName} once they set up payouts`
+                    : 'Approved · final is ready to download',
+              ),
+            300,
+          );
         }}
       />,
     );
@@ -455,6 +474,8 @@ export default function ReviewScreen() {
   const noEditor = edKey === 'E';
   const n = draftList.length;
   const m = money(project);
+  // Owner's project with a real editor and a price, payments on, nothing paid yet (null = loaded, none).
+  const needsPay = payOn && !m.free && !noEditor && isRealKey(edKey) && !project.is_sample && payment === null;
 
   /* ---------- decision bar (drawBottom) ---------- */
 
@@ -529,9 +550,27 @@ export default function ReviewScreen() {
     );
   else if (project.status === 'done')
     decide = (
-      <DecisionBar who="M" title={`v${v} is final`} sub={m.free ? `Approved · thanks to ${ed}` : `${usd(m.onApproval)} sent to ${ed}`}>
+      <DecisionBar
+        who="M"
+        title={`v${v} is final`}
+        sub={
+          payment?.status === 'released'
+            ? `${centsUsd(payment.amount_cents)} sent to ${ed}`
+            : payment?.status === 'paid'
+              ? payment.release_error === 'editor_not_ready'
+                ? `Waiting for ${ed} to set up payouts`
+                : `${centsUsd(payment.amount_cents)} on its way to ${ed}`
+              : `Approved · thanks to ${ed}`
+        }>
         <IconButton name="dl" size={20} label="Save" color={Color.text2} width={36} onPress={() => setDownloading(true)} />
         <DButton label="Post" onPress={() => router.push(`/project/${id}/post`)} />
+      </DecisionBar>
+    );
+  // Payments on and not paid yet: pay first (held by Duoreels until you approve). Drafts can still be sent.
+  else if (needsPay && !(n && can && !hideBar))
+    decide = (
+      <DecisionBar who={edKey} title={`Pay ${ed} ${usd(m.total)}`} sub="Held by Duoreels until you approve" onText={pay}>
+        {paying ? <ActivityIndicator color={Color.violet} /> : <DButton label="Pay" onPress={pay} />}
       </DecisionBar>
     );
   // Prototype drawBottom: no bar while you wait (the subtitle already says "Waiting on …").
@@ -552,7 +591,7 @@ export default function ReviewScreen() {
       <DecisionBar
         who="M"
         title={v >= project.rounds ? `Last round · v${v}` : `Happy with v${v}?`}
-        sub={m.free ? 'Approve to make it final' : `Approve pays ${ed} ${usd(m.onApproval)}`}
+        sub={m.free || !payment ? 'Approve to make it final' : `Approve sends ${ed} ${centsUsd(payment.amount_cents)}`}
         onText={openApprove}
         onHide={() => setHideBar(true)}>
         <DButton label="Approve" onPress={openApprove} />

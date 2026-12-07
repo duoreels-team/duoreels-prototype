@@ -20,6 +20,8 @@ import { Color, Font, Space } from '@/constants/brand';
 import { webLink } from '@/lib/links';
 import { planOf } from '@/lib/me';
 import { editorName } from '@/lib/projects';
+import { useIsDemo } from '@/lib/account';
+import { centsUsd, statusLabel, useProjectPayment } from '@/lib/payments';
 import { money, usd, versionPicture, versionVideoUrl } from '@/lib/review';
 import { currentVersion, loadReview, useReviewData } from '@/lib/review-store';
 import { startUpscale, UPSCALE_FAIL_TEXT, UPSCALE_MAX_SECONDS, upscaleCost, useUpscaleJob } from '@/lib/upscale';
@@ -35,6 +37,8 @@ function FinalVideo({ url }: { url: string }) {
 export default function FinalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const isDemo = useIsDemo();
+  const { payment } = useProjectPayment(id);
   const p = useProject(id);
   const data = useReviewData(id);
   const cur = currentVersion(data);
@@ -158,7 +162,20 @@ export default function FinalScreen() {
           <Icon name="chev" size={18} />
         </Pressable>
 
-        {!m.free && (
+        {/* The real payment (023); the demo account keeps its sample line. */}
+        {!isDemo && payment && (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/payment/[id]', params: { id: payment.id } })} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}>
+            <Avatar k={p.editor_keys[0] ?? 'L'} size={34} />
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>
+                {centsUsd(payment.amount_cents)} · {editorName(p)}
+              </Text>
+              <Text style={styles.meta}>{statusLabel(payment)} · receipt</Text>
+            </View>
+            <Icon name="chev" size={18} />
+          </Pressable>
+        )}
+        {isDemo && !m.free && (
           <View style={styles.card}>
             <Avatar k={p.editor_keys[0] ?? 'L'} size={34} />
             <View style={styles.flex}>

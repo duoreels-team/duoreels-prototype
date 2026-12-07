@@ -3,6 +3,7 @@
  */
 import type { ImageSource } from 'expo-image';
 
+import { DUOREELS_FEE_PCT } from '@/lib/payments';
 import { myId, person } from '@/lib/people';
 import { dotDate, editorName, type Project } from '@/lib/projects';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
@@ -182,7 +183,8 @@ export function parseMoney(text: string, fallback: number) {
 export function money(p: Pick<Project, 'price' | 'upfront_percent'>) {
   const price = cents(Math.max(0, p.price ?? 75));
   const now = cents((price * p.upfront_percent) / 100);
-  return { price, now, onApproval: cents(price - now), fee: cents(price * 0.05), free: price <= 0 };
+  const fee = cents((price * DUOREELS_FEE_PCT) / 100);
+  return { price, now, onApproval: cents(price - now), fee, total: cents(price + fee), free: price <= 0 };
 }
 
 /* ---------- dates for the extra-day ask ---------- */

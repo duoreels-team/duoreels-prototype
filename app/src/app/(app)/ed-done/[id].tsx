@@ -14,6 +14,8 @@ import { edStyles, SecButton } from '@/components/editor/ed-bits';
 import { EdMoreSheet, EdVideo, useAskShowReel, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
 import { Color, Space } from '@/constants/brand';
 import { useEd } from '@/lib/ed-state';
+import { useIsDemo } from '@/lib/account';
+import { centsUsd, statusLabel, useProjectPayment } from '@/lib/payments';
 import { money, usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 
@@ -22,6 +24,8 @@ export default function EdDone() {
   const insets = useSafeAreaInsets();
   const p = useEdP(id);
   const me = useCreatorName(id);
+  const isDemo = useIsDemo();
+  const { payment } = useProjectPayment(id);
   const ed = useEd();
   const askShow = useAskShowReel(id);
   const { openSheet } = useOverlay();
@@ -47,7 +51,15 @@ export default function EdDone() {
         <Text style={edStyles.meta}>
           {me} approved it on {p.paid}.
         </Text>
-        {!m.free && (
+        {/* Real accounts: the real payment (023). The demo account keeps its sample card. */}
+        {!isDemo && payment && (
+          <View style={styles.card}>
+            <Text style={edStyles.meta}>{payment.status === 'released' ? 'Paid to you' : 'Payment'}</Text>
+            <Text style={[edStyles.disp44, { marginVertical: 2, paddingTop: 2 }]}>{centsUsd(payment.amount_cents)}</Text>
+            <Text style={edStyles.meta}>{statusLabel(payment, true)}</Text>
+          </View>
+        )}
+        {isDemo && !m.free && (
           <View style={styles.card}>
             <Text style={edStyles.meta}>Paid to you</Text>
             <Text style={[edStyles.disp44, { marginVertical: 2, paddingTop: 2 }]}>{usd(m.onApproval)}</Text>

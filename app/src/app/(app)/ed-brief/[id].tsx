@@ -13,6 +13,7 @@ import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, SecButton } from '@/components/editor/ed-bits';
 import { ExtraRoundSheet, MoreTimeSheet, RefSheet, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
 import { Color, Font, Space } from '@/constants/brand';
+import { usePaymentsEnabled } from '@/lib/payments';
 import { usd } from '@/lib/review';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -36,6 +37,7 @@ const REFS: Record<string, SampleKey[]> = {
 export default function EdBrief() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const paymentsOn = usePaymentsEnabled();
   const p = useEdP(id);
   const me = useCreatorName(id);
   const { openSheet } = useOverlay();
@@ -54,11 +56,12 @@ export default function EdBrief() {
   const brief = p.project.brief?.trim() || (sample ? BRIEFS[key] : '') || '';
   const refs = sample ? (REFS[key] ?? REFS.mr) : [];
   const up = p.project.upfront_percent || 50;
+  const payOn = paymentsOn;
   const terms: [string, string][] = [
     ['Price', usd(p.price)],
     ['Rounds', `${p.round} of ${p.rounds} · ${Math.max(0, p.rounds - p.round)} left`],
     [`v${p.v + 1} due`, p.due || '—'],
-    ['Payment', `${up}% paid · ${100 - up}% on approval`],
+    ['Payment', payOn ? 'All of it when the final is approved' : `${up}% paid · ${100 - up}% on approval`],
   ];
 
   return (

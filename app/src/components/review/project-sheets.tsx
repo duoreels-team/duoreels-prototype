@@ -14,8 +14,21 @@ import { InviteSheet } from '@/components/new-project/sheets';
 import { FootageSheet, VersionsSection } from '@/components/project/files';
 import { Color, Font } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
+import { isRealKey } from '@/lib/people';
 import { askYesFields, logActivity, markProjectRead, shareActivity } from '@/lib/flow';
 import { dotDate, editorName, useCover, weekday, type Project } from '@/lib/projects';
+import {
+  AUTO_RELEASE_DAYS,
+  centsUsd,
+  disputeProjectPayment,
+  DUOREELS_FEE_PCT,
+  PAY_FAIL_TEXT,
+  payProject,
+  statusLabel,
+  usePaymentsEnabled,
+  useProjectPayment,
+  type PaymentRow,
+} from '@/lib/payments';
 import { addDays, fmt, fullWeekday, money, usd } from '@/lib/review';
 import { useProjectFiles } from '@/lib/project-files';
 import { useReviewData } from '@/lib/review-store';
@@ -170,20 +183,23 @@ export function AskSheet({ projectId }: { projectId: string }) {
 export function ApproveSheet({ projectId, onApprove, onKeep }: { projectId: string; onApprove: () => void; onKeep?: () => void }) {
   const p = useProject(projectId);
   const { closeSheet } = useOverlay();
+  const payOn = usePaymentsEnabled();
+  const { payment } = useProjectPayment(projectId);
   if (!p) return null;
   const ed = editorName(p);
+  const m = money(p);
+  const bold = m.free
+    ? 'Nothing to pay'
+    : payment?.status === 'paid'
+      ? `${centsUsd(payment.amount_cents)} goes to ${ed}`
+      : payOn
+        ? 'Nothing paid yet'
+        : `Price ${usd(m.price)}`;
   return (
     <View>
       <Text style={[styles.t20, { marginTop: 2, marginBottom: 8 }]}>Make v{p.current_version} the final?</Text>
       <Text style={styles.facts}>
-        {money(p).free ? (
-          <Text style={styles.factsBold}>Nothing to pay</Text>
-        ) : (
-          <Text style={styles.factsBold}>
-            You pay {ed} {usd(money(p).onApproval)} now
-          </Text>
-        )}{' '}
-        and get the final video. The project moves to Done. Can’t be undone.
+        <Text style={styles.factsBold}>{bold}</Text> and you get the final video. The project moves to Done. Can’t be undone.
       </Text>
       <View style={styles.pair}>
         <BigButton label="Approve" onPress={onApprove} style={styles.flex} />
@@ -250,7 +266,7 @@ export function DetailsSheet({
     ['footage', 'Footage', `${p.is_sample && !counts.clips ? 6 : counts.clips} clip${(p.is_sample && !counts.clips ? 6 : counts.clips) === 1 ? '' : 's'} · tap to watch or add`, go(() => openSheet(<FootageSheet projectId={projectId} />))],
     ['list', 'Brief and references', `${p.is_sample && !counts.refs ? 2 : counts.refs} reference${(p.is_sample && !counts.refs ? 2 : counts.refs) === 1 ? '' : 's'}${p.brief ? ' · brief written' : ''}`, go(() => router.push(`/project/${projectId}/brief`))],
     ['cover', 'Cover and caption', p.cover_seconds !== null ? `Frame at ${fmt(p.cover_seconds)} · tap to change` : 'Auto: frame at 0:21 · tap to change', go(() => router.push(`/project/${projectId}/cover`))],
-    ['money', 'Money', m.free ? 'Free project · nothing to pay' : `${usd(m.price)} · ${usd(m.onApproval)} on approval`, go(() => openSheet(<MoneySheet projectId={projectId} />))],
+    ['money', 'Money', m.free ? 'Free project · nothing to pay' : `${usd(m.price)} · service fee ${DUOREELS_FEE_PCT}%`, go(() => openSheet(<MoneySheet projectId={projectId} />))],
     ['people', 'People', `You + ${editorName(p)} · Share link to invite`, go(() => openSheet(<PeopleSheet projectId={projectId} />))],
   ];
   return (
@@ -310,27 +326,99 @@ export { FootageSheet };
 
 /* ---------- money ---------- */
 
+/** Pay (creator, before the editor gets it): Stripe Checkout, back in the app with a toast. */
+export function usePayProject(p: Project | null | undefined, after?: () => void) {
+  const { toast } = useOverlay();
+  const [busy, setBusy] = useState(false);
+  async function pay() {
+    if (!p || busy) return;
+    setBusy(true);
+    const r = await payProject(p.id);
+    setBusy(false);
+    if (!r.ok) toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+    else if (r.result === 'paid') toast(`Paid · Duoreels holds it until you approve`);
+    after?.();
+  }
+  return { pay, busy };
+}
+
+/** Project money: price, fee, total and where the money is. Pay and Dispute live here too. */
 export function MoneySheet({ projectId }: { projectId: string }) {
   const p = useProject(projectId);
+  const payOn = usePaymentsEnabled();
+  const { payment, reload } = useProjectPayment(projectId);
+  const { pay, busy } = usePayProject(p, reload);
+  const { openSheet } = useOverlay();
   if (!p) return null;
   const m = money(p);
+  const ed = editorName(p);
+  const canPay = payOn && !m.free && isRealKey(p.editor_keys[0]) && !p.is_sample && p.status !== 'done' && payment === null;
+  const rows: [string, string][] = payment
+    ? [
+        ['Price', centsUsd(payment.amount_cents)],
+        [`Service fee ${DUOREELS_FEE_PCT}%`, centsUsd(payment.fee_cents)],
+        ['Paid', centsUsd(payment.amount_cents + payment.fee_cents)],
+      ]
+    : m.free
+      ? [['Price', usd(0)]]
+      : [
+          ['Price', usd(m.price)],
+          [`Service fee ${DUOREELS_FEE_PCT}%`, usd(m.fee)],
+          ['Total', usd(m.total)],
+        ];
   return (
     <View>
       <Text style={styles.t20}>Money</Text>
       <View style={styles.list}>
-        {(m.free
-          ? [['Price', usd(0)]]
-          : [
-              ['Price', usd(m.price)],
-              [`Paid now · ${p.upfront_percent}%`, usd(m.now)],
-              [`On approval · ${100 - p.upfront_percent}%`, usd(m.onApproval)],
-              ['Service fee 5%', usd(m.fee)],
-            ]
-        ).map(([a, b], i) => (
+        {rows.map(([a, b], i) => (
           <Row key={a} first={i === 0} title={a} right={<Text style={styles.monoVal}>{b}</Text>} />
         ))}
+        {payment && <Row title="Status" sub={statusLabel(payment)} />}
       </View>
-      <Text style={[styles.meta, { marginTop: 12 }]}>{m.free ? `Free project · nothing to pay ${editorName(p)}.` : `${editorName(p)} gets the rest the moment you approve the final.`}</Text>
+      <Text style={[styles.meta, { marginTop: 12 }]}>
+        {m.free
+          ? `Free project · nothing to pay ${ed}.`
+          : payment?.status === 'paid'
+            ? `Duoreels holds it. ${ed} gets ${centsUsd(payment.amount_cents)} when you approve the final, or ${AUTO_RELEASE_DAYS} days after the last version if you don’t reply.`
+            : payment
+              ? statusLabel(payment) + '.'
+              : payOn
+                ? `Pay now and Duoreels holds it until you approve the final. Card, Apple Pay or Google Pay.`
+                : `${ed} gets the price when you approve the final.`}
+      </Text>
+      {canPay && <BigButton label={`Pay ${usd(m.total)}`} loading={busy} onPress={pay} style={{ marginTop: 16 }} />}
+      {payment?.status === 'paid' && p.status !== 'done' && (
+        <BigButton label="Dispute" tone="control" onPress={() => openSheet(<DisputeSheet projectId={projectId} payment={payment} />)} style={{ marginTop: 16 }} />
+      )}
+    </View>
+  );
+}
+
+/** Dispute before release: full refund to you, the editor is told. */
+function DisputeSheet({ projectId, payment }: { projectId: string; payment: PaymentRow }) {
+  const p = useProject(projectId);
+  const { closeSheet, toast } = useOverlay();
+  const [busy, setBusy] = useState(false);
+  if (!p) return null;
+  const ed = editorName(p);
+  async function go() {
+    setBusy(true);
+    const r = await disputeProjectPayment(projectId);
+    setBusy(false);
+    closeSheet();
+    if (!r.ok) toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+    else toast(r.result === 'refunded' ? `Refunded · ${centsUsd(payment.amount_cents + payment.fee_cents)} back to your card` : 'Payment on hold · we’ll sort it out');
+  }
+  return (
+    <View>
+      <Text style={[styles.t20, { marginTop: 2, marginBottom: 8 }]}>Dispute this project?</Text>
+      <Text style={styles.facts}>
+        <Text style={styles.factsBold}>{centsUsd(payment.amount_cents + payment.fee_cents)} comes back to you</Text> and {ed} isn’t paid. {ed} sees it in the project. Can’t be undone.
+      </Text>
+      <View style={styles.pair}>
+        <BigButton label="Dispute" loading={busy} onPress={go} style={styles.flex} />
+        <BigButton label="Keep it" tone="control" onPress={closeSheet} style={styles.flex} />
+      </View>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 /**
  * NEW · AI credits: credits left, what each AI action costs, recent use,
- * and "Get more credits" (no-charge demo sheet).
+ * and "Get more credits": 50 credits for $4.99 on Stripe Checkout (only while payments are
+ * switched on). The credits are added by Stripe's webhook, never by the app (023).
  */
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +12,8 @@ import { BigButton } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space } from '@/constants/brand';
-import { AI_COST, AI_LABEL, planOf, PLANS, useSaveProfile } from '@/lib/me';
+import { AI_COST, AI_LABEL, planOf, PLANS } from '@/lib/me';
+import { buy, PAY_FAIL_TEXT, usePaymentsEnabled } from '@/lib/payments';
 import { inboxTime } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -31,10 +33,11 @@ const WHAT: [keyof typeof AI_COST, string][] = [
 
 export default function CreditsScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
+  const { profile, reloadProfile } = useAuth();
   const { projects } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
-  const save = useSaveProfile();
+  const payOn = usePaymentsEnabled();
+  const [buying, setBuying] = useState(false);
   const [uses, setUses] = useState<Use[] | null>(null);
   const plan = planOf(profile);
   const unlimited = PLANS[plan].credits === null;
@@ -71,20 +74,27 @@ export default function CreditsScreen() {
             <Text style={styles.mono}>$4.99</Text>
           </View>
         </View>
-        <Text style={[styles.meta, { marginTop: 12 }]}>Prototype only · no payment is taken. The credits are added so you can try the AI tools.</Text>
+        <Text style={[styles.meta, { marginTop: 12 }]}>Pay with card, Apple Pay or Google Pay. The credits arrive a moment after you pay.</Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           <BigButton
-            label="Get 50 credits"
+            label="Pay $4.99"
             onPress={async () => {
               closeSheet();
-              const err = await save({ ai_credits: left + 50 });
-              if (err) {
-                toast(err);
+              setBuying(true);
+              const r = await buy('credits_50');
+              setBuying(false);
+              if (!r.ok) {
+                toast(PAY_FAIL_TEXT[r.fail], undefined, false);
                 return;
               }
-              await supabase.from('ai_usage').insert({ action: 'top_up', credits: 50 });
-              load();
-              toast('Prototype only · no payment is taken · 50 credits added', undefined, false);
+              if (r.result !== 'credits') return; // closed or cancelled
+              toast('Paid · 50 credits on their way');
+              for (const ms of [2500, 8000]) {
+                setTimeout(() => {
+                  reloadProfile();
+                  load();
+                }, ms);
+              }
             }}
             style={styles.flex}
           />
@@ -144,7 +154,7 @@ export default function CreditsScreen() {
           )}
         </View>
 
-        <BigButton label="Get more credits" onPress={getMore} style={{ marginTop: 18 }} />
+        {payOn && <BigButton label="Get more credits" loading={buying} onPress={getMore} style={{ marginTop: 18 }} />}
       </ScrollView>
     </View>
   );

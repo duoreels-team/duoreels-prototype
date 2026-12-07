@@ -1,7 +1,8 @@
 #!/bin/bash
 # Double-click to deploy the app's Edge Functions to Supabase (project tmdnakzbkwitdvxfjxpy).
 # Add one line to FUNCTIONS per function. Webhooks that outside services call (Stripe, Apple…)
-# go in WEBHOOKS instead: they're deployed with --no-verify-jwt.
+# go in WEBHOOKS instead: they're deployed with --no-verify-jwt (each checks its caller itself:
+# Stripe signature, cron token; connect-return only forwards into the app).
 cd "$(dirname "$0")" || exit 1
 
 FUNCTIONS=(
@@ -9,9 +10,19 @@ FUNCTIONS=(
   export-my-data
   apple-token
   upscale-4k
+  pay-project
+  release-payment
+  dispute-payment
+  connect-onboard
+  connect-status
+  buy-plan
+  billing-portal
 )
 WEBHOOKS=(
   upscale-webhook
+  stripe-webhook
+  connect-return
+  release-due
 )
 
 deploy() {

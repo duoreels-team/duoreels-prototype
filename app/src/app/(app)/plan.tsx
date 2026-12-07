@@ -1,20 +1,23 @@
 /**
  * Plan and storage (prototype V.plan, 2c64f23): storage hero (big number, split bar,
- * key), the VIP and SVIP cards ("Your plan" on yours), "Try SVIP free" (starts the
- * 7-day trial on your profile, nothing is charged), Download all finals.
+ * key), the VIP and SVIP cards ("Your plan" on yours), Download all finals.
+ * With payments switched on (lib/payments): tap a plan or "Try SVIP free" to subscribe on
+ * Stripe Checkout (7 days free the first time), Manage plan opens Stripe's Billing Portal.
+ * The plan itself only changes when Stripe's webhook says so (023).
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton, Tag } from '@/components/brand/bits';
-import { VipIcon } from '@/components/brand/icons';
+import { Icon, VipIcon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { downloadVersion, SaveError } from '@/lib/download';
-import { gb, planOf, PLANS, useSaveProfile, useStorage, type PlanKey } from '@/lib/me';
+import { gb, planOf, PLANS, useStorage } from '@/lib/me';
+import { buy, openBillingPortal, PAY_FAIL_TEXT, usePaymentsEnabled, useMySubscriptions } from '@/lib/payments';
 import type { Version } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -32,10 +35,6 @@ function untilDot(iso?: string | null) {
   return `${d.getMonth() + 1}.${d.getDate()}`;
 }
 
-/** Trials last 7 days. */
-function inSevenDays() {
-  return new Date(Date.now() + 7 * 86400000).toISOString();
-}
 
 
 
@@ -46,25 +45,42 @@ function inSevenDays() {
 
 export default function PlanScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useAuth();
+  const { profile, reloadProfile } = useAuth();
   const { projects } = useProjects();
   const { toast } = useOverlay();
   const saveFailed = useSaveFailed();
-  const save = useSaveProfile();
   const storage = useStorage();
   const [saving, setSaving] = useState(false);
+  const [paying, setPaying] = useState<null | 'vip' | 'svip' | 'manage'>(null);
+  const payOn = usePaymentsEnabled();
+  const subs = useMySubscriptions();
   const cur = planOf(profile);
   const P = PLANS[cur];
+  const sub = subs?.find((x) => x.product === cur);
 
-  async function choose(k: PlanKey) {
-    const credits = PLANS[k].credits;
-    const err = await save({
-      plan: k,
-      trial_ends_at: k === 'free' ? null : inSevenDays(),
-      // AI credits follow the plan (SVIP is unlimited, so the number isn't used).
-      ...(credits !== null ? { ai_credits: credits } : {}),
-    });
-    toast(err ?? (k === 'free' ? 'Back on Free' : `${PLANS[k].tier} trial started · no payment is taken`));
+  /** Subscribe (Stripe Checkout) or switch plan. The webhook changes the plan; we reload it. */
+  async function choose(k: 'vip' | 'svip') {
+    if (paying || cur === k) return;
+    setPaying(k);
+    const r = await buy(k);
+    setPaying(null);
+    if (!r.ok) {
+      toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+      return;
+    }
+    if (r.switched) toast(`Switching to ${PLANS[k].tier} · a moment`);
+    else if (r.result === 'plan') toast(`${PLANS[k].tier} is on its way · a moment`);
+    else return; // closed or cancelled: nothing changed
+    setTimeout(reloadProfile, 2500);
+    setTimeout(reloadProfile, 8000);
+  }
+
+  async function manage() {
+    setPaying('manage');
+    const r = await openBillingPortal();
+    setPaying(null);
+    if (!r.ok) toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+    else setTimeout(reloadProfile, 2000);
   }
 
 
@@ -145,7 +161,13 @@ export default function PlanScreen() {
             const T = PLANS[k];
             const on = cur === k;
             return (
-              <View key={k} style={[styles.plancard, on && styles.plancardOn]}>
+              <Pressable
+                key={k}
+                accessibilityRole="button"
+                accessibilityLabel={`${T.tier} plan`}
+                disabled={!payOn || on || !!paying}
+                onPress={() => choose(k)}
+                style={({ pressed }) => [styles.plancard, on && styles.plancardOn, pressed && { opacity: 0.8 }]}>
                 {on && <LinearGradient colors={['#2A1D55', Color.surface]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.7 }} style={StyleSheet.absoluteFill} />}
                 <VipIcon tier={k} size={44} />
                 <View style={styles.tx}>
@@ -157,16 +179,24 @@ export default function PlanScreen() {
                     {WHO[k]} · {T.price}/mo · {T.gbLabel}
                   </Text>
                   <Text style={[styles.meta, { marginTop: 2 }]}>
-                    {MORE[k]} · {on ? `Renews ${untilDot(profile?.trial_ends_at)}` : '7 days free'}
+                    {MORE[k]} · {on ? `${sub?.cancel_at_period_end ? 'Ends' : 'Renews'} ${untilDot(sub?.current_period_end ?? profile?.trial_ends_at)}` : '7 days free'}
                   </Text>
                 </View>
-              </View>
+                {payOn && !on && (paying === k ? <ActivityIndicator color={Color.violet} /> : <Icon name="chev" size={18} />)}
+              </Pressable>
             );
           })}
         </View>
 
-        <BigButton label="Try SVIP free" disabled={cur === 'svip'} onPress={() => choose('svip')} style={{ marginTop: 24 }} />
-        <Text style={[styles.meta, { textAlign: 'center', marginTop: 8 }]}>7 days, then $19.99/mo · cancel any time</Text>
+        {payOn && cur !== 'svip' && (
+          <>
+            <BigButton label={cur === 'vip' ? 'Switch to SVIP' : 'Try SVIP free'} loading={paying === 'svip'} disabled={!!paying} onPress={() => choose('svip')} style={{ marginTop: 24 }} />
+            <Text style={[styles.meta, { textAlign: 'center', marginTop: 8 }]}>{cur === 'vip' ? '$19.99/mo from today · cancel any time' : 'First 7 days free, then $19.99/mo · cancel any time'}</Text>
+          </>
+        )}
+        {payOn && cur !== 'free' && (
+          <BigButton label="Manage plan" tone="control" loading={paying === 'manage'} disabled={!!paying} onPress={manage} style={{ marginTop: 16 }} />
+        )}
 
         <BigButton label={saving ? 'Saving finals…' : 'Download all finals'} icon="dl" tone="control" loading={saving} onPress={downloadAll} style={{ marginTop: 24 }} />
       </ScrollView>

@@ -27,7 +27,7 @@ const GOES = [
   'Messages you sent',
   'Your editor page',
   'Notifications on your phones',
-  'Payment records you own',
+  'Your plan and payout account · money held for your projects is refunded',
 ];
 
 export function DeleteAccountSheet() {

@@ -22,7 +22,9 @@ import { Icon, VipIcon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
 import { useMarket } from '@/lib/market';
-import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
+import { planOf, PLANS, useSaveProfile, useStorage } from '@/lib/me';
+import { centsUsd, useMyPayments } from '@/lib/payments';
+import { myId } from '@/lib/people';
 import { changeMyPhoto, clearMyPhoto } from '@/lib/my-photo';
 import { dotDate } from '@/lib/projects';
 import { editorFull } from '@/lib/review';
@@ -82,7 +84,10 @@ export default function MeScreen() {
       .then(({ count }) => setTemplates(count ?? 0));
   }, []);
 
-  const m = moneySummary(projects);
+  const { rows: payRows } = useMyPayments();
+  const paidByMe = (payRows ?? []).filter((p) => p.user_id === myId());
+  const paidCents = paidByMe.filter((p) => ['paid', 'released'].includes(p.status)).reduce((s, p) => s + p.amount_cents + p.fee_cents, 0);
+  const heldCents = paidByMe.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount_cents, 0);
   const plan = planOf(profile);
   const P = PLANS[plan];
   const pct = Math.min(100, (storage.total / (P.gb * 1e9)) * 100);
@@ -328,7 +333,7 @@ export default function MeScreen() {
           </View>
 
           <View style={[styles.list, { marginTop: 24 }]}>
-            <Row first title={editorView ? 'Payments and earnings' : 'Payments'} sub={m.list.length === 0 && m.waitingCount === 0 ? 'Nothing yet' : `${usd(m.paidTotal)} paid · ${usd(m.waitingAmount)} on approval`} onPress={() => router.push('/payments')} />
+            <Row first title={editorView ? 'Payments and earnings' : 'Payments'} sub={payRows === null ? '…' : !paidCents ? 'Nothing yet' : heldCents ? `${centsUsd(paidCents)} paid · ${centsUsd(heldCents)} held until approval` : `${centsUsd(paidCents)} paid`} onPress={() => router.push('/payments')} />
             {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : templates === 0 ? 'None yet' : `${templates} saved`} onPress={() => router.push('/templates')} />}
             <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
             {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}

@@ -54,3 +54,15 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Payments (Stripe)
+
+Real payments are built in but hidden behind one switch: Supabase → Table Editor → `app_config` → `payments_enabled` (`false` = hidden, `true` = on, no new build needed). Database: `supabase/023_payments.sql`. Edge Functions: `pay-project`, `release-payment`, `release-due`, `dispute-payment`, `connect-onboard`, `connect-return`, `connect-status`, `buy-plan`, `billing-portal`, `stripe-webhook` (deploy with `deploy-functions.command`).
+
+- Creator pays the project price + a 5% Duoreels service fee (Stripe Checkout: card, Apple Pay, Google Pay). Duoreels holds it; the editor gets the full price when the final is approved, or automatically 7 days after the last version if the creator doesn't reply. Dispute = full refund.
+- Editors get paid through Stripe Connect (Express): Me → Get paid.
+- Test mode first (`sk_test_…`); going live = swapping the Stripe secrets.
+
+### App Store
+
+If we ever ship to the App Store, VIP/SVIP and AI credits must move to Apple In-App Purchase (e.g. RevenueCat), because Apple requires IAP for digital goods. The same goes for Editor VIP/SVIP and "Top for 7 days". Paying an editor for their editing work (a real-world service) can stay on Stripe.

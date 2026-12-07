@@ -13,6 +13,7 @@ import { Avatar, BigButton } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { FootageSection, ReferencesSection } from '@/components/project/files';
 import { Color, Font, Space } from '@/constants/brand';
+import { usePaymentsEnabled } from '@/lib/payments';
 import { addDays, cents, editorFull, usd } from '@/lib/review';
 import { firstCutLabel } from '@/lib/dates';
 import { sendDm } from '@/lib/dms';
@@ -76,6 +77,7 @@ function SuggestSheet({ price, due, me, onSend }: { price: number; due: string |
 export default function JoinScreen() {
   const { invite: inviteId } = useLocalSearchParams<{ invite: string }>();
   const insets = useSafeAreaInsets();
+  const payOn = usePaymentsEnabled();
   const { profile } = useAuth();
   const { refreshProject, reload } = useProjects();
   const [remote, setRemote] = useState<Remote | null>(null);
@@ -114,7 +116,7 @@ export default function JoinScreen() {
     ['Price', usd(p.price ?? 75)],
     ['Rounds', String(p.rounds)],
     ['First cut due', p.first_cut_at ? firstCutLabel(new Date(p.first_cut_at)) : weekday(p.due_date)],
-    ['You get paid', `${up}% · ${100 - up}%`, 'when you start · on approval'],
+    payOn ? ['You get paid', 'The full price', 'held by Duoreels · sent on approval'] : ['You get paid', `${up}% · ${100 - up}%`, 'when you start · on approval'],
   ];
   const inv = (invite ?? remote)!;
   const ed = real ? profile?.name || 'You' : editorFull(inv.editor_key);

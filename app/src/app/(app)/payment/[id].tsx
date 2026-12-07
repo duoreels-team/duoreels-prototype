@@ -1,18 +1,20 @@
 /**
- * NEW · Receipt: one payment from your history — project, editor, which part,
- * date, status, the 5% service fee and the total.
+ * Receipt: one real payment (public.payments, 023) — project, the other person, amounts,
+ * the service fee, dates and where the money is now.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Tag } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space } from '@/constants/brand';
-import { payments, usd } from '@/lib/me';
-import { useProjects } from '@/providers/projects-provider';
+import { AUTO_RELEASE_DAYS, centsUsd, DUOREELS_FEE_PCT, statusLabel, type PaymentRow } from '@/lib/payments';
+import { myId, person } from '@/lib/people';
+import { supabase } from '@/lib/supabase';
 
 function fullDate(iso: string) {
   const d = new Date(iso);
@@ -22,9 +24,29 @@ function fullDate(iso: string) {
 export default function Receipt() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { projects } = useProjects();
-  const x = payments(projects).find((p) => p.id === id);
+  const [x, setX] = useState<PaymentRow | null | undefined>(undefined);
 
+  useEffect(() => {
+    let live = true;
+    supabase
+      .from('payments')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => live && setX((data as PaymentRow) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (x === undefined) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <PageTop title="Receipt" />
+        <ActivityIndicator color={Color.violet} style={{ marginTop: 40 }} />
+      </View>
+    );
+  }
   if (!x) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -34,58 +56,81 @@ export default function Receipt() {
     );
   }
 
-  const fee = Math.round(x.amount * 5) / 100;
-  const part = x.part === 'upfront' ? (x.project.upfront_percent === 50 ? 'First half' : `Up front · ${x.project.upfront_percent}%`) : `On approval · ${100 - x.project.upfront_percent}%`;
-  const rows: [string, string][] = [
-    ['Project', x.project.name],
-    ['Editor', x.editor],
-    ['Part', part],
-    ['Date', fullDate(x.date)],
-    ['Paid with', 'Apple Pay'],
-    ['Amount', usd(x.amount)],
-    ['Service fee 5%', usd(fee)],
+  const editorSide = x.editor_id === myId() && x.user_id !== myId();
+  const other = editorSide ? x.user_id : x.editor_id;
+  const otherName = other ? person(other).name : 'Deleted user';
+  const total = x.amount_cents + x.fee_cents;
+  const rows: [string, string, boolean?][] = [
+    ['Project', x.project_name || 'Project'],
+    [editorSide ? 'From' : 'Editor', otherName],
+    ['Paid', x.paid_at ? fullDate(x.paid_at) : '—'],
+    ...(x.released_at ? ([['Sent to the editor', fullDate(x.released_at)]] as [string, string][]) : []),
+    ...(x.refunded_at ? ([['Refunded', fullDate(x.refunded_at)]] as [string, string][]) : []),
+    ['Status', statusLabel(x, editorSide)],
+    ['Price', centsUsd(x.amount_cents), true],
+    ...(editorSide ? [] : ([[`Service fee ${DUOREELS_FEE_PCT}%`, centsUsd(x.fee_cents), true]] as [string, string, boolean][])),
   ];
+  const tone = x.status === 'released' ? 'violet' : x.status === 'disputed' || (x.status === 'paid' && x.release_error) ? 'yellow' : 'grey';
+  const tag = { pending: 'Not finished', paid: 'Held', released: editorSide ? 'Paid to you' : 'Sent', refunded: 'Refunded', disputed: 'Disputed', failed: 'Failed' }[x.status];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title="Receipt" sub={`${x.project.name} · ${part}`} />
+      <PageTop title="Receipt" sub={x.project_name || undefined} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={[styles.card, styles.hero]}>
-          <Avatar k={x.editorKey} size={40} />
-          <Text style={styles.big}>{usd(x.amount + fee)}</Text>
-          <Text style={styles.meta}>to {x.editor} · held by Duoreels</Text>
-          <Tag label={x.part === 'upfront' ? 'Paid · held' : 'Released'} tone={x.part === 'upfront' ? 'grey' : 'violet'} height={24} style={{ alignSelf: 'center', marginTop: 8 }} />
+          <Avatar k={other ?? 'X'} size={40} />
+          <Text style={styles.big}>{centsUsd(editorSide ? x.amount_cents : total)}</Text>
+          <Text style={styles.meta}>{editorSide ? `from ${otherName}` : `to ${otherName}`}</Text>
+          <Tag label={tag} tone={tone} height={24} style={{ alignSelf: 'center', marginTop: 8 }} />
         </View>
 
         <View style={[styles.card, { marginTop: 14 }]}>
-          {rows.map(([a, b], i) => (
+          {rows.map(([a, b, mono], i) => (
             <View key={a} style={[styles.row, i > 0 && styles.rowLine]}>
               <Text style={[styles.t15, styles.flex]}>{a}</Text>
-              <Text style={a === 'Amount' || a === 'Service fee 5%' ? styles.mono : styles.val} numberOfLines={1}>
+              <Text style={mono ? styles.mono : styles.val} numberOfLines={1}>
                 {b}
               </Text>
             </View>
           ))}
-          <View style={[styles.row, styles.rowLine]}>
-            <Text style={[styles.rowTitle, styles.flex]}>Total</Text>
-            <Text style={[styles.mono, { fontFamily: Font.mono, color: Color.white }]}>{usd(x.amount + fee)}</Text>
-          </View>
+          {!editorSide && (
+            <View style={[styles.row, styles.rowLine]}>
+              <Text style={[styles.rowTitle, styles.flex]}>Total</Text>
+              <Text style={styles.mono}>{centsUsd(total)}</Text>
+            </View>
+          )}
         </View>
 
         <Text style={[styles.meta, { marginTop: 14 }]}>
-          {x.part === 'upfront'
-            ? `Duoreels holds this until you approve. ${x.editor} gets it with the rest when the final is approved.`
-            : `Released to ${x.editor} the moment you approved the final.`}
+          {x.status === 'paid'
+            ? x.release_error === 'editor_not_ready'
+              ? editorSide
+                ? 'Set up payouts in Payments and earnings to get it.'
+                : `Waiting for ${otherName} to set up payouts. It goes to them as soon as they do.`
+              : editorSide
+                ? `Duoreels holds this until the final is approved, or ${AUTO_RELEASE_DAYS} days after your last version if there’s no reply.`
+                : `Duoreels holds this until you approve the final, or ${AUTO_RELEASE_DAYS} days after the last version if you don’t reply.`
+            : x.status === 'released'
+              ? editorSide
+                ? 'In your Stripe balance. It goes to your bank on your payout schedule.'
+                : `Sent to ${otherName}.`
+              : x.status === 'refunded'
+                ? 'Refunded in full to the card it was paid with. Banks take 5–10 days to show it.'
+                : x.status === 'disputed'
+                  ? 'On hold while the dispute is checked. Nothing goes to the editor meanwhile.'
+                  : 'This payment didn’t go through. Nothing was taken.'}
         </Text>
 
-        <Pressable accessibilityRole="button" onPress={() => router.push(`/project/${x.project.id}`)} style={({ pressed }) => [styles.card, styles.row, { marginTop: 14 }, pressed && styles.rowPressed]}>
-          <Icon name="projects" size={22} />
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle}>Open {x.project.name}</Text>
-          </View>
-          <Icon name="chev" size={18} />
-        </Pressable>
+        {!!x.project_id && (
+          <Pressable accessibilityRole="button" onPress={() => router.push(editorSide ? `/ed-project/${x.project_id}` : `/project/${x.project_id}`)} style={({ pressed }) => [styles.card, styles.row, { marginTop: 14 }, pressed && styles.rowPressed]}>
+            <Icon name="projects" size={22} />
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>Open {x.project_name || 'the project'}</Text>
+            </View>
+            <Icon name="chev" size={18} />
+          </Pressable>
+        )}
       </ScrollView>
     </View>
   );

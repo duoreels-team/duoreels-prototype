@@ -1,7 +1,9 @@
 /**
  * Editor plans sheet (prototype edPlansSheet / edPickPlan / edBuy, 2edde01): Editor VIP,
  * Editor SVIP, Top for 7 days as radio options (ON tag on what you have), one main button.
- * A no-charge demo: buying only sets the plan / top in the ed store.
+ * Paid on Stripe (lib/payments buy: ed_vip / ed_svip monthly, ed_top once) while payments are
+ * switched on; the plan only changes when Stripe's webhook says so (023). Off: plans are shown
+ * with their prices, nothing to buy.
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,7 +12,8 @@ import { BigButton, Tag } from '@/components/brand/bits';
 import { Icon, VipIcon } from '@/components/brand/icons';
 import { edStyles } from '@/components/editor/ed-bits';
 import { Color, Font, themed } from '@/constants/brand';
-import { EDPL, setEd, useEd } from '@/lib/ed-state';
+import { EDPL, loadEd, useEd } from '@/lib/ed-state';
+import { buy, openBillingPortal, PAY_FAIL_TEXT, usePaymentsEnabled } from '@/lib/payments';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export type EdPick = (typeof EDPL)[number][0];
@@ -19,15 +22,24 @@ export function EdPlansSheet({ pick = 'vip' }: { pick?: EdPick }) {
   const ed = useEd();
   const { closeSheet, toast } = useOverlay();
   const [k, setK] = useState<EdPick>(pick);
+  const [busy, setBusy] = useState(false);
+  const payOn = usePaymentsEnabled();
 
-  const label = k === 'week' ? 'Boost for $9.99' : ed.plan === k ? `Keep ${k === 'vip' ? 'VIP' : 'SVIP'}` : 'Try 7 days free';
+  const mine = k !== 'week' && ed.plan === k;
+  const label = k === 'week' ? 'Boost for $9.99' : mine ? 'Manage plan' : ed.plan !== 'free' ? `Switch to ${k === 'vip' ? 'VIP' : 'SVIP'}` : 'Try 7 days free';
 
-  function buy() {
+  async function pay() {
     const name = EDPL.find((p) => p[0] === k)?.[1] ?? '';
-    if (k === 'week') setEd({ top: true });
-    else setEd({ plan: k });
+    setBusy(true);
+    const r = mine ? await openBillingPortal() : await buy(k === 'week' ? 'ed_top' : k === 'vip' ? 'ed_vip' : 'ed_svip');
+    setBusy(false);
+    if (!r.ok) {
+      toast(PAY_FAIL_TEXT[r.fail], undefined, false);
+      return;
+    }
     closeSheet();
-    toast(`${name} is on · demo, no charge`);
+    if (!mine && (r.result === 'plan' || r.result === 'credits')) toast(`${name} · a moment while it switches on`);
+    for (const ms of [2500, 8000]) setTimeout(() => loadEd(true), ms);
   }
 
   return (
@@ -54,7 +66,7 @@ export function EdPlansSheet({ pick = 'vip' }: { pick?: EdPick }) {
           </Pressable>
         );
       })}
-      <BigButton label={label} onPress={buy} style={{ marginTop: 16 }} />
+      {payOn && <BigButton label={label} loading={busy} onPress={pay} style={{ marginTop: 16 }} />}
       <Pressable accessibilityRole="button" onPress={closeSheet} hitSlop={8} style={styles.notNow}>
         <Text style={edStyles.meta}>Not now</Text>
       </Pressable>

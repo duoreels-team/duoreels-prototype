@@ -24,6 +24,7 @@ import { transcribeClip, transcribePath, useVoiceRecorder } from '@/lib/voice';
 import { InviteSheet, NO_PICK, PickEditorSheet, editorFullName, typedWho } from '@/components/new-project/sheets';
 import { FirstCutSheet, PaymentSheet, paymentLabel } from '@/components/new-project/terms-sheets';
 import { Color, Font, Space } from '@/constants/brand';
+import { DUOREELS_FEE_PCT, usePaymentsEnabled } from '@/lib/payments';
 import { defaultFirstCut, firstCutLabel, isoDay } from '@/lib/dates';
 import { isRealKey, person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
@@ -145,6 +146,8 @@ async function videoThumb(uri: string) {
 
 export default function NewProjectScreen() {
   const insets = useSafeAreaInsets();
+  // Real payments (023) hold the whole price until approval, so there's no split to choose.
+  const payOn = usePaymentsEnabled();
   const params = useLocalSearchParams<{ editor?: string }>();
   const { session, profile, reloadProfile } = useAuth();
   const demo = profile?.is_demo === true;
@@ -870,7 +873,7 @@ export default function NewProjectScreen() {
                 <Text style={styles.lab}>{firstCutLabel(firstCut)}</Text>
                 <Icon name="chev" size={16} />
               </Pressable>
-              {price > 0 && (
+              {price > 0 && !payOn && (
                 <Pressable accessibilityRole="button" onPress={openPayment} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
                   <Text style={[styles.rowText, styles.flex]}>Payment</Text>
                   <Text style={styles.lab}>{paymentLabel(upfront)}</Text>
@@ -879,7 +882,7 @@ export default function NewProjectScreen() {
               )}
             </View>
 
-            <Text style={styles.fee}>{price > 0 ? `Service fee 5% · nothing is charged until ${ed} accepts` : 'Free project · nothing to pay'}</Text>
+            <Text style={styles.fee}>{price > 0 ? (payOn ? `Service fee ${DUOREELS_FEE_PCT}% · you pay once ${ed} joins, held until you approve` : `Service fee ${DUOREELS_FEE_PCT}% · nothing is charged until ${ed} accepts`) : 'Free project · nothing to pay'}</Text>
 
             <BigButton label={okFoot ? (noEditor ? 'Create project' : `Send invite to ${ed}`) : 'Add footage to continue'} disabled={!okFoot} loading={sending} onPress={sendInvite} />
           </View>

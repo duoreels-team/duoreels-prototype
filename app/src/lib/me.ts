@@ -1,10 +1,8 @@
 /**
- * Me: profile saving, real storage sizes, money history, AI credits.
+ * Me: profile saving, real storage sizes, AI credits. (Payments: lib/payments.)
  */
 import { useCallback, useEffect, useState } from 'react';
 
-import { editorName, type Project } from '@/lib/projects';
-import { cents, money } from '@/lib/review';
 import { supabase, type Profile } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -77,48 +75,6 @@ export function useStorage() {
   const by = (f: string[]) => (rows ?? []).filter((r) => f.includes(r.folder)).reduce((s, r) => s + r.bytes, 0);
   const total = (rows ?? []).reduce((s, r) => s + r.bytes, 0);
   return { loading: rows === null, total, footage: by(['footage', 'references']), notes: by(['notes', 'voice']), other: total - by(['footage', 'references', 'notes', 'voice']), reload: load };
-}
-
-/* ---------- money: what you paid, from your real projects ---------- */
-
-export type Payment = {
-  id: string; // `${projectId}:upfront` or `${projectId}:approval`
-  project: Project;
-  part: 'upfront' | 'approval';
-  amount: number;
-  date: string;
-  label: string;
-  editor: string;
-  editorKey: string;
-};
-
-export function payments(projects: Project[]): Payment[] {
-  const out: Payment[] = [];
-  for (const p of projects) {
-    if (!p.price) continue;
-    const m = money(p);
-    const editorKey = p.editor_keys[0] ?? 'L';
-    if (m.now > 0) out.push({ id: `${p.id}:upfront`, project: p, part: 'upfront', amount: m.now, date: p.created_at, label: p.upfront_percent === 50 ? 'First half' : `Up front · ${p.upfront_percent}%`, editor: editorName(p), editorKey });
-    if (p.approved_at && m.onApproval > 0) out.push({ id: `${p.id}:approval`, project: p, part: 'approval', amount: m.onApproval, date: p.approved_at, label: 'Approved', editor: editorName(p), editorKey });
-  }
-  return out.sort((a, b) => (a.date < b.date ? 1 : -1));
-}
-
-export function moneySummary(projects: Project[]) {
-  const list = payments(projects);
-  const now = new Date();
-  const thisMonth = list.filter((x) => {
-    const d = new Date(x.date);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  const waiting = projects.filter((p) => p.status === 'in_progress' && p.price);
-  return {
-    list,
-    paidThisMonth: cents(thisMonth.reduce((s, x) => s + x.amount, 0)),
-    paidTotal: cents(list.reduce((s, x) => s + x.amount, 0)),
-    waitingAmount: cents(waiting.reduce((s, p) => s + money(p).onApproval, 0)),
-    waitingCount: waiting.length,
-  };
 }
 
 /** The shared price formatter lives with money() in lib/review. */
