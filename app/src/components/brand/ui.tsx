@@ -87,32 +87,36 @@ export function MainButton({
   disabled,
   loading,
   style,
+  onDisabledPress,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Still answer a tap while disabled (e.g. shake the "I agree" tick that's missing). */
+  onDisabledPress?: () => void;
 }) {
-  const off = disabled || loading;
+  const nudgeable = !!disabled && !loading && !!onDisabledPress;
+  const off = (disabled || loading) && !nudgeable;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       disabled={off}
-      onPress={onPress}
+      onPress={nudgeable ? onDisabledPress : onPress}
       style={({ pressed }) => [
         styles.mainButton,
         disabled && styles.mainButtonDisabled,
-        pressed && styles.mainButtonPressed,
+        pressed && !disabled && styles.mainButtonPressed,
         style,
       ]}>
       {({ pressed }) =>
         loading ? (
           <ActivityIndicator color={disabled ? Color.disabledText : Color.black} />
         ) : (
-          <Text style={[styles.mainButtonText, disabled && styles.mainButtonTextDisabled, pressed && styles.mainButtonTextPressed]}>
+          <Text style={[styles.mainButtonText, disabled && styles.mainButtonTextDisabled, pressed && !disabled && styles.mainButtonTextPressed]}>
             {label.toUpperCase()}
           </Text>
         )

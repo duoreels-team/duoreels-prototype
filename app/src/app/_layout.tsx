@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { MainButton } from '@/components/brand/ui';
+import { TermsGate } from '@/components/legal/terms-gate';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { completeWebOAuth } from '@/lib/social-auth';
@@ -69,21 +70,28 @@ function RootNavigator({ ready }: { ready: boolean }) {
   const setUp = !!profile?.onboarded_at;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
-      <Stack.Protected guard={!!session && setUp}>
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={!!session && !setUp}>
-        <Stack.Screen name="setup-profile" />
-      </Stack.Protected>
-      <Stack.Protected guard={!session}>
-        <Stack.Screen name="splash" options={{ animation: 'none' }} />
-        <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-        <Stack.Screen name="sign-in" />
-      </Stack.Protected>
-      {/* Continue with Google comes back here (finishes the sign-in, then moves on). */}
-      <Stack.Screen name="auth-callback" options={{ animation: 'none' }} />
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
+        <Stack.Protected guard={!!session && setUp}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session && !setUp}>
+          <Stack.Screen name="setup-profile" />
+        </Stack.Protected>
+        <Stack.Protected guard={!session}>
+          <Stack.Screen name="splash" options={{ animation: 'none' }} />
+          <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+        {/* Continue with Google comes back here (finishes the sign-in, then moves on). */}
+        <Stack.Screen name="auth-callback" options={{ animation: 'none' }} />
+        {/* Privacy Policy and Terms: open signed in or out (Welcome, Sign in, Me, the terms sheet). */}
+        <Stack.Screen name="legal/privacy" />
+        <Stack.Screen name="legal/terms" />
+      </Stack>
+      {/* Signed in: sends the sign-up "I agree", or asks again when the terms change. */}
+      {session && <TermsGate />}
+    </>
   );
 }
 

@@ -4,8 +4,10 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CODE_LENGTH, CodeBoxes, type CodeBoxesHandle } from '@/components/brand/code-boxes';
+import { AgreeRow, type AgreeRowHandle } from '@/components/legal/agree-row';
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
 import { Color, Font, Space, Type, themed } from '@/constants/brand';
+import { useAgreedTick } from '@/lib/terms';
 import { useAuth } from '@/providers/auth-provider';
 
 // Supabase only lets you ask for a new code once every 60 seconds.
@@ -26,6 +28,10 @@ export default function SignInWithEmailScreen() {
   const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const codeInput = useRef<CodeBoxesHandle>(null);
+  // Ticked on Welcome already? It stays ticked here.
+  const [agreed] = useAgreedTick();
+  const agreeRow = useRef<AgreeRowHandle>(null);
+  const nudge = () => agreeRow.current?.nudge();
 
   const emailValid = EMAIL_PATTERN.test(email.trim());
   const codeSent = sentTo !== null && sentTo === email.trim().toLowerCase();
@@ -40,6 +46,7 @@ export default function SignInWithEmailScreen() {
 
   async function send() {
     if (!emailValid || busy) return;
+    if (!agreed) return nudge();
     setBusy('send');
     setError(null);
     const problem = await sendCode(email);
@@ -56,6 +63,7 @@ export default function SignInWithEmailScreen() {
 
   async function verify(value = code) {
     if (value.length !== CODE_LENGTH || busy || !sentTo) return;
+    if (!agreed) return nudge();
     setBusy('verify');
     setError(null);
     const problem = await verifyCode(sentTo, value);
@@ -133,10 +141,11 @@ export default function SignInWithEmailScreen() {
           </ScrollView>
 
           <View style={styles.footer}>
+            <AgreeRow ref={agreeRow} />
             {codeSent ? (
-              <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete} loading={busy === 'verify'} />
+              <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete || !agreed} loading={busy === 'verify'} onDisabledPress={codeComplete ? nudge : undefined} />
             ) : (
-              <MainButton label="Send code" onPress={send} disabled={!emailValid} loading={busy === 'send'} />
+              <MainButton label="Send code" onPress={send} disabled={!emailValid || !agreed} loading={busy === 'send'} onDisabledPress={emailValid ? nudge : undefined} />
             )}
           </View>
         </KeyboardAvoidingView>
@@ -185,6 +194,7 @@ const styles = themed(() => StyleSheet.create({
     marginTop: 16,
   },
   footer: {
+    gap: Space.base,
     paddingHorizontal: Space.screenEdge,
     paddingTop: Space.base,
     paddingBottom: Space.screenEdge,

@@ -2,7 +2,7 @@
  * Me (prototype V.me, 2c64f23): masthead without a title, photo with a pencil badge
  * (Profile photo sheet), name + "Switch account", role · city; one plan card (plan,
  * renew date, storage bar, AI credits); Payments, Brief templates, Notifications,
- * Saved editors; plain "Sign out"; then Download my data and the red Delete account.
+ * Saved editors; plain "Sign out"; then Privacy Policy, Terms of Service, Download my data and the red Delete account.
  */
 import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';

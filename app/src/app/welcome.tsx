@@ -9,9 +9,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { LogoMark } from '@/components/brand/logo-mark';
+import { AgreeRow, type AgreeRowHandle } from '@/components/legal/agree-row';
 import { PhotoWall } from '@/components/brand/photo-wall';
 import { peekGoodbye, takeGoodbye } from '@/lib/account-data';
 import { appleAvailable, signInWithApple, signInWithGoogle } from '@/lib/social-auth';
+import { useAgreedTick } from '@/lib/terms';
 import { useAuth } from '@/providers/auth-provider';
 import { Color, cssAngle, Font, MinTap, Radius, Type } from '@/constants/brand';
 
@@ -50,6 +52,9 @@ export default function WelcomeScreen() {
   const { reloadProfile } = useAuth();
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
+  // Every way in stays off until "I agree to the Terms… and Privacy Policy" is ticked.
+  const [agreed] = useAgreedTick();
+  const agreeRow = useRef<AgreeRowHandle>(null);
   useEffect(() => {
     appleAvailable().then(setApple);
   }, []);
@@ -62,6 +67,7 @@ export default function WelcomeScreen() {
 
   // Signed in → the root layout opens "Set up your profile" (new) or Home by itself.
   async function continueWith(provider: 'apple' | 'google') {
+    if (!agreed) return agreeRow.current?.nudge();
     if (busy) return;
     setBusy(provider);
     const error = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
@@ -125,18 +131,23 @@ export default function WelcomeScreen() {
         <View style={styles.actions}>
           {apple && (
             <Animated.View entering={slideIn(0)}>
-              <AuthButton icon={<AppleIcon />} label="Continue with Apple" busy={busy === 'apple'} onPress={() => continueWith('apple')} />
+              <AuthButton icon={<AppleIcon />} label="Continue with Apple" busy={busy === 'apple'} off={!agreed} onPress={() => continueWith('apple')} />
             </Animated.View>
           )}
           <Animated.View entering={slideIn(1)}>
-            <AuthButton icon={<GoogleIcon />} label="Continue with Google" busy={busy === 'google'} onPress={() => continueWith('google')} />
+            <AuthButton icon={<GoogleIcon />} label="Continue with Google" busy={busy === 'google'} off={!agreed} onPress={() => continueWith('google')} />
           </Animated.View>
           <Animated.View entering={slideIn(2)}>
-            <AuthButton icon={<MailIcon />} label="Continue with email" onPress={() => router.push('/sign-in')} />
+            <AuthButton icon={<MailIcon />} label="Continue with email" off={!agreed} onPress={() => (agreed ? router.push('/sign-in') : agreeRow.current?.nudge())} />
           </Animated.View>
-          <Animated.Text entering={slideIn(3)} style={styles.terms} accessibilityLiveRegion="polite">
-            {notice ?? 'By continuing you agree to the Terms and Privacy Policy.'}
-          </Animated.Text>
+          <Animated.View entering={slideIn(3)}>
+            <AgreeRow ref={agreeRow} center />
+          </Animated.View>
+          {notice && (
+            <Text style={styles.terms} accessibilityLiveRegion="polite">
+              {notice}
+            </Text>
+          )}
         </View>
       </SafeAreaView>
     </View>
@@ -144,14 +155,15 @@ export default function WelcomeScreen() {
 }
 
 /** Grey button with the icon fixed on the left and the text centred (.btn-sec.btn-auth). */
-function AuthButton({ icon, label, onPress, busy }: { icon: ReactNode; label: string; onPress: () => void; busy?: boolean }) {
+/** `off`: shown dimmed and doesn't sign in (onPress still runs, to nudge the "I agree" tick). */
+function AuthButton({ icon, label, onPress, busy, off }: { icon: ReactNode; label: string; onPress: () => void; busy?: boolean; off?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ busy: !!busy }}
+      accessibilityState={{ busy: !!busy, disabled: !!off }}
       onPress={onPress}
-      style={({ pressed }) => [styles.authButton, pressed && styles.authButtonPressed]}>
+      style={({ pressed }) => [styles.authButton, off && styles.authButtonOff, pressed && !off && styles.authButtonPressed]}>
       <View style={styles.authIcon}>{icon}</View>
       {busy ? <ActivityIndicator color={Color.white} /> : <Text style={styles.authLabel}>{label}</Text>}
     </Pressable>
@@ -251,6 +263,9 @@ const styles = StyleSheet.create({
     backgroundColor: Color.control,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  authButtonOff: {
+    opacity: 0.45,
   },
   authButtonPressed: {
     backgroundColor: Color.controlPressed,

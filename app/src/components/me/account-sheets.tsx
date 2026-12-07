@@ -72,8 +72,8 @@ export function DeleteAccountSheet() {
 }
 
 /**
- * The last group on Me (creator and editor view): "Download my data" and the red
- * "Delete account" row.
+ * The last group on Me (creator and editor view): Privacy Policy and Terms of Service (Part 4),
+ * "Download my data" and the red "Delete account" row.
  */
 export function AccountRows({ style }: { style?: StyleProp<ViewStyle> }) {
   const { openSheet, toast } = useOverlay();
@@ -89,7 +89,15 @@ export function AccountRows({ style }: { style?: StyleProp<ViewStyle> }) {
 
   return (
     <View style={[styles.list, style]}>
-      <Pressable accessibilityRole="button" disabled={exporting} onPress={download} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/legal/privacy')} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+        <Text style={[styles.rowTitle, styles.flex]}>Privacy Policy</Text>
+        <Icon name="chev" size={18} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/legal/terms')} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+        <Text style={[styles.rowTitle, styles.flex]}>Terms of Service</Text>
+        <Icon name="chev" size={18} />
+      </Pressable>
+      <Pressable accessibilityRole="button" disabled={exporting} onPress={download} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
         <View style={styles.flex}>
           <Text style={styles.rowTitle}>Download my data</Text>
           <Text style={styles.meta}>{exporting ? 'Getting your data…' : 'A file with everything Duoreels keeps'}</Text>

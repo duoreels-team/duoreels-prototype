@@ -65,4 +65,7 @@ export type Profile = {
   payment_method?: string | null;
   /** Not a column: true only for the team's demo account (is_demo_account(), 016). */
   is_demo?: boolean;
+  // From 024: the terms version you agreed to, and when.
+  agreed_terms_version?: string | null;
+  agreed_at?: string | null;
 };
