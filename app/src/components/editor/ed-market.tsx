@@ -13,11 +13,11 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-nati
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, AvatarStack, BigButton, Section } from '@/components/brand/bits';
-import { Icon } from '@/components/brand/icons';
+import { Avatar, AvatarStack, BigButton, Section, VipPill } from '@/components/brand/bits';
+import { Icon, VipIcon } from '@/components/brand/icons';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
-import { CrownCircle, edStyles, LinkBox, List, Row } from '@/components/editor/ed-bits';
+import { edStyles, LinkBox, List, Row } from '@/components/editor/ed-bits';
 import { EdPlansSheet, type EdPick } from '@/components/editor/ed-plans';
 import { Color, cssAngle, Font, Space, themed } from '@/constants/brand';
 import { openEdChat } from '@/lib/ed-inbox';
@@ -214,7 +214,7 @@ export function EdMarket() {
             <Pressable accessibilityRole="button" accessibilityLabel="Plan" onPress={() => plans(ed.plan === 'svip' ? 'svip' : 'vip')} style={({ pressed }) => [styles.vipcard, pressed && { opacity: 0.85 }]}>
               <VipGradient />
               <View style={styles.vh}>
-                <CrownCircle icon="crown" />
+                <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={32} />
                 <Text style={styles.vhTitle}>EDITOR {ed.plan.toUpperCase()}</Text>
                 <View style={styles.mlink}>
                   <Text style={styles.mlinkText}>Plan</Text>
@@ -227,7 +227,7 @@ export function EdMarket() {
             <View style={styles.vipcard}>
               <VipGradient />
               <View style={styles.vh}>
-                <CrownCircle icon="crown" />
+                <VipIcon tier="vip" size={32} />
                 <Text style={styles.vhTitle}>EDITOR VIP</Text>
                 <Text style={edStyles.meta}>from $29 / mo</Text>
               </View>
@@ -252,7 +252,7 @@ export function EdMarket() {
               }
               title="Who viewed you"
               sub={vip ? `Maya, Ava and ${n - 2} more` : 'With Editor VIP'}
-              right={vip ? undefined : <Icon name="lock" size={18} />}
+              right={vip ? undefined : <VipPill tier="vip" />}
               chevron={vip}
               onPress={viewed}
             />

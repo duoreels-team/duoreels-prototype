@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/brand/icons';
+import { VipPill } from '@/components/brand/bits';
 import { List, Row } from '@/components/editor/ed-bits';
 import { EdPlansSheet } from '@/components/editor/ed-plans';
 import { Color, Font, themed } from '@/constants/brand';
@@ -38,7 +39,7 @@ export function EdTodo(props: Props) {
   if (ed.plan === 'free') {
     return (
       <List inSheet style={{ marginTop: 8, marginBottom: 4 }}>
-        <Row first icon="spark" title="AI to-do list" sub="With Editor VIP" right={<Icon name="lock" size={18} />} chevron={false} onPress={() => openSheet(<EdPlansSheet pick="vip" />)} />
+        <Row first icon="spark" title="AI to-do list" sub="With Editor VIP" right={<VipPill tier="vip" />} chevron={false} onPress={() => openSheet(<EdPlansSheet pick="vip" />)} />
       </List>
     );
   }

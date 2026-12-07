@@ -17,7 +17,7 @@ import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMe } from '@/components/editor/ed-me';
-import { Icon, type IconName } from '@/components/brand/icons';
+import { Icon, VipIcon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useMarket } from '@/lib/market';
 import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
@@ -263,6 +263,7 @@ export default function MeScreen() {
           <View style={styles.mecard}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${P.tier} plan`} onPress={() => router.push('/plan')} style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
             <View style={styles.mtop}>
+              {plan !== 'free' && <VipIcon tier={plan} size={34} />}
               <View style={styles.flex}>
                 <Text style={styles.tier}>{P.tier}</Text>
                 <Text style={styles.meta}>{plan === 'free' ? P.short : profile?.trial_ends_at ? `Renews ${dotDate(profile.trial_ends_at)}` : 'Renews monthly'}</Text>
