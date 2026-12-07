@@ -6,12 +6,12 @@ Maya’s notes are in
 0:12  Slow down the coffee pour, hold 2 s longer.
 0:31  Use this kind of ending shot.
 
-Open the notes: https://duoreels.com/p/morning-routine
+Open the notes: https://duoreels-team.github.io/duoreels-prototype/app-web/
 
 One email per round of notes, then quiet.
 
 —
 Duoreels · Make the video together.
 You’re getting this because you edit Morning routine. Turn these off in Me › Notifications.
-Notification settings: https://duoreels.com/me/notifications
+Notification settings: https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications
 hello@duoreels.com

@@ -93,6 +93,9 @@ if __name__ == '__main__':
     header(351, 220, 'header-351-tall.png', STRIPE, 120)
     header(600, 250, 'header-600-blue-tall.png', STRIPE_BLUE, 120)
     header(351, 220, 'header-351-blue-tall.png', STRIPE_BLUE, 120)
+    # desktop layout (week 12): 720 wide, taller stripes
+    header(720, 290, 'header-720-tall.png', STRIPE, 150)
+    header(720, 290, 'header-720-blue-tall.png', STRIPE_BLUE, 150)
     for t in TILES:
         tile(t)
     for h, lean, color in CAPS:
