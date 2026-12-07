@@ -5,12 +5,15 @@
  *  • 'news'     — someone else did something on one of my projects ("Emily uploaded v2").
  *  • 'invites'  — an invite to me appeared or changed.
  *  • 'refresh'  — the app came back to the front, or someone pulled to refresh.
+ *  • 'alert'    — something worth a local notification while the app is in the background
+ *                 (an invite to me, someone joined my project). See components/push.
  */
 import { useEffect, useRef } from 'react';
 
 export type LiveEvent =
-  | { kind: 'news'; title: string; projectId: string | null }
+  | { kind: 'news'; title: string; projectId: string | null; body?: string | null; tag?: string | null; action?: string | null }
   | { kind: 'invites' }
+  | { kind: 'alert'; title: string; body: string; category: 'invites' | 'payments'; url: string; as: 'creator' | 'editor' | null }
   | { kind: 'refresh' };
 
 const listeners = new Set<(e: LiveEvent) => void>();

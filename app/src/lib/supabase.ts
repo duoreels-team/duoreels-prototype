@@ -59,6 +59,9 @@ export type Profile = {
   notify_more_time?: boolean;
   notify_messages?: boolean;
   notify_payments?: boolean;
+  // From 025: invites and joins, and the phone's time zone (quiet hours for push).
+  notify_invites?: boolean;
+  tz?: string | null;
   // From 016.
   username?: string | null;
   language?: string;

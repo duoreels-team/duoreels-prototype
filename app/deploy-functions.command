@@ -2,7 +2,8 @@
 # Double-click to deploy the app's Edge Functions to Supabase (project tmdnakzbkwitdvxfjxpy).
 # Add one line to FUNCTIONS per function. Webhooks that outside services call (Stripe, Apple…)
 # go in WEBHOOKS instead: they're deployed with --no-verify-jwt (each checks its caller itself:
-# Stripe signature, cron token; connect-return only forwards into the app).
+# Stripe signature, cron token; connect-return only forwards into the app; send-push takes
+# the database's cron token, the service role key, or a signed-in person's own test).
 cd "$(dirname "$0")" || exit 1
 
 FUNCTIONS=(
@@ -23,6 +24,7 @@ WEBHOOKS=(
   stripe-webhook
   connect-return
   release-due
+  send-push
 )
 
 deploy() {

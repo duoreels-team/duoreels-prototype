@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { PushSetup } from '@/components/push/push-setup';
 import { Color } from '@/constants/brand';
 import { useLive } from '@/lib/live';
 import { useWebOpen } from '@/lib/web-open';
@@ -18,6 +19,7 @@ export default function SignedInLayout() {
       <OverlayProvider>
         <Screens />
         <LiveToasts />
+        <PushSetup />
       </OverlayProvider>
       </ViewRoleProvider>
     </ProjectsProvider>

@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
 
+import { forgetPushToken } from '@/lib/push';
 import { resetUserCaches } from '@/lib/reset-caches';
 import { supabase, type Profile } from '@/lib/supabase';
 
@@ -163,6 +164,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     },
     async signOut() {
+      // This phone stops getting this account's pushes (needs the session, so first).
+      await forgetPushToken();
       await supabase.auth.signOut();
     },
   };

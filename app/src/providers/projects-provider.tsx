@@ -192,12 +192,24 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
         setProjects((list) => list.map((p) => (p.id === row.id ? { ...p, ...row, price: row.price === null ? null : Number(row.price) } : p)));
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'project_members' }, soonAll)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'invites' }, () => emitLive({ kind: 'invites' }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invites' }, (e) => {
+        emitLive({ kind: 'invites' });
+        // For a local notification while the app is in the background (Part 5).
+        const row = e.new as { id?: string; project_id?: string; editor_key?: string | null; invited_by?: string | null; status?: string };
+        const old = e.old as { status?: string };
+        if (!row?.id || !row.project_id) return;
+        const proj = projectsRef.current.find((p) => p.id === row.project_id);
+        if (e.eventType === 'INSERT' && row.status === 'pending' && row.editor_key === userId) {
+          emitLive({ kind: 'alert', title: 'New invite', body: `${proj?.name ? `${proj.name} · ` : ''}tap to see the brief`, category: 'invites', url: `join/${row.id}`, as: 'editor' });
+        } else if (e.eventType === 'UPDATE' && old?.status !== 'accepted' && row.status === 'accepted' && row.editor_key && row.editor_key !== userId && proj?.owner_id === userId) {
+          emitLive({ kind: 'alert', title: proj.name, body: 'Your editor said yes · tap to open', category: 'invites', url: `project/${proj.id}`, as: 'creator' });
+        }
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activity' }, (e) => {
         soonActivity();
-        const row = e.new as { owner_id?: string; title?: string; project_id?: string | null; audience?: string };
+        const row = e.new as { owner_id?: string; title?: string; project_id?: string | null; audience?: string; body?: string | null; tag?: string | null; action?: string | null };
         if (e.eventType === 'INSERT' && row.owner_id && row.owner_id !== userId && row.audience === 'members' && row.title) {
-          emitLive({ kind: 'news', title: row.title, projectId: row.project_id ?? null });
+          emitLive({ kind: 'news', title: row.title, projectId: row.project_id ?? null, body: row.body, tag: row.tag, action: row.action });
         }
       })
       .subscribe();
