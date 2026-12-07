@@ -9,12 +9,12 @@ import { Avatar } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font, themed } from '@/constants/brand';
 import type { Chat } from '@/lib/chats';
-import { person } from '@/lib/people';
+import { isRealKey, person } from '@/lib/people';
 import { EDITOR_LAST, inboxTime } from '@/lib/review';
 
 /** lastName / time: the editor view's demo inbox (ed-state ED_INBOX) gives its own surname and time. */
 export function ChatRow({ chat: c, first, onPress, lastName, time }: { chat: Chat; first: boolean; onPress: () => void; lastName?: string; time?: string }) {
-  const last = lastName ?? EDITOR_LAST[c.k];
+  const last = lastName ?? (isRealKey(c.k) ? person(c.k).last : EDITOR_LAST[c.k]);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.mrow, !first && styles.line, pressed && styles.pressed]}>
       <Avatar k={c.k} size={44} />

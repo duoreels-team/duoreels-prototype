@@ -4,39 +4,64 @@
  * activity is unread. Editors you work with are Chats; the ones you only asked about
  * (no project with them) go in the Marketplace folder.
  */
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { loadDmThreads, onDm, type DmThread } from '@/lib/dms';
+import { isRealKey } from '@/lib/people';
 import type { Project } from '@/lib/projects';
 import type { Activity, Message } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 
 export type Chat = { k: string; last: Message; unread: boolean; project: string | null; hired: boolean };
 
-export function useChats(projects: Project[], activity: Activity[]) {
+/**
+ * side: which view is asking. Real chats (018) go to the creator view when you wrote first
+ * (you reached out to an editor), and to the editor view when they found you.
+ */
+export function useChats(projects: Project[], activity: Activity[], side: 'creator' | 'editor' = 'creator') {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
+  const [dms, setDms] = useState<DmThread[] | null>(null);
   const load = useCallback(async () => {
-    const { data } = await supabase.from('messages').select('id, editor_key, from_me, body, created_at').order('created_at', { ascending: false });
+    const [{ data }, real] = await Promise.all([
+      supabase.from('messages').select('id, editor_key, from_me, body, created_at').order('created_at', { ascending: false }),
+      loadDmThreads(),
+    ]);
     setMsgs((data as Message[]) ?? []);
+    setDms(real);
   }, []);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the chats from Supabase once
-    load();
-  }, [load]);
+  // Reload whenever Messages comes back into view (you may have read a chat), and live on new messages.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+  useEffect(() => onDm(() => load()), [load]);
+
+  const withThem = (k: string) => projects.filter((p) => p.editor_keys.includes(k) || p.owner_id === k);
+  const about = (k: string) => {
+    const w = withThem(k);
+    return { project: w.find((p) => p.status === 'in_progress')?.name ?? w[0]?.name ?? null, hired: w.length > 0 };
+  };
 
   const byK = new Map<string, Message>();
   for (const m of msgs ?? []) if (!byK.has(m.editor_key)) byK.set(m.editor_key, m);
-  const chats: Chat[] = [...byK.entries()].map(([k, last]) => {
-    const withThem = projects.filter((p) => p.editor_keys.includes(k));
-    return {
-      k,
-      last,
-      unread: activity.some((a) => a.by_key === k && a.action === 'thread' && a.unread),
-      project: withThem.find((p) => p.status === 'in_progress')?.name ?? withThem[0]?.name ?? null,
-      hired: withThem.length > 0,
-    };
-  });
-  return { loading: msgs === null, chats, reload: load };
+  const sample: Chat[] = side === 'editor' ? [] : [...byK.entries()].map(([k, last]) => ({
+    k,
+    last,
+    unread: activity.some((a) => a.by_key === k && a.action === 'thread' && a.unread),
+    ...about(k),
+  }));
+  const real: Chat[] = (dms ?? [])
+    .filter((t) => (side === 'creator' ? t.started_by_me : !t.started_by_me))
+    .map((t) => ({
+      k: t.other,
+      last: { id: `dm-${t.other}`, editor_key: t.other, from_me: t.from_me, body: t.body, created_at: t.created_at },
+      unread: t.unread > 0,
+      ...about(t.other),
+    }));
+  const chats = [...real, ...sample].sort((a, b) => (b.last.created_at || '').localeCompare(a.last.created_at || ''));
+  return { loading: msgs === null || dms === null, chats, reload: load };
 }
 
 /** Opening a chat reads its "sent a message" updates. */
@@ -47,5 +72,6 @@ export async function markChatRead(k: string) {
 /** Tap a chat: open it, and mark it read. */
 export function openChat(c: Chat, reloadActivity: () => void) {
   router.push(`/thread/${c.k}`);
-  if (c.unread) markChatRead(c.k).then(reloadActivity);
+  // Real chats are marked read by the chat screen itself (018).
+  if (c.unread && !isRealKey(c.k)) markChatRead(c.k).then(reloadActivity);
 }

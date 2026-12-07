@@ -38,10 +38,11 @@ const slideIn = (i: number) =>
 export default function MessagesScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
-  const { loading, chats } = useChats(projects, activity);
+  const editorView = useViewRole().role === 'editor';
+  // Editor view: real creators who messaged you (018); creator view: editors you reached out to.
+  const { loading, chats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [q, setQ] = useState('');
-  const editorView = useViewRole().role === 'editor';
   const ed = useEd();
   // The editor view's sample inbox and updates belong to the demo account only.
   const demo = useIsDemo();
@@ -80,7 +81,7 @@ export default function MessagesScreen() {
           <Seg
             fit
             style={{ marginTop: 12 }}
-            options={[['all', 'All'], ['unread', `Unread · ${editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : mine.filter((c) => c.unread).length}`]] as const}
+            options={[['all', 'All'], ['unread', `Unread · ${(editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : 0) + mine.filter((c) => c.unread).length}`]] as const}
             value={tab as 'all' | 'unread'}
             onChange={(t) => setTab(t)}
           />
@@ -89,22 +90,31 @@ export default function MessagesScreen() {
             <FolderRow
               icon="bag"
               title="Marketplace"
-              sub={editorView ? (edMk.length ? `${edMk.length} creators asked about you` : 'Creators who ask about you') : mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
-              count={editorView ? edMk.filter((m) => edUnread(m, ed)).length : mk.filter((c) => c.unread).length}
+              sub={editorView ? (edMk.length + mk.length ? `${edMk.length + mk.length} creator${edMk.length + mk.length > 1 ? 's' : ''} asked about you` : 'Creators who ask about you') : mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
+              count={(editorView ? edMk.filter((m) => edUnread(m, ed)).length : 0) + mk.filter((c) => c.unread).length}
               onPress={() => router.push('/mkinbox')}
             />
           </View>
 
           <View style={[styles.list, { marginTop: 12 }]}>
             {editorView ? (
-              edList.length ? (
-                edList.map(({ m, i }, j) => (
-                  <Animated.View key={i} entering={slideIn(j)}>
-                    <ChatRow chat={edChat(m, i, ed)} first={j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />
-                  </Animated.View>
-                ))
+              edList.length || list.length ? (
+                <>
+                  {list.map((c, i) => (
+                    <Animated.View key={c.k} entering={slideIn(i)}>
+                      <ChatRow chat={c} first={i === 0} onPress={() => openChat(c, reloadActivity)} />
+                    </Animated.View>
+                  ))}
+                  {edList.map(({ m, i }, j) => (
+                    <Animated.View key={i} entering={slideIn(list.length + j)}>
+                      <ChatRow chat={edChat(m, i, ed)} first={list.length + j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />
+                    </Animated.View>
+                  ))}
+                </>
+              ) : loading ? (
+                <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
               ) : (
-                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Creators who invite you show up here.'}</Text>
+                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Creators who message you show up here.'}</Text>
               )
             ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
@@ -115,7 +125,7 @@ export default function MessagesScreen() {
                 </Animated.View>
               ))
             ) : (
-              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Message an editor from a project.'}</Text>
+              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Message an editor from Marketplace.'}</Text>
             )}
           </View>
 

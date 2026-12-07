@@ -188,12 +188,10 @@ export default function EditorProfile() {
         {!me && (
         <View style={styles.ctaRow}>
           <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
-          {/* Chat between two real people isn't built yet: invite them, then talk in the project. */}
-          {!real && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
-              <Icon name="chat" size={20} />
-            </Pressable>
-          )}
+          {/* Real editors: a real chat (018); the samples answer with the demo reply. */}
+          <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
+            <Icon name="chat" size={20} />
+          </Pressable>
         </View>
         )}
 

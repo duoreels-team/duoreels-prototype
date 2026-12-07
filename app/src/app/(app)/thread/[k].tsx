@@ -1,5 +1,6 @@
 /**
  * Chat with an editor (prototype V.thread): bubbles, send, the demo editor answers.
+ * Real people (018, key = their account id): a real two-way chat, live, read on open.
  * Editor view (2edde01): the demo chat with a creator (ED_THREAD / ED_INBOX), kept on
  * this phone only, with the editor-side demo reply.
  */
@@ -15,7 +16,9 @@ import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, themed } from '@/constants/brand';
 import { edFullName } from '@/lib/ed-inbox';
 import { ED_INBOX, ED_REPLY, ED_THREAD, setEd } from '@/lib/ed-state';
-import { person } from '@/lib/people';
+import { loadDm, markDmRead, onDm, sendDm, dmToMessage } from '@/lib/dms';
+import { useMarket } from '@/lib/market';
+import { isRealKey, person } from '@/lib/people';
 import { useIsDemo } from '@/lib/account';
 import { editorFull, type Message } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
@@ -40,11 +43,38 @@ export default function ThreadScreen() {
   const editorView = useViewRole().role === 'editor';
   // Demo replies (Leo's "Sounds good!", the creator's answer) only on the demo account.
   const demo = useIsDemo();
-  const [msgs, setMsgs] = useState<Message[]>(() => (editorView ? edSeed(k, demo) : []));
+  // A real person: the same chat in both views (creator and editor), stored in public.dms.
+  const real = isRealKey(k);
+  const [msgs, setMsgs] = useState<Message[]>(() => (editorView && !real ? edSeed(k, demo) : []));
+  const [, setNameTick] = useState(0);
+  const replyTime = useMarket().editors.find((e) => e.key === k)?.real?.replyTime;
   const [text, setText] = useState('');
   const scroll = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
+    if (!real) return;
+    let live = true;
+    loadDm(k).then((list) => {
+      if (!live || !list) return;
+      setMsgs(list);
+      setNameTick((n) => n + 1);
+      markDmRead(k);
+    });
+    // New messages arrive live; a message from them is read because you're looking at it.
+    const off = onDm((row) => {
+      if (row.sender_id !== k && row.recipient_id !== k) return;
+      const mine = row.recipient_id === k;
+      setMsgs((m) => (m.some((x) => x.id === row.id) ? m : [...m, dmToMessage({ ...row, from_me: mine }, k)]));
+      if (!mine) markDmRead(k);
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [k, real]);
+
+  useEffect(() => {
+    if (real) return;
     if (editorView) {
       setEd((s) => ({ read: { ...s.read, [k]: true } }));
       return;
@@ -55,12 +85,22 @@ export default function ThreadScreen() {
       .eq('editor_key', k)
       .order('created_at')
       .then(({ data }) => setMsgs((data as Message[]) ?? []));
-  }, [k, editorView]);
+  }, [k, editorView, real]);
 
   async function send() {
     const v = text.trim();
     if (!v) return;
     setText('');
+    if (real) {
+      const { row, error } = await sendDm(k, v);
+      if (error || !row) {
+        setText(v);
+        toast(/yet/.test(error?.message ?? '') ? `${person(k).name} isn't taking messages right now` : /slow down/i.test(error?.message ?? '') ? 'Slow down · try again in a minute' : "Couldn't send · check your connection");
+        return;
+      }
+      setMsgs((m) => (m.some((x) => x.id === row.id) ? m : [...m, dmToMessage({ ...row, from_me: true }, k)]));
+      return;
+    }
     if (editorView) {
       // Demo chat: stays on this phone; the creator answers with the prototype's line.
       setMsgs((m) => [...m, { id: `ed-me-${Date.now()}`, editor_key: k, from_me: true, body: v, created_at: '' }]);
@@ -84,7 +124,7 @@ export default function ThreadScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title={editorView ? edFullName(k) : editorFull(k)} sub="Usually replies in 1–2 h" subAvatar={k} />
+      <PageTop title={real || !editorView ? editorFull(k) : edFullName(k)} sub={real ? replyTime || 'On Duoreels' : 'Usually replies in 1–2 h'} subAvatar={k} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={styles.chat} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
           {msgs.map((m) => (
@@ -92,7 +132,7 @@ export default function ThreadScreen() {
               <Animated.View entering={ZoomIn.duration(350)} style={[styles.bubble, m.from_me ? styles.me : styles.them]}>
                 <Text style={[styles.bubbleText, m.from_me && { color: Color.black }]}>{m.body}</Text>
               </Animated.View>
-              {!m.from_me && (editorView ? m.body === ED_REPLY && m.id.startsWith('ed-re-') : m.body === AUTO_REPLY) && <Text style={styles.demo}>Demo reply</Text>}
+              {!m.from_me && !real && (editorView ? m.body === ED_REPLY && m.id.startsWith('ed-re-') : m.body === AUTO_REPLY) && <Text style={styles.demo}>Demo reply</Text>}
             </View>
           ))}
         </ScrollView>

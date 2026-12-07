@@ -23,9 +23,9 @@ import { useViewRole } from '@/providers/view-role';
 export default function MarketInboxScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
-  const { loading, chats } = useChats(projects, activity);
-  const mk = chats.filter((c) => !c.hired);
   const editorView = useViewRole().role === 'editor';
+  const { loading, chats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const mk = chats.filter((c) => !c.hired);
   const ed = useEd();
   const demo = useIsDemo();
   const edMk = (demo ? ED_INBOX : []).map((m, i) => ({ m, i })).filter(({ m }) => m.mk);
@@ -36,8 +36,17 @@ export default function MarketInboxScreen() {
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.list}>
           {editorView ? (
-            edMk.length ? (
-              edMk.map(({ m, i }, j) => <ChatRow key={i} chat={edChat(m, i, ed)} first={j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />)
+            edMk.length || mk.length ? (
+              <>
+                {mk.map((c, i) => (
+                  <ChatRow key={c.k} chat={c} first={i === 0} onPress={() => openChat(c, reloadActivity)} />
+                ))}
+                {edMk.map(({ m, i }, j) => (
+                  <ChatRow key={i} chat={edChat(m, i, ed)} first={mk.length + j === 0} lastName={ED_LAST[m.by]} time={m.time} onPress={() => openEdChat(m.by)} />
+                ))}
+              </>
+            ) : loading ? (
+              <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
             ) : (
               <Text style={styles.empty}>No creators have asked about you yet.</Text>
             )
