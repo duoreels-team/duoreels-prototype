@@ -15,6 +15,7 @@ import { FootageSection, ReferencesSection } from '@/components/project/files';
 import { Color, Font, Space } from '@/constants/brand';
 import { addDays, cents, editorFull, usd } from '@/lib/review';
 import { firstCutLabel } from '@/lib/dates';
+import { sendDm } from '@/lib/dms';
 import { weekday } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -35,7 +36,8 @@ type Remote = {
   editor_key: string;
   status: string;
   project: { name: string; type: string; brief: string | null; price: number | null; rounds: number; first_cut_at: string | null; due_date: string | null; upfront_percent: number };
-  creator: { name: string | null; avatar_url: string | null };
+  /** id: from 022 (older databases leave it out). */
+  creator: { id?: string | null; name: string | null; avatar_url: string | null };
 };
 function SuggestSheet({ price, due, me, onSend }: { price: number; due: string | null; me: string; onSend: (text: string) => void }) {
   const [why, setWhy] = useState('');
@@ -136,7 +138,7 @@ export default function JoinScreen() {
     const { error } = await supabase.rpc('accept_demo_invite', { invite_id: inviteId });
     setBusy(false);
     if (error) {
-      toast("Couldn't accept · run 009 in Supabase, or check your connection");
+      toast("Couldn't accept · check your connection", undefined, false);
       return;
     }
     await supabase.from('activity').insert({ project_id: p!.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} joined ${p!.name}`, body: `${ed.split(' ')[0]} accepted your invite.`, action: 'review', unread: true });
@@ -197,27 +199,41 @@ export default function JoinScreen() {
         <BigButton label="Accept" loading={busy} onPress={accept} style={{ marginTop: 22 }} />
         {/* Week 12 buttons: Accept (main) · Suggest changes (secondary) · Decline (quiet grey text) */}
         <View style={{ marginTop: 10 }}>
-          {/* Messages between two real people aren't built yet: demo only. */}
-          {!real && <BigButton
-            label="Suggest changes"
-            tone="control"
-            onPress={() =>
-              openSheet(
-                <SuggestSheet
-                  price={p.price ?? 75}
-                  due={p.due_date}
-                  me={me}
-                  onSend={async (why) => {
-                    closeSheet();
-                    const body = `Could we do ${usd(cents((p.price ?? 75) + 10))} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
-                    await supabase.from('messages').insert({ editor_key: inv.editor_key, from_me: false, body });
-                    await supabase.from('activity').insert({ project_id: p.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} suggested changes`, body, action: 'thread', unread: true });
-                    toast(`Sent to ${me} · they can accept or reply`);
-                  }}
-                />,
-              )
-            }
-          />}
+          {/* Real invite: a direct message to the creator (dms, 018/022). Demo: the sample chat. */}
+          {(!real || !!remote?.creator.id) && (
+            <BigButton
+              label="Suggest changes"
+              tone="control"
+              onPress={() =>
+                openSheet(
+                  <SuggestSheet
+                    price={p.price ?? 75}
+                    due={p.due_date}
+                    me={me}
+                    onSend={async (why) => {
+                      const body = `Could we do ${usd(cents((p.price ?? 75) + 10))} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
+                      if (real) {
+                        const to = remote!.creator.id!;
+                        const { error } = await sendDm(to, `${p.name}: ${body}`);
+                        if (error) {
+                          toast(/slow down/i.test(error.message) ? 'Slow down · try again in a minute' : "Couldn't send · check your connection", undefined, false);
+                          return;
+                        }
+                        closeSheet();
+                        toast(`Sent to ${me} · they can accept or reply`);
+                        router.push(`/thread/${to}`);
+                        return;
+                      }
+                      closeSheet();
+                      await supabase.from('messages').insert({ editor_key: inv.editor_key, from_me: false, body });
+                      await supabase.from('activity').insert({ project_id: p.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} suggested changes`, body, action: 'thread', unread: true });
+                      toast(`Sent to ${me} · they can accept or reply`);
+                    }}
+                  />,
+                )
+              }
+            />
+          )}
           <Pressable accessibilityRole="button" onPress={decline} style={({ pressed }) => [{ paddingVertical: 14, marginTop: 6, alignItems: 'center' }, pressed && { opacity: 0.6 }]}>
             <Text style={{ fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.text2 }}>Decline</Text>
           </Pressable>

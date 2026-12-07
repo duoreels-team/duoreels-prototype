@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton, Chip } from '@/components/brand/bits';
@@ -208,13 +208,17 @@ export default function PostScreen() {
                 </Pressable>
               );
             })}
-            {/* "More" doesn't open anything in the prototype yet. */}
-            <View style={styles.appBtn}>
+            {/* More: the phone's own share sheet, with the caption and hashtags. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="More apps"
+              onPress={() => Share.share({ message: [caption.trim(), tags.trim()].filter(Boolean).join('\n\n') || p?.name || '' }).catch(() => {})}
+              style={styles.appBtn}>
               <View style={[styles.apt, styles.aptMore]}>
                 <Icon name="plus" size={20} color={Color.text2} />
               </View>
               <Text style={[styles.appName, { color: Color.text2 }]}>More</Text>
-            </View>
+            </Pressable>
           </View>
 
           <View style={{ marginTop: 22 }}>

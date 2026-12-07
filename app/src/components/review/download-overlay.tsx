@@ -16,7 +16,7 @@ import { useSaveFailed } from '@/lib/save-feedback';
 const R = 44;
 const C = 2 * Math.PI * R;
 
-export function DownloadOverlay({ version, projectName, onClose }: { version: Version; projectName: string; onClose: () => void }) {
+export function DownloadOverlay({ version, projectName, onClose, quality = '1080p' }: { version: Version; projectName: string; onClose: () => void; quality?: string }) {
   const saveFailed = useSaveFailed();
   const [pct, setPct] = useState(0);
   const [saved, setSaved] = useState(false);
@@ -74,7 +74,7 @@ export function DownloadOverlay({ version, projectName, onClose }: { version: Ve
             </Svg>
             <Text style={styles.title}>Saving v{version.number} to Photos</Text>
             <Text style={styles.mono}>
-              {fileName(projectName, version.number, versionFile(version, projectName).ext)} · 1080p
+              {fileName(projectName, version.number, versionFile(version, projectName).ext)} · {quality}
             </Text>
             <Pressable
               accessibilityRole="button"

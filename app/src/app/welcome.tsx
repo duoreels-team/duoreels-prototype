@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -11,6 +11,8 @@ import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '@/components/brand/logo-mark';
 import { PhotoWall } from '@/components/brand/photo-wall';
 import { peekGoodbye, takeGoodbye } from '@/lib/account-data';
+import { appleAvailable, signInWithApple, signInWithGoogle } from '@/lib/social-auth';
+import { useAuth } from '@/providers/auth-provider';
 import { Color, cssAngle, Font, MinTap, Radius, Type } from '@/constants/brand';
 
 // The library's class-based types don't line up with React 19.3's; the component itself works.
@@ -45,10 +47,27 @@ export default function WelcomeScreen() {
     noticeTimer.current = setTimeout(() => setNotice(null), 5000);
   }, []);
 
-  function comingSoon(provider: string) {
-    setNotice(`${provider} sign-in is coming soon. Use email for now.`);
+  const { reloadProfile } = useAuth();
+  const [apple, setApple] = useState(false);
+  const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
+  useEffect(() => {
+    appleAvailable().then(setApple);
+  }, []);
+
+  function say(message: string) {
+    setNotice(message);
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(null), 3000);
+    noticeTimer.current = setTimeout(() => setNotice(null), 4000);
+  }
+
+  // Signed in → the root layout opens "Set up your profile" (new) or Home by itself.
+  async function continueWith(provider: 'apple' | 'google') {
+    if (busy) return;
+    setBusy(provider);
+    const error = provider === 'apple' ? await signInWithApple() : await signInWithGoogle();
+    setBusy(null);
+    if (error) say(error);
+    else if (provider === 'apple') reloadProfile(); // picks up the name Apple gave
   }
 
   return (
@@ -104,11 +123,13 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={styles.actions}>
-          <Animated.View entering={slideIn(0)}>
-            <AuthButton icon={<AppleIcon />} label="Continue with Apple" onPress={() => comingSoon('Apple')} />
-          </Animated.View>
+          {apple && (
+            <Animated.View entering={slideIn(0)}>
+              <AuthButton icon={<AppleIcon />} label="Continue with Apple" busy={busy === 'apple'} onPress={() => continueWith('apple')} />
+            </Animated.View>
+          )}
           <Animated.View entering={slideIn(1)}>
-            <AuthButton icon={<GoogleIcon />} label="Continue with Google" onPress={() => comingSoon('Google')} />
+            <AuthButton icon={<GoogleIcon />} label="Continue with Google" busy={busy === 'google'} onPress={() => continueWith('google')} />
           </Animated.View>
           <Animated.View entering={slideIn(2)}>
             <AuthButton icon={<MailIcon />} label="Continue with email" onPress={() => router.push('/sign-in')} />
@@ -123,15 +144,16 @@ export default function WelcomeScreen() {
 }
 
 /** Grey button with the icon fixed on the left and the text centred (.btn-sec.btn-auth). */
-function AuthButton({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
+function AuthButton({ icon, label, onPress, busy }: { icon: ReactNode; label: string; onPress: () => void; busy?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ busy: !!busy }}
       onPress={onPress}
       style={({ pressed }) => [styles.authButton, pressed && styles.authButtonPressed]}>
       <View style={styles.authIcon}>{icon}</View>
-      <Text style={styles.authLabel}>{label}</Text>
+      {busy ? <ActivityIndicator color={Color.white} /> : <Text style={styles.authLabel}>{label}</Text>}
     </Pressable>
   );
 }

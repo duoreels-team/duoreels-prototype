@@ -14,10 +14,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } 
 import { MainButton } from '@/components/brand/ui';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
+import { completeWebOAuth } from '@/lib/social-auth';
 import { captureWebOpen } from '@/lib/web-open';
 
 // Web: remember "?open=…" before the sign-in redirect drops it.
 captureWebOpen();
+// Web: back from Continue with Google with the session in the address.
+completeWebOAuth();
 
 SplashScreen.preventAutoHideAsync();
 
@@ -78,6 +81,8 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      {/* Continue with Google comes back here (finishes the sign-in, then moves on). */}
+      <Stack.Screen name="auth-callback" options={{ animation: 'none' }} />
     </Stack>
   );
 }

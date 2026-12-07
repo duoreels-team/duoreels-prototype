@@ -138,7 +138,7 @@ function MarketplaceScreen() {
           ) : market.status === 'error' ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Couldn&apos;t load editors</Text>
-              <Text style={styles.meta}>Check your connection, or run 009 in Supabase.</Text>
+              <Text style={styles.meta}>Check your connection and try again.</Text>
             </View>
           ) : market.editors.length === 0 ? (
             // Nobody has put up an editor page yet.

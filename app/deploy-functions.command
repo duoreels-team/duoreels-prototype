@@ -7,8 +7,11 @@ cd "$(dirname "$0")" || exit 1
 FUNCTIONS=(
   delete-account
   export-my-data
+  apple-token
+  upscale-4k
 )
 WEBHOOKS=(
+  upscale-webhook
 )
 
 deploy() {

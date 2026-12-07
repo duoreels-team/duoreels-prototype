@@ -65,7 +65,6 @@ function Screens() {
           <Stack.Screen name="ed-brief/[id]" />
           <Stack.Screen name="ed-done/[id]" />
           <Stack.Screen name="ed-page" />
-          <Stack.Screen name="soon" />
         </Stack>
   );
 }

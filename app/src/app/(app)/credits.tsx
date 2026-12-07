@@ -26,7 +26,7 @@ const WHAT: [keyof typeof AI_COST, string][] = [
   ['translate', 'Translates your caption'],
   ['todo', 'Turns notes into a to-do list (Editor VIP)'],
   ['brief', 'Turns your words into a clear brief (New project)'],
-  ['ai_4k', 'Upscales a final to 4K'],
+  ['ai_4k', 'Upscales a final to 4K · 1 credit a second, at least 5 (SVIP: included)'],
 ];
 
 export default function CreditsScreen() {
@@ -114,7 +114,7 @@ export default function CreditsScreen() {
                 <Text style={styles.meta}>{line}</Text>
               </View>
               <Text style={styles.mono}>
-                {AI_COST[k]} credit{AI_COST[k] === 1 ? '' : 's'}
+                {k === 'ai_4k' ? `${AI_COST[k]}+ credits` : `${AI_COST[k]} credit${AI_COST[k] === 1 ? '' : 's'}`}
               </Text>
             </View>
           ))}

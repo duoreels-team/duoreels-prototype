@@ -30,6 +30,12 @@ async function uploadAvatar(userId: string, uri: string, mimeType?: string | nul
 export default function SetUpProfileScreen() {
   const { session, profile, reloadProfile, signOut } = useAuth();
   const [nickname, setNickname] = useState(profile?.name ?? '');
+  // The name can arrive a moment later (Sign in with Apple): take it unless you've typed.
+  const [seenName, setSeenName] = useState(profile?.name ?? '');
+  if ((profile?.name ?? '') !== seenName) {
+    setSeenName(profile?.name ?? '');
+    if (nickname === seenName) setNickname(profile?.name ?? '');
+  }
   const [role, setRole] = useState<Role | null>(null);
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);

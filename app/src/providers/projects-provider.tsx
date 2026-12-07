@@ -61,7 +61,8 @@ export function useProject(id: string | undefined) {
 function loadError(error: { code?: string; message?: string }) {
   // The 003 update hasn't been run in Supabase yet.
   if (error.code === '42703' || /column/i.test(error.message ?? '')) {
-    return 'Your database needs an update. Run the newest file in app/supabase in Supabase.';
+    console.warn('[projects] database needs the newest migration in app/supabase');
+    return "Couldn't load your projects. Try again.";
   }
   if (/network|fetch/i.test(error.message ?? '')) return "Can't reach Duoreels. Check your connection.";
   return "Couldn't load your projects. Try again.";
