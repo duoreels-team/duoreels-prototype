@@ -24,7 +24,7 @@ import { InviteSheet, PickEditorSheet, editorFullName } from '@/components/new-p
 import { FirstCutSheet, PaymentSheet, paymentLabel } from '@/components/new-project/terms-sheets';
 import { Color, Font, Space } from '@/constants/brand';
 import { defaultFirstCut, firstCutLabel, isoDay } from '@/lib/dates';
-import { person } from '@/lib/people';
+import { isRealKey, person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
 import { onUserChange } from '@/lib/reset-caches';
 import { AI_FAIL, aiCall } from '@/lib/ai';
@@ -146,6 +146,7 @@ export default function NewProjectScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ editor?: string }>();
   const { session, profile, reloadProfile } = useAuth();
+  const demo = profile?.is_demo === true;
   const { projects, reload } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
 
@@ -164,7 +165,15 @@ export default function NewProjectScreen() {
   const [newTypes, setNewTypes] = useState<string[]>([]);
   const typeChips = [...myTypes, ...newTypes.filter((t) => !myTypes.includes(t))];
   const [brief, setBrief] = useState('');
-  const [editor, setEditor] = useState(params.editor && /^[A-Z]$/.test(params.editor) ? params.editor : 'L');
+  // The demo account picks among the sample editors (Leo first). Everyone else starts with
+  // no editor ('E') and picks a real one: from the Marketplace, or one they saved there.
+  const [editor, setEditor] = useState(() => {
+    const k = params.editor;
+    if (k && isRealKey(k)) return k;
+    if (demo && k && /^[A-Z]$/.test(k)) return k;
+    return demo ? 'L' : 'E';
+  });
+  const noEditor = editor === 'E';
   const [price, setPrice] = useState(75);
   const [rounds, setRounds] = useState(3);
   const [firstCut, setFirstCut] = useState(defaultFirstCut);
@@ -185,7 +194,7 @@ export default function NewProjectScreen() {
   const mic = useVoiceRecorder({ live: true });
   const listening = mic.recording;
 
-  const ed = person(editor).name;
+  const ed = noEditor ? 'your editor' : person(editor).name;
   const okFoot = clips.length > 0;
 
   /* ---------- the draft project in Supabase ---------- */
@@ -630,14 +639,18 @@ export default function NewProjectScreen() {
         })
         .eq('id', pid);
       if (error) throw error;
-      if (!inviteMade.current) {
+      if (isRealKey(editor)) {
+        // A real editor (017): the server emails them the invite.
+        const invite = await supabase.rpc('invite_market_editor', { p_project: pid, p_editor: editor });
+        if (invite.error) throw invite.error;
+      } else if (!inviteMade.current && !noEditor) {
         const invite = await supabase.from('invites').insert({ project_id: pid, editor_key: editor, invited_by: session?.user.id, status: 'pending' });
         if (invite.error) throw invite.error;
       }
       sent.current = true;
       await reload();
       router.replace(`/project/${pid}`);
-      setTimeout(() => toast(`Invite sent to ${ed} · footage shared`), 420);
+      setTimeout(() => toast(noEditor ? 'Project created · invite an editor from Marketplace' : `Invite sent to ${ed} · footage shared`), 420);
     } catch {
       setSending(false);
       toast("Couldn't send the invite · check your connection", undefined);
@@ -837,7 +850,7 @@ export default function NewProjectScreen() {
 
             <Text style={styles.fee}>Service fee 5% · nothing is charged until {ed} accepts</Text>
 
-            <BigButton label={okFoot ? `Send invite to ${ed}` : 'Add footage to continue'} disabled={!okFoot} loading={sending} onPress={sendInvite} />
+            <BigButton label={okFoot ? (noEditor ? 'Create project' : `Send invite to ${ed}`) : 'Add footage to continue'} disabled={!okFoot} loading={sending} onPress={sendInvite} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

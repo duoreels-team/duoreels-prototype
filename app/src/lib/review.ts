@@ -185,6 +185,6 @@ export function whoKey(p: Project) {
 export const EDITOR_LAST: Record<string, string> = { L: 'Park', S: 'Kim', J: 'Diaz' };
 
 export function editorFull(k: string) {
-  const last = EDITOR_LAST[k];
+  const last = k.length > 1 ? person(k).last : EDITOR_LAST[k];
   return `${person(k).name}${last ? ` ${last}` : ''}`;
 }

@@ -18,7 +18,7 @@ import { ReelViewer } from '@/components/market/story';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useEd } from '@/lib/ed-state';
 import { reviewsOf, toggleSaved, useMarket, type Editor } from '@/lib/market';
-import { person } from '@/lib/people';
+import { isRealKey, person } from '@/lib/people';
 import { editorName, useCover, type Project } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -41,9 +41,22 @@ function InviteEditorSheet({ k }: { k: string }) {
   const { projects, refreshProject } = useProjects();
   const { closeSheet, toast } = useOverlay();
   const name = person(k).name;
-  const mine = projects.filter((p) => p.status === 'in_progress').slice(0, 3);
+  const real = isRealKey(k);
+  // Real editors join your own projects; the demo's sample projects stay with the samples.
+  const mine = projects.filter((p) => p.status === 'in_progress' && !p.is_draft && (!real || !p.is_sample)).slice(0, 3);
   async function inviteTo(p: Project) {
     closeSheet();
+    if (real) {
+      // A real editor (017): the server sends the invite to their email; you never see it.
+      const { error } = await supabase.rpc('invite_market_editor', { p_project: p.id, p_editor: k });
+      if (error) {
+        toast(/taking work/.test(error.message) ? `${name} isn’t taking work right now` : "Couldn't send the invite · check your connection", undefined, false);
+        return;
+      }
+      refreshProject(p.id);
+      toast(`Invite emailed to ${name} · ${p.name}`);
+      return;
+    }
     const { data: user } = await supabase.auth.getUser();
     const inv = await supabase.from('invites').insert({ project_id: p.id, editor_key: k, invited_by: user.user?.id, status: 'pending' });
     if (inv.error) {
@@ -114,6 +127,7 @@ export default function EditorProfile() {
       }
     : market.editors.find((x) => x.key === k);
   const saved = market.saved.includes(k);
+  const real = e?.real;
 
   if (!e) {
     return (
@@ -155,9 +169,13 @@ export default function EditorProfile() {
           <Avatar k={me ? 'M' : k} size={64} />
           <View style={styles.flex}>
             <Text style={styles.t28}>{e.name}</Text>
-            <Text style={styles.meta}>{me ? e.style : `Short-form editor · ${e.style}`}</Text>
-            {me ? (
-              <Text style={styles.meta}>New on Duoreels{ed.page['Reply time'] ? ` · ${ed.page['Reply time'].toLowerCase()}` : ''}</Text>
+            <Text style={styles.meta}>{me || real ? e.style : `Short-form editor · ${e.style}`}</Text>
+            {me || real ? (
+              <Text style={styles.meta}>
+                New on Duoreels
+                {real?.city ? ` · ${real.city}` : ''}
+                {(me ? ed.page['Reply time'] : real?.replyTime) ? ` · ${(me ? ed.page['Reply time'] : real!.replyTime).toLowerCase()}` : ''}
+              </Text>
             ) : (
               <Text style={styles.meta}>
                 {e.is_sample ? 'SAMPLE · ' : ''}
@@ -170,14 +188,17 @@ export default function EditorProfile() {
         {!me && (
         <View style={styles.ctaRow}>
           <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
-            <Icon name="chat" size={20} />
-          </Pressable>
+          {/* Chat between two real people isn't built yet: invite them, then talk in the project. */}
+          {!real && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
+              <Icon name="chat" size={20} />
+            </Pressable>
+          )}
         </View>
         )}
 
         <View style={styles.prices}>
-          {(me ? ed.pk.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
+          {(me ? ed.pk.slice(0, 2) : real ? real.packages.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
             <View key={`${n}-${pr}`} style={styles.pricecard}>
               <Text style={styles.meta}>{n}</Text>
               <Text style={styles.priceBig}>${pr}</Text>

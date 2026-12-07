@@ -19,7 +19,7 @@ import { doneDate, metaLine, mmss, tagFor, useCover, type Project } from '@/lib/
 import { gb, planOf, PLANS, useStorage } from '@/lib/me';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
-import { useProjects } from '@/providers/projects-provider';
+import { useProjects, useSideProjects } from '@/providers/projects-provider';
 
 type Filter = { status: 'all' | 'in_progress' | 'done'; types: string[]; sort: 'Newest' | 'Deadline' | 'Last change' };
 const TYPES = ['Vlog', 'Food', 'Talking head', 'Product', 'Travel'];
@@ -99,7 +99,7 @@ export default function AllProjectsScreen() {
   const plan = planOf(profile);
   const { status } = useLocalSearchParams<{ status?: string }>();
   const insets = useSafeAreaInsets();
-  const { projects } = useProjects();
+  const projects = useSideProjects('creator');
   const { openSheet, closeSheet } = useOverlay();
   const [f, setF] = useState<Filter>({ status: status === 'done' ? 'done' : status === 'progress' ? 'in_progress' : 'all', types: [], sort: 'Newest' });
   const [q, setQ] = useState('');

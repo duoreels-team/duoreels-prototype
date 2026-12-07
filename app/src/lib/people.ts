@@ -14,10 +14,31 @@ export const PEOPLE = {
   A: { name: 'Ava', last: 'Brooks', color: '#FF9A4D' },
   R: { name: 'Rina', last: 'Sato', color: '#C08BFF' },
   T: { name: 'Tess', last: 'Ng', color: '#2EC4B6' },
+  // Not a person: a real account's project before any editor is invited (017).
+  E: { name: 'Editor', last: '', color: '#3D8BFF' },
 } as const;
 
 export type PersonKey = keyof typeof PEOPLE;
 
-export function person(key: string | null | undefined) {
+type Person = { name: string; last: string; color: string; photo?: string | null };
+
+/**
+ * Real people (017): a real editor's key is their account id. Their name and photo come
+ * from the Marketplace list (market_editors) and are remembered here so every avatar and
+ * "with …" line can show them.
+ */
+const REAL = new Map<string, Person>();
+
+export function rememberPerson(key: string, name: string, photo?: string | null) {
+  const [first, ...rest] = (name || 'Editor').trim().split(/\s+/);
+  REAL.set(key, { name: first, last: rest.join(' '), color: '#3D8BFF', photo: photo ?? null });
+}
+
+/** A real person (not one of the prototype's letters). */
+export const isRealKey = (key: string | null | undefined) => !!key && key.length > 1;
+
+export function person(key: string | null | undefined): Person {
+  if (key && REAL.has(key)) return REAL.get(key)!;
+  if (isRealKey(key)) return { name: 'Editor', last: '', color: '#3D8BFF' };
   return PEOPLE[(key ?? 'L') as PersonKey] ?? PEOPLE.L;
 }

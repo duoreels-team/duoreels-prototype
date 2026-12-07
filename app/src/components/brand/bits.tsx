@@ -240,8 +240,9 @@ export function Avatar({ k, size = 24, ring }: { k: string; size?: number; ring?
   const justPicked = usePendingPhoto();
   // "M" is you: your photo (the one you just picked, while it uploads) and your initial.
   const mine = k === 'M';
-  const photo = mine ? (justPicked ?? profile?.avatar_url) : null;
-  const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k;
+  // A real editor (their account id as the key, 017): their photo, else their initial.
+  const photo = mine ? (justPicked ?? profile?.avatar_url) : (p.photo ?? null);
+  const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k.length > 1 ? (p.name[0] ?? 'E').toUpperCase() : k;
   return (
     // No ring on its own (2c64f23); stacked avatars get a 2 pt ring in the card colour.
     <View style={[styles.avatar, ring ? { width: size + 4, height: size + 4, borderRadius: (size + 4) / 2, backgroundColor: ring } : { margin: 0, backgroundColor: 'transparent' }]}>

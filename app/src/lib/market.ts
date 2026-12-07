@@ -5,6 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { rememberPerson } from '@/lib/people';
 import { onUserChange } from '@/lib/reset-caches';
 
 export type Editor = {
@@ -18,9 +19,52 @@ export type Editor = {
   reels: string[];
   durations: string[];
   sort: number;
-  /** A prototype editor, not a real person (016): marked SAMPLE, listed last. */
+  /** A prototype editor, not a real person (016): only the demo account sees these, marked SAMPLE. */
   is_sample?: boolean;
+  /** A real person's editor page (017): key = their account id. */
+  real?: {
+    photo: string | null;
+    city: string | null;
+    replyTime: string;
+    packages: [name: string, detail: string, price: number][];
+    top: boolean;
+  };
 };
+
+type RealRow = {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  city: string | null;
+  headline: string;
+  reply_time: string;
+  tags: string[];
+  packages: [string, string, number][];
+  reels: { img: string; dur?: string }[];
+  plan: string;
+  top: boolean;
+};
+
+/** A real editor's page as a Marketplace row. */
+function fromReal(r: RealRow): Editor {
+  rememberPerson(r.id, r.name, r.avatar_url);
+  const reels = Array.isArray(r.reels) ? r.reels : [];
+  const pk = Array.isArray(r.packages) ? r.packages : [];
+  return {
+    key: r.id,
+    name: r.name || 'Editor',
+    stars: 0,
+    style: r.headline || 'Short-form editor',
+    tags: r.tags ?? [],
+    price: pk.length ? Math.min(...pk.map((x) => Number(x[2]) || 0)) : 0,
+    projects: 0,
+    reels: reels.map((x) => x.img),
+    durations: reels.map((x) => x.dur ?? ''),
+    sort: 0,
+    is_sample: false,
+    real: { photo: r.avatar_url, city: r.city, replyTime: r.reply_time, packages: pk, top: r.top },
+  };
+}
 
 export type Review = { id: string; editor_key: string; name: string; initial: string; color: string; stars: number; date_label: string; body: string; project: string };
 
@@ -46,12 +90,15 @@ export function loadMarket(force = false) {
   if (loading && !force) return loading;
   const mine = gen;
   loading = (async () => {
-    const [eds, revs, saved] = await Promise.all([
+    const [real, eds, revs, saved] = await Promise.all([
+      supabase.rpc('market_editors'),
+      // The sample editors: the server only returns them to the demo account (017).
       supabase.from('editors').select('*').order('is_sample').order('sort').returns<Editor[]>(),
       supabase.from('editor_reviews').select('*').order('sort').returns<Review[]>(),
       supabase.from('saved_editors').select('editor_key').order('created_at', { ascending: false }),
     ]);
     if (mine !== gen) return; // someone else signed in meanwhile
+    if (real.error) console.warn('[market] real editors failed:', real.error.message);
     if (eds.error || revs.error) {
       set({ status: 'error' });
       loading = null;
@@ -59,7 +106,8 @@ export function loadMarket(force = false) {
     }
     set({
       status: 'ready',
-      editors: (eds.data ?? []).map((e) => ({ ...e, stars: Number(e.stars) })),
+      // Real editors first, then the samples.
+      editors: [...((real.data as RealRow[] | null) ?? []).map(fromReal), ...(eds.data ?? []).map((e) => ({ ...e, stars: Number(e.stars) }))],
       reviews: revs.data ?? [],
       saved: (saved.data ?? []).map((s) => s.editor_key as string),
     });

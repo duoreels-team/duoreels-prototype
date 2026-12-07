@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
 import { deleteProjectForReal } from '@/lib/delete-project';
+import { loadMarket } from '@/lib/market';
 import { fetchProjects, PROJECT_COLUMNS, type Project } from '@/lib/projects';
 import { fetchActivity, type Activity } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +33,19 @@ export function useProjects() {
   const value = useContext(ProjectsContext);
   if (!value) throw new Error('useProjects must be used inside <ProjectsProvider>');
   return value;
+}
+
+/**
+ * The two sides of one account (017). Creator view: projects you own. Editor view: projects a
+ * creator invited you to and you joined. (The demo account plays both sides of its own
+ * projects, so it sees them in both views, like the prototype.)
+ */
+export function useSideProjects(side: 'creator' | 'editor') {
+  const { projects } = useProjects();
+  const { session, profile } = useAuth();
+  const me = session?.user.id;
+  if (profile?.is_demo) return projects;
+  return projects.filter((p) => (side === 'creator' ? p.owner_id === me : p.owner_id !== me));
 }
 
 export function useProject(id: string | undefined) {
@@ -76,6 +90,8 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
         return;
       }
     }
+    // Real editors' names and photos, so projects with a real editor show them (017).
+    loadMarket();
     const { data, error: fetchError } = await fetchProjects();
     if (fetchError) {
       setError(loadError(fetchError));

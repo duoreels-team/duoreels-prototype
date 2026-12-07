@@ -9,6 +9,7 @@ import { Avatar, BigButton, IconButton } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
+import { useMarket } from '@/lib/market';
 import { editorFull } from '@/lib/review';
 
 const EDITORS: [string, string, string][] = [
@@ -17,14 +18,8 @@ const EDITORS: [string, string, string][] = [
 ];
 
 export function editorFullName(k: string) {
-  return editorFull(k);
+  return k === 'E' ? 'Choose an editor' : editorFull(k);
 }
-
-/** Everyone but the demo account: the same two people, marked as the samples they are. */
-const SAMPLE_EDITORS: [string, string, string][] = [
-  ['L', 'Leo Park', 'Sample editor · $60'],
-  ['S', 'Sara Kim', 'Sample editor · $75'],
-];
 
 export function PickEditorSheet({
   selected,
@@ -38,15 +33,21 @@ export function PickEditorSheet({
   onMarketplace: () => void;
 }) {
   const demo = useIsDemo();
+  const market = useMarket();
+  // Real accounts: the real editors you saved in the Marketplace (no sample people, no demo link).
+  const rows: [string, string, string][] = demo
+    ? EDITORS
+    : market.editors.filter((e) => e.real && market.saved.includes(e.key)).map((e) => [e.key, e.name, `Saved · from $${e.price}`]);
   return (
     <View>
       <Text style={styles.t20}>Who edits?</Text>
+      {!demo && rows.length === 0 && <Text style={styles.hint}>Save editors in the Marketplace to pick them here.</Text>}
       <View style={styles.list}>
-        {(demo ? EDITORS : SAMPLE_EDITORS).map(([k, n, m], i) => (
+        {rows.map(([k, n, m], i) => (
           <Row key={k} first={i === 0} onPress={() => onPick(k)} lead={<Avatar k={k} size={34} />} title={n} sub={m} trail={selected === k ? <Icon name="check" size={18} /> : null} />
         ))}
-        <Row onPress={onShareLink} icon="link" title="Share a link instead" sub="Anyone you send it to can join" />
-        <Row onPress={onMarketplace} icon="bag" title="Find one in Marketplace" trail={<Icon name="chev" size={18} />} />
+        {demo && <Row onPress={onShareLink} icon="link" title="Share a link instead" sub="Anyone you send it to can join" />}
+        <Row first={rows.length === 0 && !demo} onPress={onMarketplace} icon="bag" title="Find one in Marketplace" trail={<Icon name="chev" size={18} />} />
       </View>
     </View>
   );
@@ -151,6 +152,14 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Color.text2,
     marginBottom: 16,
+  },
+  hint: {
+    fontFamily: Font.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: Color.meta,
+    marginTop: -4,
+    marginBottom: 12,
   },
   list: {
     backgroundColor: Color.surface,

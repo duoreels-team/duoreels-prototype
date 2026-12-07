@@ -23,7 +23,7 @@ import { moneySummary, usd } from '@/lib/me';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
-import { useProjects } from '@/providers/projects-provider';
+import { useProjects, useSideProjects } from '@/providers/projects-provider';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 const slideIn = (i: number) =>
@@ -38,10 +38,14 @@ export type PendingInvite = { id: string; project_id: string; editor_key: string
 
 export function usePendingInvites() {
   const [list, setList] = useState<PendingInvite[]>([]);
+  const { session, profile } = useAuth();
+  const demo = profile?.is_demo === true;
+  const myId = session?.user.id;
   const load = useCallback(async () => {
     const { data } = await supabase.from('invites').select('id, project_id, editor_key, created_at').eq('status', 'pending').not('editor_key', 'is', null).order('created_at', { ascending: false });
-    setList((data as PendingInvite[]) ?? []);
-  }, []);
+    // Real accounts: only invites sent to you (the demo account accepts its own, to play the editor).
+    setList(((data as PendingInvite[]) ?? []).filter((i) => demo || i.editor_key === myId));
+  }, [demo, myId]);
   useFocusEffect(
     useCallback(() => {
       load();
@@ -57,12 +61,13 @@ export function usePendingInvites() {
 export function useEdProjects() {
   const { profile } = useAuth();
   const { projects } = useProjects();
+  const side = useSideProjects('editor');
   const invites = usePendingInvites();
   const [openCounts, setOpenCounts] = useState<Record<string, number>>({});
   const me = profile?.name || 'Your creator';
 
   const pendingIds = useMemo(() => new Set(invites.list.map((i) => i.project_id)), [invites.list]);
-  const mine = projects.filter((p) => !p.is_draft && !pendingIds.has(p.id));
+  const mine = side.filter((p) => !p.is_draft && !pendingIds.has(p.id));
   const turnIds = mine.filter((p) => p.status === 'in_progress' && p.turn === 'them' && !p.asks_extra_day).map((p) => p.id);
   const turnKey = turnIds.join(',');
 
@@ -135,7 +140,21 @@ export function EditorHome() {
   const a2 = list.filter((p) => !p.tag && p.st !== 'done');
   const done = list.filter((p) => p.st === 'done');
   const invite = invites.list[0];
-  const inviteProject = invite ? projects.find((p) => p.id === invite.project_id) : null;
+  // A real creator's project isn't yours to read until you join: ask the server (017).
+  const [remote, setRemote] = useState<{ id: string; project: { name: string; price: number | null; rounds: number }; creator: { name: string | null } } | null>(null);
+  const local = invite ? projects.find((p) => p.id === invite.project_id) : null;
+  useEffect(() => {
+    if (!invite || local) return;
+    let live = true;
+    supabase.rpc('invite_for_me', { p_invite: invite.id }).then(({ data }) => {
+      if (live) setRemote(data ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [invite, local]);
+  const inviteProject = local ?? (remote && invite && remote.id === invite.id ? remote.project : null);
+  const inviter = local ? me : remote?.creator.name || 'A creator';
   const earned = moneySummary(projects).paidThisMonth;
 
   return (
@@ -156,7 +175,7 @@ export function EditorHome() {
                 <LinearGradient colors={[Color.surface, '#13203a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
                 <Avatar k="M" size={40} />
                 <View style={styles.flex}>
-                  <Text style={styles.rowTitle}>{me} invited you</Text>
+                  <Text style={styles.rowTitle}>{inviter} invited you</Text>
                   <Text style={styles.meta}>
                     {inviteProject.name} · ${inviteProject.price ?? 75} · {inviteProject.rounds} rounds
                   </Text>
