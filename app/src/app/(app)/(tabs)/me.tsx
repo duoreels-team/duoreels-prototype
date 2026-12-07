@@ -60,7 +60,9 @@ function Row({ icon, iconColor, title, sub, onPress, right, first }: { icon?: Ic
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
   const { profile, session, signOut, reloadProfile } = useAuth();
-  const { projects } = useProjects();
+  const { projects, addSamples, removeSamples } = useProjects();
+  const hasSamples = projects.some((p) => p.is_sample);
+  const [samplesBusy, setSamplesBusy] = useState(false);
   const { role, setRole } = useViewRole();
   const { toast, openSheet, closeSheet } = useOverlay();
   const glass = useSharedValue(0);
@@ -82,6 +84,15 @@ export default function MeScreen() {
   const P = PLANS[plan];
   const pct = Math.min(100, (storage.total / (P.gb * 1e9)) * 100);
   const editorView = role === 'editor';
+
+  /* Sample projects: new accounts start empty; this adds or removes the Maya/Leo demo. */
+  async function toggleSamples(on: boolean) {
+    if (samplesBusy) return;
+    setSamplesBusy(true);
+    const problem = on ? await addSamples() : await removeSamples();
+    setSamplesBusy(false);
+    toast(problem ?? (on ? 'Sample projects added' : 'Sample projects removed'), undefined, false);
+  }
 
   function pickPhoto(source: 'library' | 'camera') {
     if (!session) return;
@@ -288,6 +299,13 @@ export default function MeScreen() {
             {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : `${templates} saved`} onPress={() => router.push('/templates')} />}
             <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
             {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}
+            {!editorView && (
+              <Row
+                title="Sample projects"
+                sub={samplesBusy ? '…' : hasSamples ? 'Maya and Leo demo · shown' : 'Off · your projects only'}
+                right={<Toggle label="Sample projects" on={hasSamples} onChange={(on) => toggleSamples(on)} />}
+              />
+            )}
           </View>
 
           <Pressable accessibilityRole="button" onPress={signOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>

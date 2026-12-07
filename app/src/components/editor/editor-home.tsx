@@ -170,8 +170,14 @@ export function EditorHome() {
 
           {a1.length > 0 && <EdList items={a1} />}
           {a2.length > 0 && <EdList items={a2} style={{ marginTop: a1.length ? 12 : 0 }} />}
-          {a1.length + a2.length === 0 && <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>Nothing needs you now.</Text>}
+          {a1.length + a2.length === 0 && (
+            <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>
+              {list.length === 0 ? 'No projects yet · when a creator invites you, it shows up here.' : 'Nothing needs you now.'}
+            </Text>
+          )}
 
+          {done.length > 0 && (
+            <>
           <View style={styles.sec}>
             <Text style={styles.secText}>DONE · {done.length}</Text>
             <Text style={styles.meta}>{usd(earned)} this month</Text>
@@ -187,6 +193,8 @@ export function EditorHome() {
               </Pressable>
             ))}
           </ScrollView>
+            </>
+          )}
         </View>
       </ScrollView>
       <Masthead title="Duoreels" glass={glass} web />
