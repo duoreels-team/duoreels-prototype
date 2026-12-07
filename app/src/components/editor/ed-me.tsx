@@ -11,7 +11,7 @@ import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
-import { Icon } from '@/components/brand/icons';
+import { Icon, VipIcon } from '@/components/brand/icons';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { List, Row } from '@/components/editor/ed-bits';
@@ -88,6 +88,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             onPress={() => openSheet(<EdPlansSheet pick={ed.plan === 'svip' ? 'svip' : 'vip'} />)}
             style={({ pressed }) => [styles.mecard, pressed && { opacity: 0.7 }]}>
             <View style={styles.mtop}>
+              {vip && <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={34} />}
               <View style={styles.flex}>
                 <Text style={styles.tier}>{vip ? `EDITOR ${ed.plan.toUpperCase()}` : 'FREE'}</Text>
                 <Text style={styles.meta}>{vip ? (demo ? 'Renews 12.30' : 'Demo plan · no charge') : 'Editor VIP from $29 / mo'}</Text>

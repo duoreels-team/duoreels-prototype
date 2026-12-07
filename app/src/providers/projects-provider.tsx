@@ -27,6 +27,9 @@ type ProjectsContextValue = {
   update: (id: string, fields: Partial<Project>) => Promise<string | null>;
   /** Hide now, really delete (rows + files) after delayMs unless the returned undo runs first. */
   removeLater: (ids: string | string[], delayMs: number, onError?: (msg: string) => void) => () => void;
+  /** Me › Sample projects: copy the Maya/Leo demo projects in, or take them all out. Returns an error line or null. */
+  addSamples: () => Promise<string | null>;
+  removeSamples: () => Promise<string | null>;
 };
 
 const ProjectsContext = createContext<ProjectsContextValue | null>(null);
@@ -57,7 +60,7 @@ export function useProject(id: string | undefined) {
 
 function loadError(error: { code?: string; message?: string }) {
   // The 003 update hasn't been run in Supabase yet.
-  if (error.code === 'PGRST202' || error.code === '42703' || /add_sample_projects|column/i.test(error.message ?? '')) {
+  if (error.code === '42703' || /column/i.test(error.message ?? '')) {
     return 'Your database needs an update. Run the newest file in app/supabase in Supabase.';
   }
   if (/network|fetch/i.test(error.message ?? '')) return "Can't reach Duoreels. Check your connection.";
@@ -87,7 +90,7 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
     if (!userId) return;
     // Demo account only (the server checks too, 016): the first time, copy the prototype's
     // sample projects and their versions, notes, activity and chats into the account.
-    // Every other email starts with an empty workspace.
+    // Every other email starts with an empty workspace (week-12 review).
     if (isDemo) {
       const seeded = await supabase.rpc('add_sample_projects');
       const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
@@ -241,11 +244,29 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
+  const addSamples = useCallback(async () => {
+    // 016 lets the samples come back after they were removed.
+    const reset = await supabase.rpc('reset_sample_flags');
+    const seeded = reset.error ? reset : await supabase.rpc('add_sample_projects');
+    const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
+    const e = details.error;
+    if (e) return e.code === 'PGRST202' ? 'Run 016_sample_projects.sql in Supabase first' : loadError(e);
+    await reload();
+    return null;
+  }, [reload]);
+
+  const removeSamples = useCallback(async () => {
+    const { error: e } = await supabase.rpc('remove_sample_data');
+    if (e) return e.code === 'PGRST202' ? 'Run 016_sample_projects.sql in Supabase first' : loadError(e);
+    await reload();
+    return null;
+  }, [reload]);
+
   const visible = useMemo(() => projects.filter((p) => !hidden.includes(p.id)), [projects, hidden]);
 
   const value = useMemo(
-    () => ({ status, error, projects: visible, activity, reload, refreshProject, reloadActivity, setLocal, update, removeLater }),
-    [status, error, visible, activity, reload, refreshProject, reloadActivity, setLocal, update, removeLater],
+    () => ({ status, error, projects: visible, activity, reload, refreshProject, reloadActivity, setLocal, update, removeLater, addSamples, removeSamples }),
+    [status, error, visible, activity, reload, refreshProject, reloadActivity, setLocal, update, removeLater, addSamples, removeSamples],
   );
 
   return <ProjectsContext.Provider value={value}>{children}</ProjectsContext.Provider>;

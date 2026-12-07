@@ -152,10 +152,12 @@ e = lambda s: html.escape(s, quote=True)
 # Desktop 600 and phone 375 (≤480 px media query). Stripe header + chip ends are images in the repo
 # root's emails/assets/sign-in/ (scripts/email-art.py, GitHub Pages); all words are real text.
 ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
-DSP = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif"
+DSP = "'Big Shoulders Display',Impact,'Arial Narrow Bold','Arial Narrow',sans-serif"
 TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
-K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#8A8A92', '#5A5A62'
+# Week 12: the page around the email follows the mail app — light grey in light mode, dark grey in dark mode.
+PAGE_LIGHT, PAGE_DARK = '#E9E9EE', '#1A1A1D'
+K_PAGE, K_CARD, K_CTRL, K_NOTE, K_BODY, K_META, K_FOOT = '#0B0B0D', '#1C1C1E', '#2C2C30', '#26262A', '#E4E4EA', '#A1A1AA', '#6A6A72'
 
 # Gmail's iPhone app in dark mode recolours every colour in an email (dark cards turn light, white text
 # turns black) but never images. So: every background is also a tiny image of that colour (BG), lines
@@ -201,13 +203,20 @@ def block_html(b, accent):
                     f'<td style="padding:16px 0;{line}{val};vertical-align:middle">{T(e(r[1]))}</td></tr>')
         return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">{out}</table>'
     if k == 'steps':
-        out = ''
+        # Week 12: a step bar (01 in the accent = where you are, then grey) over each step;
+        # three columns on a computer, stacked on a phone (fluid inline-blocks, ghost table for Outlook).
+        cols = []
         for i, (t, d) in enumerate(b[1], 1):
-            pad = 0 if i == 1 else 24
-            out += (f'<tr><td width="54" style="width:40px;padding:{pad}px 14px 0 0;vertical-align:top;font:900 32px/29px {DSP};color:{accent}">{i:02d}</td>'
-                    f'<td style="padding:{pad}px 0 0;vertical-align:top"><div style="font:600 16px/26px {TXT};color:#FFFFFF">{T(e(t))}</div>'
-                    f'<div style="padding-top:5px;font:14px/23px {TXT};color:{K_META}">{T(e(d))}</div></td></tr>')
-        return f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{out}</table>'
+            bar = accent if i == 1 else K_CTRL
+            cols.append(f'<div class="step" style="display:inline-block;vertical-align:top;width:100%;max-width:208px;padding:0 0 24px">'
+                        f'<div style="padding-right:16px">'
+                        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="4" style="height:4px;padding:0;font-size:0;line-height:4px;{BG(bar)}border-radius:2px">&nbsp;</td></tr></table>'
+                        f'<div style="padding-top:14px;font:900 28px/28px {DSP};color:{accent if i == 1 else K_META}">{i:02d}</div>'
+                        f'<div style="padding-top:8px;font:600 16px/24px {TXT};color:#FFFFFF">{T(e(t))}</div>'
+                        f'<div style="padding-top:4px;font:14px/22px {TXT};color:{K_META}">{T(e(d))}</div></div></div>')
+        ghost = '<!--[if mso]></td><td width="208" valign="top"><![endif]-->'
+        return ('<div style="font-size:0;line-height:0;margin-bottom:-24px"><!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="208" valign="top"><![endif]-->'
+                + ghost.join(cols) + '<!--[if mso]></td></tr></table><![endif]--></div>')
     if k == 'box':
         return stack([chip(T(e(b[1])), K_CTRL, 26, 16, 0.96, '#FFFFFF', 7, 7, 'bx'),
                       f'<p style="margin:0;font:14px/23px {TXT};color:{K_META}">{T(e(b[2]))}</p>'], 15)
@@ -241,14 +250,21 @@ def notes_rows(notes, more, accent):
 def shell(m):
     a = m['accent']
     blue = a == BLUE
-    hd, hd_phone = (f'{ART}/header-600-blue-tall.png', f'{ART}/header-351-blue-tall.png') if blue else (f'{ART}/header-600-tall.png', f'{ART}/header-351-tall.png')
-    card = stack([block_html(b, a) for b in m['blocks']], 26)
-    body = [f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
-            f'<tr><td class="card" style="padding:32px 28px">{card}</td></tr></table>']
+    hd, hd_phone = (f'{ART}/header-720-blue-tall.png', f'{ART}/header-351-blue-tall.png') if blue else (f'{ART}/header-720-tall.png', f'{ART}/header-351-tall.png')
+    # Week 12: clear levels — intro text on black, details (rows) in their own grey card,
+    # steps on black with a step bar, "Who sees what" as a quiet note. One card never holds it all.
+    def card(x):
+        return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_CARD}" style="{BG(K_CARD)}border-radius:16px;border-collapse:separate">'
+                f'<tr><td class="card" style="padding:12px 28px">{x}</td></tr></table>')
+    body = []
+    for blk in m['blocks']:
+        kind = blk[0] if blk[0] != 'if' else blk[2][0]
+        h = block_html(blk, a)
+        body.append(card(h) if kind == 'rows' else h)
     if m['button']:
         label, url = m['button']
-        body.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{a}" style="{BG(a)}border-radius:12px">'
-                    f'<a href="{e(url)}" style="display:block;height:52px;font:900 20px/52px {DSP};letter-spacing:0.6px;color:#000000;text-decoration:none;text-transform:uppercase;text-align:center;border-radius:12px;mso-line-height-rule:exactly">{e(label)}</a></td></tr></table>')
+        body.append(f'<table class="btt" role="presentation" cellpadding="0" cellspacing="0" border="0" style="min-width:300px"><tr><td class="bt" align="center" bgcolor="{a}" style="{BG(a)}border-radius:12px">'
+                    f'<a href="{e(url)}" style="display:block;height:56px;padding:0 44px;font:900 22px/56px {DSP};letter-spacing:0.6px;color:#000000;text-decoration:none;text-transform:uppercase;text-align:center;border-radius:12px;mso-line-height-rule:exactly">{e(label)}</a></td></tr></table>')
     body += [block_html(b, a) for b in m['after']]
     tag = chip(e(m['tag']), a, 32, 20, 1.2, '#000000', 9, 8, 'tg')
     return f"""<!DOCTYPE html>
@@ -257,18 +273,20 @@ def shell(m):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>{e(m['subject'])}</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400;600&amp;family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:dark;supported-color-schemes:dark}}
-body{{margin:0;padding:0;background:{K_PAGE}}}
+:root{{color-scheme:light dark;supported-color-schemes:light dark}}
+@media (prefers-color-scheme:dark){{body,.page{{background:{PAGE_DARK} !important}}}}
+[data-ogsc] .page,[data-ogsb] .page{{background:{PAGE_DARK} !important}}
+body{{margin:0;padding:0;background:{PAGE_LIGHT}}}
 a{{color:{K_META};text-decoration:none}}
 u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block;vertical-align:top}}
 u + .body .gw2{{background:#000;mix-blend-mode:difference;display:block}}
-u + .body .hw{{line-height:68px;margin:-9.5px 0}}
+u + .body .hw{{line-height:78px;margin:-10px 0}}
 @media (max-width:480px){{
   u + .body .hw{{line-height:53px !important;margin:-7.5px 0 !important}}
   .outer{{padding:12px !important}}
@@ -280,30 +298,37 @@ u + .body .hw{{line-height:68px;margin:-9.5px 0}}
   .tgm{{height:30px !important;font-size:18px !important;line-height:30px !important;letter-spacing:1.08px !important}}
   .h1{{font-size:42px !important;line-height:38px !important;padding-top:12px !important}}
   .bd{{padding:16px 20px 36px !important}}
-  .card{{padding:24px 18px !important}}
+  .card{{padding:8px 18px !important}}
   .lab{{width:96px !important}}
+  .step{{max-width:none !important}}
   .ft{{padding:20px 20px 28px !important}}
+  .btt{{width:100% !important;min-width:0 !important}}
+  .bt a{{height:52px !important;font-size:20px !important;line-height:52px !important;padding:0 !important}}
+}}
+@media (min-width:481px) and (max-width:700px){{
+  .bd{{padding:20px 28px 36px !important}}
+  .hdin{{padding:28px 28px 26px !important}}
 }}
 </style>
 </head>
-<body class="body" style="margin:0;padding:0;background:{K_PAGE}">
+<body class="body" style="margin:0;padding:0;background:{PAGE_LIGHT}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{e(m['preview'])}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{K_PAGE}" style="{BG(K_PAGE)}">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{PAGE_LIGHT}" style="background-color:{PAGE_LIGHT}">
 <tr><td class="outer" align="center" style="padding:24px 12px">
-<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;{BG('#000000')}border-radius:16px;overflow:hidden;border-collapse:separate">
-<tr><td class="hd" height="250" valign="top" background="{hd}" bgcolor="#000000" style="height:250px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:600px 370px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
-<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:250px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:26px 36px 25px">
-<div class="wm" style="font:900 30px/36px {DSP};color:#FFFFFF">{T('DUOREELS')}</div>
-<div class="tgw" style="padding-top:46px">{tag}</div>
-<div class="h1" role="heading" aria-level="1" style="padding-top:14px;font:900 54px/49px {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly"><!--hw-->{e(m['heading'])}<!--/hw--></div>
+<!--[if mso]><table role="presentation" width="720" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:720px;width:100%;{BG('#000000')}border-radius:16px;overflow:hidden;border-collapse:separate">
+<tr><td class="hd" height="290" valign="top" background="{hd}" bgcolor="#000000" style="height:290px;padding:0;background-color:#000000;background-image:url({hd});background-position:left top;background-size:720px 440px;background-repeat:no-repeat;border-radius:16px 16px 0 0">
+<!--[if gte mso 9]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:720px;height:290px"><v:fill type="frame" src="{hd}" color="#000000"/><v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true"><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="hdin" style="padding:32px 48px 28px">
+<div class="wm" style="font:900 32px/38px {DSP};color:#FFFFFF">{T('DUOREELS')}</div>
+<div class="tgw" style="padding-top:56px">{tag}</div>
+<div class="h1" role="heading" aria-level="1" style="padding-top:16px;font:900 64px/58px {DSP};color:#FFFFFF;text-transform:uppercase;mso-line-height-rule:exactly"><!--hw-->{e(m['heading'])}<!--/hw--></div>
 </td></tr></table>
 <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
 </td></tr>
-<tr><td class="bd" style="padding:16px 36px 36px">{stack(body, 28)}</td></tr>
+<tr><td class="bd" style="padding:20px 48px 44px">{stack(body, 28)}</td></tr>
 {LINE()}
-<tr><td class="ft" style="padding:20px 36px 28px">
+<tr><td class="ft" style="padding:24px 48px 32px">
 <div style="font:900 18px/22px {DSP};color:{K_FOOT}">{T('DUOREELS')}</div>
 <div style="padding-top:6px;font:13px/20px {TXT};color:{K_META}">{T(e(m['why']))}</div>
 <div style="padding-top:6px;font:13px/20px {TXT};color:{K_META}">{T(f'<a href="{{{{settings_url}}}}" style="color:{K_META};text-decoration:none">Notification settings</a> · {FOOT_TAIL}')}</div>
@@ -356,7 +381,7 @@ def fill(s, data, accent, is_html):
 # Desktop 600 (10352:19346) and phone 375 (10352:19401, used at ≤480 px). Images come from
 # scripts/email-art.py → repo root emails/assets/sign-in/ (GitHub Pages). Text stays real text.
 SIGNIN_ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
-S_DISP = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif"
+S_DISP = "'Big Shoulders Display',Impact,'Arial Narrow Bold','Arial Narrow',sans-serif"
 S_FONT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 S_PAGE, S_CARD, S_BOX, S_BODY, S_LINE, S_FOOT, S_META = '#0B0B0D', '#1C1C1E', '#2C2C30', '#E4E4EA', '#2C2C30', '#5A5A62', '#8A8A92'
 
@@ -378,14 +403,16 @@ def signin_html(digits, email, preview):
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>Your Duoreels sign-in code</title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&amp;family=Geist:wght@400&amp;display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:dark;supported-color-schemes:dark}}
-body{{margin:0;padding:0;background:{S_PAGE}}}
+:root{{color-scheme:light dark;supported-color-schemes:light dark}}
+@media (prefers-color-scheme:dark){{body,.page{{background:{PAGE_DARK} !important}}}}
+[data-ogsc] .page,[data-ogsb] .page{{background:{PAGE_DARK} !important}}
+body{{margin:0;padding:0;background:{PAGE_LIGHT}}}
 a{{color:{S_META};text-decoration:none}}
 /* Gmail iOS dark mode: keep white text white */
 u + .body .gw1{{background:#000;mix-blend-mode:screen;display:inline-block}}
@@ -397,16 +424,16 @@ u + .body .gw2{{background:#000;mix-blend-mode:difference;display:inline-block}}
   .wm{{font-size:26px !important}}
   .h1{{font-size:42px !important;padding-top:45px !important}}
   .bd{{padding:16px 20px 36px !important}}
-  .card{{padding:24px 18px !important}}
+  .card{{padding:8px 18px !important}}
   .dg{{width:41px !important;height:48px !important;font-size:30px !important;line-height:48px !important;letter-spacing:1.8px !important;background-image:url({SIGNIN_ART}/slant-41.png) !important;background-size:43px 50px !important}}
   .gap{{width:2px !important}}
   .ft{{padding:20px 20px 28px !important}}
 }}
 </style>
 </head>
-<body class="body" style="margin:0;padding:0;background:{S_PAGE}">
+<body class="body" style="margin:0;padding:0;background:{PAGE_LIGHT}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{preview}&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;&#8202;&zwnj;&nbsp;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{S_PAGE}" style="background:{S_PAGE};background-image:linear-gradient({S_PAGE},{S_PAGE})">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{PAGE_LIGHT}" style="background-color:{PAGE_LIGHT}">
 <tr><td class="outer" align="center" style="padding:24px 12px">
 <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="max-width:600px;width:100%;background:#000000;background-image:linear-gradient(#000,#000);border-radius:16px;overflow:hidden;border-collapse:separate">

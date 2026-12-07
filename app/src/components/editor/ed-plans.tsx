@@ -7,8 +7,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BigButton, Tag } from '@/components/brand/bits';
-import { Icon } from '@/components/brand/icons';
-import { CrownCircle, edStyles } from '@/components/editor/ed-bits';
+import { Icon, VipIcon } from '@/components/brand/icons';
+import { edStyles } from '@/components/editor/ed-bits';
 import { Color, Font, themed } from '@/constants/brand';
 import { EDPL, setEd, useEd } from '@/lib/ed-state';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -33,7 +33,7 @@ export function EdPlansSheet({ pick = 'vip' }: { pick?: EdPick }) {
   return (
     <View>
       <View style={styles.head}>
-        <CrownCircle icon="crown" />
+        <VipIcon tier="svip" size={34} />
         <Text style={[edStyles.t20, styles.flex]}>Get seen by more creators</Text>
       </View>
       <Text style={[edStyles.meta, { marginBottom: 6 }]}>Free plan: 10% fee on new clients. Clients you bring yourself: 0%.</Text>

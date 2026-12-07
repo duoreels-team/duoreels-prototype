@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStack, Cover34, IconButton, Section, SlantButton, Tag } from '@/components/brand/bits';
 import { MAST, Masthead } from '@/components/brand/masthead';
-import { Icon } from '@/components/brand/icons';
+import { Icon, type IconName } from '@/components/brand/icons';
 import { MainButton } from '@/components/brand/ui';
 import { EditorHome } from '@/components/editor/editor-home';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -88,6 +88,31 @@ function HomeScreen() {
           <View style={styles.pad}>
             <SlantButton label="New project" icon="plus" onPress={() => router.push('/new-project')} />
 
+            {/* New account: no projects yet. Three plain steps instead of empty sections. */}
+            {projects.length === 0 && (
+              <>
+                <Section title="Your first project" style={{ marginTop: 24 }} />
+                <View style={styles.list}>
+                  {FIRST_STEPS.map(([icon, title, sub, go], i) => (
+                    <Pressable
+                      key={title}
+                      accessibilityRole="button"
+                      onPress={() => (go === 'market' ? router.navigate('/market') : router.push('/new-project'))}
+                      style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
+                      <Icon name={icon} size={20} color={Color.white} />
+                      <View style={styles.flex}>
+                        <Text style={styles.wrowTitle}>{title}</Text>
+                        <Text style={styles.meta}>{sub}</Text>
+                      </View>
+                      <Icon name="chev" size={18} />
+                    </Pressable>
+                  ))}
+                </View>
+              </>
+            )}
+
+            {projects.length > 0 && (
+            <>
             <Section title={`In progress · ${prog.length}`} action="See all ›" onAction={() => router.push({ pathname: '/all', params: { status: 'progress' } })} style={{ marginTop: 24 }} />
 
             {/* Block 1: the ones that need you, with their slanted tag. */}
@@ -125,8 +150,12 @@ function HomeScreen() {
               <Text style={[styles.lab, styles.flex]}>Need an editor? Find one in Marketplace</Text>
               <Icon name="chev" size={18} />
             </Pressable>
+            </>
+            )}
 
-            <Section title={`Done · ${done.length}`} action="See all ›" onAction={() => router.push({ pathname: '/all', params: { status: 'done' } })} />
+{done.length > 0 && (
+            <>
+                        <Section title={`Done · ${done.length}`} action="See all ›" onAction={() => router.push({ pathname: '/all', params: { status: 'done' } })} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rail} contentContainerStyle={styles.railContent}>
               {done.map((p) => (
                 <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => openProject(p.id)} style={{ width: railW }}>
@@ -140,6 +169,8 @@ function HomeScreen() {
                 </Pressable>
               ))}
             </ScrollView>
+            </>
+            )}
           </View>
         </ScrollView>
       ) : status === 'loading' ? (
@@ -187,11 +218,18 @@ function PRow({ project: p, first, tag, onPress, onMore }: { project: Project; f
         </Text>
         {tag && <Tag label={label} tone={tone} height={24} style={{ marginTop: 6, alignSelf: 'flex-start' }} />}
       </View>
-      <AvatarStack keys={p.editor_keys.length ? p.editor_keys : ['L']} />
+      {p.editor_keys.length > 0 && <AvatarStack keys={p.editor_keys} />}
       <IconButton name="more" label="More" size={20} color={Color.text2} width={30} onPress={onMore} style={{ marginRight: -6 }} />
     </Pressable>
   );
 }
+
+/** Home with no projects: icon, title, line, where it goes. */
+const FIRST_STEPS: [IconName, string, string, 'new' | 'market'][] = [
+  ['plus', 'Start a project', 'Name it, add a brief and a due date', 'new'],
+  ['upload', 'Upload your footage', 'Clips from your phone, or a link', 'new'],
+  ['people', 'Invite an editor', 'Send a link, or find one in Marketplace', 'market'],
+];
 
 const styles = StyleSheet.create({
   screen: {

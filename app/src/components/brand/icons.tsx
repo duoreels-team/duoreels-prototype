@@ -2,7 +2,7 @@
  * Duoreels icon set — same icons (and names) as the HTML prototype's ICO map
  * (laptop, mail, crown, lock, clock, user added with the editor side, 2edde01–5abbea3).
  * 24×24 grid, 1.75 stroke, round caps/joins. Filled variants: `<name>-filled`.
- * `spark` (every AI action) carries the Creator-plan crown in its top-right corner.
+ * `spark` (every AI action) carries a mini VIP clapperboard in its top-right corner.
  * Source of truth: design/duoreels-logo-icon-library.html
  */
 import { SvgXml } from 'react-native-svg';
@@ -75,7 +75,6 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-const CROWN = "<defs><linearGradient id=\"a\" x1=\"50\" y1=\"50\" x2=\"81\" y2=\"18\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#C8B3FF\"/><stop offset=\"1\" stop-color=\"#F4EEFF\"/></linearGradient><linearGradient id=\"b\" x1=\"81\" y1=\"18\" x2=\"116\" y2=\"51\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#B49BFF\"/><stop offset=\"1\" stop-color=\"#8460F5\"/></linearGradient><linearGradient id=\"c\" x1=\"50\" y1=\"51\" x2=\"81\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#A487FF\"/><stop offset=\"1\" stop-color=\"#EFE8FF\"/></linearGradient><linearGradient id=\"d\" x1=\"116\" y1=\"51\" x2=\"81\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#6D45E4\"/><stop offset=\"1\" stop-color=\"#5A33D2\"/></linearGradient><linearGradient id=\"e\" x1=\"20\" y1=\"44\" x2=\"42\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#7A54EE\"/><stop offset=\"1\" stop-color=\"#5B34D4\"/></linearGradient><linearGradient id=\"f\" x1=\"45\" y1=\"51\" x2=\"70\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#8C69FA\"/><stop offset=\"1\" stop-color=\"#CDBAFF\"/></linearGradient><linearGradient id=\"g\" x1=\"118\" y1=\"51\" x2=\"100\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#7651EC\"/><stop offset=\"1\" stop-color=\"#9677FF\"/></linearGradient><linearGradient id=\"h\" x1=\"142\" y1=\"44\" x2=\"122\" y2=\"96\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#B096FF\"/><stop offset=\"1\" stop-color=\"#7B55EE\"/></linearGradient><linearGradient id=\"bar\" x1=\"44\" x2=\"118\" y1=\"0\" y2=\"0\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#E4DAFF\"/><stop offset=\".55\" stop-color=\"#9373FF\"/><stop offset=\".8\" stop-color=\"#7A55F0\"/><stop offset=\"1\" stop-color=\"#C9B6FF\"/></linearGradient><radialGradient id=\"ball\" cx=\".36\" cy=\".32\" r=\".75\"><stop stop-color=\"#fff\"/><stop offset=\".5\" stop-color=\"#EAE2FF\"/><stop offset=\"1\" stop-color=\"#9B7BFF\"/></radialGradient></defs><path d=\"M20 44 45 51 40 96Z\" fill=\"url(#e)\"/><path d=\"M45 51 81 96H40Z\" fill=\"url(#f)\"/><path d=\"M45 51 81 16V51Z\" fill=\"url(#a)\"/><path d=\"M45 51H81V96Z\" fill=\"url(#c)\"/><path d=\"M81 16 117 51H81Z\" fill=\"url(#b)\"/><path d=\"M81 51H117L81 96Z\" fill=\"url(#d)\"/><path d=\"M117 51 81 96H122Z\" fill=\"url(#g)\"/><path d=\"M117 51 142 44 122 96Z\" fill=\"url(#h)\"/><path d=\"M45 51H117\" stroke=\"#fff\" stroke-opacity=\".28\"/><path d=\"M81 18V96\" stroke=\"#fff\" stroke-opacity=\".9\" stroke-width=\"1.4\"/><path d=\"M40 96H122\" stroke=\"#EDE6FF\" stroke-opacity=\".7\" stroke-width=\"1.2\"/><circle cx=\"20\" cy=\"40\" r=\"7\" fill=\"url(#ball)\"/><circle cx=\"81\" cy=\"12\" r=\"8\" fill=\"url(#ball)\"/><circle cx=\"142\" cy=\"40\" r=\"7\" fill=\"url(#ball)\"/><rect x=\"45\" y=\"103\" width=\"72\" height=\"7\" rx=\"2.5\" fill=\"url(#bar)\"/><path d=\"M139 3c.8 4 2 5.2 6 6-4 .8-5.2 2-6 6-.8-4-2-5.2-6-6 4-.8 5.2-2 6-6Z\" fill=\"#fff\" fill-opacity=\".85\"/><path d=\"M12 84c.5 2.6 1.4 3.5 4 4-2.6.5-3.5 1.4-4 4-.5-2.6-1.4-3.5-4-4 2.6-.5 3.5-1.4 4-4Z\" fill=\"#fff\" fill-opacity=\".6\"/>";
 
 function xmlFor(name: IconName, strokeWidth: number) {
   const body = PATHS[name];
@@ -83,9 +82,8 @@ function xmlFor(name: IconName, strokeWidth: number) {
   if (name !== 'spark') {
     return `<svg viewBox="0 0 24 24" fill="none" ${stroke}>${body}</svg>`;
   }
-  const cw = 10.6;
-  const ch = (cw * 116) / 162;
-  return `<svg viewBox="0 0 24 24" fill="none"><defs><mask id="crownCut"><rect width="24" height="24" fill="#fff"/><rect x="11.6" y="-2" width="${cw + 4}" height="${(ch + 3.4).toFixed(2)}" rx="3" fill="#000"/></mask></defs><g mask="url(#crownCut)" ${stroke}>${body}</g><svg x="13.2" y="0.4" width="${cw}" height="${ch.toFixed(2)}" viewBox="0 0 162 116">${CROWN}</svg></svg>`;
+  const cw = 11;
+  return `<svg viewBox="0 0 24 24" fill="none"><defs><mask id="clapCut"><rect width="24" height="24" fill="#fff"/><rect x="11.4" y="-2" width="${cw + 4}" height="${cw + 2.6}" rx="3" fill="#000"/></mask></defs><g mask="url(#clapCut)" ${stroke}>${body}</g><svg x="13" y="-0.6" width="${cw}" height="${cw}" viewBox="0 0 32 32">${clapXml('vip', 'sp')}</svg></svg>`;
 }
 
 export function Icon({
@@ -102,3 +100,35 @@ export function Icon({
   return <SvgXml xml={xmlFor(name, strokeWidth)} width={size} height={size} color={color} />;
 }
 
+/* ---------- VIP / SVIP (week 12) ----------
+ * The same open clapperboard for both plans, solid, no outline. VIP = amethyst gradient,
+ * SVIP = holographic violet → blue → cyan + a sparkle. Gradients run diagonally.
+ * ≥ 28 pt: <VipIcon>. In lists and on locked features: <VipPill> (components/brand/bits). */
+export const CLAP = {
+  arm: 'M4.6 13.6 25.4 3.6 27.4 7.7 6.6 17.7Z',
+  str: 'M9.3 11.3 13 9.5 15.7 12.9 12 14.7Z M15.6 8.3 19.3 6.5 22 9.9 18.3 11.7Z M21.9 5.3 25.6 3.5 26.8 5.9 24.6 7Z',
+  bar: 'M5 18h22v-3.9H5z',
+  bstr: 'M8.6 14.1h3.7l-2.1 3.9H6.5z M15.1 14.1h3.7l-2.1 3.9H13z M21.6 14.1h3.7l-2.1 3.9h-3.7z',
+  body: 'M5 18h22v8.6a2.6 2.6 0 0 1-2.6 2.6H7.6A2.6 2.6 0 0 1 5 26.6z',
+};
+export type PlanTier = 'vip' | 'svip';
+export const TIER_STOPS: Record<PlanTier, [string, number][]> = {
+  vip: [['#E9DFFF', 0], ['#A98BFF', 0.5], ['#7650F0', 1]],
+  svip: [['#F6D9FF', 0], ['#9B7BFF', 0.33], ['#3D8BFF', 0.66], ['#8FF0FF', 1]],
+};
+export const TIER_INK: Record<PlanTier, string> = { vip: '#2A1A5E', svip: '#0E1630' };
+
+function clapXml(tier: PlanTier, id: string, sparkle = false) {
+  const stops = TIER_STOPS[tier].map(([c, o]) => `<stop offset="${o}" stop-color="${c}"/>`).join('');
+  const d = TIER_INK[tier];
+  const sp = (x: number, y: number, r: number, c: string) =>
+    `<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${c}"/>`;
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient></defs><path d="${CLAP.arm}" fill="url(#${id})"/><path d="${CLAP.str}" fill="${d}"/><path d="${CLAP.bar}" fill="url(#${id})"/><path d="${CLAP.bstr}" fill="${d}"/><path d="M5 18h22" stroke="${d}" stroke-width="1"/><path d="${CLAP.body}" fill="url(#${id})"/>${sparkle ? sp(26.4, 22.6, 3.4, '#fff') + sp(3.6, 8.4, 1.7, '#CFF7FF') : ''}`;
+}
+
+let clapN = 0;
+/** The plan icon. Sparkle only on SVIP at 28 pt and up. */
+export function VipIcon({ tier, size = 32 }: { tier: PlanTier; size?: number }) {
+  const id = `clap${tier}${size}${clapN++ % 1000}`;
+  return <SvgXml xml={`<svg viewBox="0 0 32 32">${clapXml(tier, id, tier === 'svip' && size >= 28)}</svg>`} width={size} height={size} />;
+}

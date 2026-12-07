@@ -4,7 +4,7 @@ You’re on Street food tour with Maya Chen. Here’s where you are:
 
 Project: Street food tour
 Creator: Maya Chen
-First cut due: 12.4
+First cut: due 12.4
 Footage: 6 clips · 2.4 GB
 
 1. Read the brief — References and terms are on the project. About 3 minutes.
@@ -13,10 +13,10 @@ Footage: 6 clips · 2.4 GB
 
 Who sees what: Maya owns the footage and the final video. You see them while you work on the project.
 
-Open Street food tour: https://duoreels.com/p/morning-routine
+Open Street food tour: https://duoreels-team.github.io/duoreels-prototype/app-web/
 
 —
 Duoreels · Make the video together.
 You’re getting this because you joined Street food tour on Duoreels.
-Notification settings: https://duoreels.com/me/notifications
+Notification settings: https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications
 hello@duoreels.com

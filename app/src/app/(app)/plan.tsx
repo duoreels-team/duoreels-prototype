@@ -10,6 +10,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton, Tag } from '@/components/brand/bits';
+import { VipIcon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { downloadVersion, SaveError } from '@/lib/download';
@@ -147,6 +148,7 @@ export default function PlanScreen() {
               <View key={k} style={[styles.plancard, on && styles.plancardOn]}>
                 {on && <LinearGradient colors={['#2A1D55', Color.surface]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.7 }} style={StyleSheet.absoluteFill} />}
                 <View style={styles.nm}>
+                  <VipIcon tier={k} size={40} />
                   <Text style={styles.nmText}>{T.tier}</Text>
                   {on && <Tag label="Your plan" tone="violet" height={22} />}
                 </View>
