@@ -90,9 +90,9 @@ export default function EdPageScreen() {
         }
       />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
-        <View style={{ marginTop: 4 }}>
+        <List style={{ marginTop: 4 }}>
           <Row first title="Open for work" sub="Creators can find and invite you" right={<Toggle label="Open for work" on={ed.open} onChange={toggleOpen} />} />
-        </View>
+        </List>
 
         <View style={styles.me}>
           <Pressable

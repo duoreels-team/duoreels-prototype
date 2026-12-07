@@ -33,7 +33,7 @@ export function EdPlansSheet({ pick = 'vip' }: { pick?: EdPick }) {
   return (
     <View>
       <View style={styles.head}>
-        <VipIcon tier="svip" size={34} />
+        <VipIcon tier="svip" size={32} />
         <Text style={[edStyles.t20, styles.flex]}>Get seen by more creators</Text>
       </View>
       <Text style={[edStyles.meta, { marginBottom: 6 }]}>Free plan: 10% fee on new clients. Clients you bring yourself: 0%.</Text>

@@ -28,9 +28,13 @@ export function SecButton({ label, icon, onPress, disabled, style }: { label: st
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.sec, pressed && { transform: [{ scale: 0.97 }] }, style]}>
-      {icon && <Icon name={icon} size={18} color={disabled ? Color.meta : Color.white} />}
+      {icon && (
+        <View style={{ marginRight: 4 }}>
+          <Icon name={icon} size={18} color={disabled ? Color.meta : Color.white} />
+        </View>
+      )}
       <Text style={[styles.secText, disabled && { color: Color.meta }]} numberOfLines={1}>
-        {label}
+        {label.toUpperCase()}
       </Text>
     </Pressable>
   );
@@ -115,8 +119,9 @@ const styles = themed(() =>
   StyleSheet.create({
     crownc: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     crowncTint: { backgroundColor: Color.violet, opacity: 0.2 },
-    sec: { height: 52, borderRadius: 26, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18 },
-    secText: { fontFamily: Font.medium, fontSize: 15, lineHeight: 20, color: Color.white },
+    // .btn-sec (one button system): 48 high, radius 12, Control, Big Shoulders 20 caps.
+    sec: { height: 48, borderRadius: 12, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+    secText: { fontFamily: Font.display, fontSize: 20, lineHeight: 25, paddingTop: 2, letterSpacing: 0.6, color: Color.white },
     list: { backgroundColor: Color.surface, borderRadius: 12, overflow: 'hidden' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 52 },
     rowLine: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },

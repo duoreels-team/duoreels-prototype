@@ -2,6 +2,7 @@
  * Final (prototype V.final): the approved video, quality toggle, Download, Post to social,
  * and what was paid to the editor.
  */
+import { BlurView } from 'expo-blur';
 import { Image, type ImageSource } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -60,6 +61,7 @@ export default function FinalScreen() {
           <Tag label="Approved · final" tone="violet" height={24} style={styles.tag} />
           {!playing && (
             <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={() => url && setPlaying(true)} style={styles.play}>
+              <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
               <Icon name="play" size={28} />
             </Pressable>
           )}
@@ -68,7 +70,7 @@ export default function FinalScreen() {
         <Seg options={[['0', 'Original · 1080p'], ['1', 'AI 4K', 'spark']] as const} value={String(quality) as '0' | '1'} onChange={(v) => setQuality(Number(v))} style={{ marginTop: 14 }} />
 
         <View style={{ marginTop: 12 }}>
-          <BigButton label="Download" onPress={() => cur && setDownloading(true)} />
+          <BigButton label="Download" icon="dl" onPress={() => cur && setDownloading(true)} />
         </View>
 
         <Pressable accessibilityRole="button" onPress={() => router.push(`/project/${id}/post`)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#26262A' }]}>
@@ -118,6 +120,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
+    overflow: 'hidden',
     backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',

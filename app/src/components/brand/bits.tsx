@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, Line, LinearGradient as SvgGradient, Path, Polygon, Stop, Text as SvgText } from 'react-native-svg';
 
-import { CLAP, Icon, TIER_INK, TIER_STOPS, type IconName, type PlanTier } from '@/components/brand/icons';
+import { CLAP, Icon, PILL_INK, TIER_STOPS, type IconName, type PlanTier } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
 import { isMe, person } from '@/lib/people';
 import { usePendingPhoto } from '@/lib/my-photo';
@@ -335,6 +335,7 @@ export function BigButton({
   disabled,
   loading,
   tone = 'violet',
+  icon,
   style,
 }: {
   label: string;
@@ -342,6 +343,8 @@ export function BigButton({
   disabled?: boolean;
   loading?: boolean;
   tone?: 'violet' | 'control' | 'white';
+  /** Optional 18 pt icon before the label (prototype .btn-sec svg). */
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }) {
   const bg = tone === 'violet' ? Color.violet : tone === 'white' ? Color.white : Color.control;
@@ -364,11 +367,18 @@ export function BigButton({
         loading ? (
           <ActivityIndicator color={tone === 'control' ? Color.white : Color.black} />
         ) : (
-          <Text
-            numberOfLines={1}
-            style={[styles.bigText, { color: fg }, disabled && { color: Color.meta }, pressed && tone === 'violet' && { color: Color.white }]}>
-            {label.toUpperCase()}
-          </Text>
+          <>
+            {icon && (
+              <View style={{ marginRight: 4 }}>
+                <Icon name={icon} size={18} color={disabled ? Color.meta : pressed && tone === 'violet' ? Color.white : fg} />
+              </View>
+            )}
+            <Text
+              numberOfLines={1}
+              style={[styles.bigText, { color: fg }, disabled && { color: Color.meta }, pressed && tone === 'violet' && { color: Color.white }]}>
+              {label.toUpperCase()}
+            </Text>
+          </>
         )
       }
     </Pressable>
@@ -442,7 +452,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: bo
 
 const styles = StyleSheet.create({
   vpill: { height: 20, paddingLeft: 7, paddingRight: 9, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  vpillText: { fontFamily: Font.display, fontSize: 13, lineHeight: 16, letterSpacing: 0.6 },
+  vpillText: { fontFamily: Font.display, fontSize: 13, lineHeight: 16, paddingTop: 1, letterSpacing: 0.65 },
   tag: {
     alignSelf: 'flex-start',
     justifyContent: 'center',
@@ -534,6 +544,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     paddingHorizontal: 12,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -588,20 +600,27 @@ const styles = StyleSheet.create({
 /* ---------- VIP / SVIP pill (week 12): slanted like our tags, diagonal plan gradient, mini clapper ---------- */
 let pillN = 0;
 export function VipPill({ tier }: { tier: PlanTier }) {
-  const id = `vpill${tier}${pillN++ % 1000}`;
-  const ink = TIER_INK[tier];
+  const [id] = useState(() => `vpill${tier}${pillN++ % 1000}`);
+  const [w, setW] = useState(0);
+  const ink = PILL_INK[tier];
+  const h = 20;
+  // CSS linear-gradient(135deg, …) on a w×h box: the gradient line runs through the centre at 45°,
+  // (w + h) / √2 long, so the top-left corner is 0 and the bottom-right corner is 1.
+  const q = (w + h) / 4;
   return (
-    <View style={styles.vpill}>
-      <Svg width="100%" height="100%" viewBox="0 0 50 20" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
-        <Defs>
-          <SvgGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            {TIER_STOPS[tier].map(([c, o]) => (
-              <Stop key={o} offset={o} stopColor={c} />
-            ))}
-          </SvgGradient>
-        </Defs>
-        <Polygon points="5,0 50,0 45,20 0,20" fill={`url(#${id})`} />
-      </Svg>
+    <View style={styles.vpill} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      {w > 0 && (
+        <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+          <Defs>
+            <SvgGradient id={id} gradientUnits="userSpaceOnUse" x1={w / 2 - q} y1={h / 2 - q} x2={w / 2 + q} y2={h / 2 + q}>
+              {TIER_STOPS[tier].map(([c, o]) => (
+                <Stop key={o} offset={o} stopColor={c} />
+              ))}
+            </SvgGradient>
+          </Defs>
+          <Polygon points={`5,0 ${w},0 ${w - 5},${h} 0,${h}`} fill={`url(#${id})`} />
+        </Svg>
+      )}
       <Svg width={12} height={12} viewBox="0 0 32 32">
         <Path d={CLAP.arm} fill={ink} />
         <Path d={CLAP.bar} fill={ink} />

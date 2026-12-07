@@ -147,17 +147,19 @@ export default function PlanScreen() {
             return (
               <View key={k} style={[styles.plancard, on && styles.plancardOn]}>
                 {on && <LinearGradient colors={['#2A1D55', Color.surface]} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.7 }} style={StyleSheet.absoluteFill} />}
-                <View style={styles.nm}>
-                  <VipIcon tier={k} size={40} />
-                  <Text style={styles.nmText}>{T.tier}</Text>
-                  {on && <Tag label="Your plan" tone="violet" height={22} />}
+                <VipIcon tier={k} size={44} />
+                <View style={styles.tx}>
+                  <View style={styles.nm}>
+                    <Text style={styles.nmText}>{T.tier}</Text>
+                    {on && <Tag label="Your plan" tone="violet" height={22} />}
+                  </View>
+                  <Text style={styles.sub}>
+                    {WHO[k]} · {T.price}/mo · {T.gbLabel}
+                  </Text>
+                  <Text style={[styles.meta, { marginTop: 2 }]}>
+                    {MORE[k]} · {on ? `Renews ${untilDot(profile?.trial_ends_at)}` : '7 days free'}
+                  </Text>
                 </View>
-                <Text style={styles.sub}>
-                  {WHO[k]} · {T.price}/mo · {T.gbLabel}
-                </Text>
-                <Text style={[styles.meta, { marginTop: 2 }]}>
-                  {MORE[k]} · {on ? `Renews ${untilDot(profile?.trial_ends_at)}` : '7 days free'}
-                </Text>
               </View>
             );
           })}
@@ -166,7 +168,7 @@ export default function PlanScreen() {
         <BigButton label="Try SVIP free" disabled={cur === 'svip'} onPress={() => choose('svip')} style={{ marginTop: 24 }} />
         <Text style={[styles.meta, { textAlign: 'center', marginTop: 8 }]}>7 days, then $19.99/mo · cancel any time</Text>
 
-        <BigButton label={saving ? 'Saving finals…' : 'Download all finals'} tone="control" loading={saving} onPress={downloadAll} style={{ marginTop: 24 }} />
+        <BigButton label={saving ? 'Saving finals…' : 'Download all finals'} icon="dl" tone="control" loading={saving} onPress={downloadAll} style={{ marginTop: 24 }} />
       </ScrollView>
     </View>
   );
@@ -181,8 +183,9 @@ const styles = themed(() => StyleSheet.create({
   key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   keyDot: { width: 8, height: 8, borderRadius: 4 },
   keyText: { fontFamily: Font.semibold, fontSize: 13, lineHeight: 18, color: Color.text2 },
-  plancard: { padding: 16, borderRadius: 16, backgroundColor: Color.surface, borderWidth: 1.5, borderColor: Color.control, overflow: 'hidden' },
+  plancard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: Color.surface, borderWidth: 1.5, borderColor: Color.control, overflow: 'hidden' },
   plancardOn: { borderColor: Color.violet },
+  tx: { flex: 1, minWidth: 0 },
   nm: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nmText: { fontFamily: Font.display, fontSize: 28, lineHeight: 30, paddingTop: 3, letterSpacing: 0.5, color: Color.white },
   sub: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.text2, marginTop: 6 },

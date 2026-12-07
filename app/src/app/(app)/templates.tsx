@@ -104,7 +104,6 @@ export default function TemplatesScreen() {
                   </Pressable>
                 )}>
                 <Pressable accessibilityRole="button" onPress={() => edit(t)} style={styles.card}>
-                  <Icon name="doc" size={22} />
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{t.title}</Text>
                     <Text style={styles.meta} numberOfLines={1}>
@@ -117,7 +116,7 @@ export default function TemplatesScreen() {
             </Animated.View>
           ))}
         </View>
-        <BigButton label="New template" onPress={() => edit()} style={{ marginTop: 18 }} />
+        <BigButton label="New template" icon="plus" tone="control" onPress={() => edit()} style={{ marginTop: 16 }} />
       </ScrollView>
     </View>
   );

@@ -166,6 +166,6 @@ const styles = themed(() => StyleSheet.create({
   demo: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.meta, marginLeft: 4 },
   bubbleText: { fontFamily: Font.regular, fontSize: 15, lineHeight: 21, color: Color.white },
   form: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingTop: 10, paddingHorizontal: 12 },
-  input: { flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: Color.surface, fontFamily: Font.regular, fontSize: 15, color: Color.white },
+  input: { flex: 1, height: 48, borderRadius: 22, paddingHorizontal: 14, backgroundColor: Color.surface, fontFamily: Font.regular, fontSize: 15, color: Color.white },
   send: { width: 40, height: 40, borderRadius: 20, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
 }));

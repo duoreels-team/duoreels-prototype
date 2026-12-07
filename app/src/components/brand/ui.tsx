@@ -49,13 +49,13 @@ export function ScreenTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/* ---------- field label: Geist Mono caps, grey ---------- */
+/* ---------- field label (.lbl): Geist SemiBold 14 caps, grey ---------- */
 
 export function FieldLabel({ children }: { children: string }) {
   return <Text style={styles.label}>{children.toUpperCase()}</Text>;
 }
 
-/* ---------- dark input: Surface, radius 12, 50 high, violet border when focused ---------- */
+/* ---------- dark input (.field): Surface, radius 8, 50 high, violet border when focused ---------- */
 
 export const TextField = forwardRef<TextInputInstance, TextInputProps>(function TextField({ style, onFocus, onBlur, ...props }, ref) {
   const [focused, setFocused] = useState(false);
@@ -79,7 +79,7 @@ export const TextField = forwardRef<TextInputInstance, TextInputProps>(function 
   );
 });
 
-/* ---------- main button: violet pill, Big Shoulders caps, 52 high ---------- */
+/* ---------- main button (.btn-main, one button system): violet, radius 12, 48 high, Big Shoulders 20 caps ---------- */
 
 export function MainButton({
   label,
@@ -154,15 +154,17 @@ const styles = themed(() => StyleSheet.create({
     color: Color.white,
   },
   label: {
-    ...Type.mono,
-    letterSpacing: 1,
+    fontFamily: Font.semibold,
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 1.4,
     color: Color.meta,
     marginTop: 20,
     marginBottom: Space.base,
   },
   input: {
     height: 50,
-    borderRadius: Radius.input,
+    borderRadius: 8,
     backgroundColor: Color.surface,
     borderWidth: 1.5,
     borderColor: 'transparent',
@@ -175,8 +177,9 @@ const styles = themed(() => StyleSheet.create({
     borderColor: Color.violet,
   },
   mainButton: {
-    height: 52,
-    borderRadius: Radius.pill,
+    height: 48,
+    borderRadius: 12,
+    paddingHorizontal: 12,
     backgroundColor: Color.violet,
     alignItems: 'center',
     justifyContent: 'center',
@@ -189,7 +192,11 @@ const styles = themed(() => StyleSheet.create({
     backgroundColor: Color.control,
   },
   mainButtonText: {
-    ...Type.mainButton,
+    fontFamily: Font.display,
+    fontSize: 20,
+    lineHeight: 25,
+    paddingTop: 2,
+    letterSpacing: 0.6,
     color: Color.black,
   },
   mainButtonTextPressed: {

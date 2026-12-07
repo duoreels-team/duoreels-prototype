@@ -15,7 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Cover34, IconButton, Section, Tag } from '@/components/brand/bits';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
-import { Icon } from '@/components/brand/icons';
+import { Icon, type IconName } from '@/components/brand/icons';
+import { InviteClientsSheet } from '@/components/editor/ed-market';
 import { EdMoreSheet } from '@/components/editor/ed-sheets';
 import { usePullRefresh } from '@/components/brand/pull-refresh';
 import { Color, Font, Space } from '@/constants/brand';
@@ -27,6 +28,12 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects, useSideProjects } from '@/providers/projects-provider';
+
+const ED_FIRST_STEPS: [IconName, string, string, 'share' | 'page' | 'market'][] = [
+  ['link', 'Share your page', 'Creators who open it can invite you', 'share'],
+  ['user', 'Finish your page', 'Photo, packages and 3 reels', 'page'],
+  ['bag', 'Get found in Marketplace', 'Open for work is on', 'market'],
+];
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 const slideIn = (i: number) =>
@@ -142,6 +149,7 @@ export function EdList({ items, style }: { items: EdP[]; style?: StyleProp<ViewS
 export function EditorHome() {
   const insets = useSafeAreaInsets();
   const { list, me, invites, projects, reload } = useEdProjects();
+  const { openSheet } = useOverlay();
   const glass = useSharedValue(0);
   const refresh = usePullRefresh(() => Promise.all([reload(), invites.reload()]), insets.top + MAST);
 
@@ -198,14 +206,35 @@ export function EditorHome() {
             </Animated.View>
           )}
 
-          <Section title={`In progress · ${a1.length + a2.length}`} action="See all ›" onAction={() => router.push('/ed-all')} style={{ marginTop: 24 }} />
-
-          {a1.length > 0 && <EdList items={a1} />}
-          {a2.length > 0 && <EdList items={a2} style={{ marginTop: a1.length ? 12 : 0 }} />}
-          {a1.length + a2.length === 0 && (
-            <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>
-              {list.length === 0 ? 'No projects yet · when a creator invites you, it shows up here.' : 'Nothing needs you now.'}
-            </Text>
+          {/* New account (week 12): no projects yet. Three plain steps instead of empty sections. */}
+          {list.length === 0 ? (
+            <>
+              <Section title="Get your first project" style={{ marginTop: 24 }} />
+              <View style={styles.list}>
+                {ED_FIRST_STEPS.map(([icon, title, sub, go], i) => (
+                  <Pressable
+                    key={title}
+                    accessibilityRole="button"
+                    onPress={() => (go === 'share' ? openSheet(<InviteClientsSheet />) : go === 'page' ? router.push('/ed-page') : router.navigate('/market'))}
+                    style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
+                    <Icon name={icon} size={22} color={Color.white} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.wrowTitle}>{title}</Text>
+                      <Text style={styles.meta}>{sub}</Text>
+                    </View>
+                    <Icon name="chev" size={18} />
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={[styles.meta, { marginTop: 14, marginHorizontal: 2 }]}>When a creator invites you, the project shows up here.</Text>
+            </>
+          ) : (
+            <>
+              <Section title={`In progress · ${a1.length + a2.length}`} action="See all ›" onAction={() => router.push('/ed-all')} style={{ marginTop: 24 }} />
+              {a1.length > 0 && <EdList items={a1} />}
+              {a2.length > 0 && <EdList items={a2} style={{ marginTop: a1.length ? 12 : 0 }} />}
+              {a1.length + a2.length === 0 && <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>Nothing needs you now.</Text>}
+            </>
           )}
 
           {done.length > 0 && (

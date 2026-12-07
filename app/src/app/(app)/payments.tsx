@@ -27,6 +27,8 @@ export default function PaymentsScreen() {
   const insets = useSafeAreaInsets();
   const { projects } = useProjects();
   const m = moneySummary(projects);
+  // New account: nothing paid or waiting yet (prototype S.fresh payments).
+  const fresh = m.list.length === 0 && m.waitingCount === 0;
   const split = projects.find((p) => p.price && !p.is_sample)?.upfront_percent ?? 50;
   const editorView = useViewRole().role === 'editor';
   const ed = useEd();
@@ -58,15 +60,17 @@ export default function PaymentsScreen() {
           <Text style={styles.meta}>This month</Text>
           <Text style={styles.big}>{usd(m.paidThisMonth)}</Text>
           <Text style={styles.meta}>
-            {editorView
+            {fresh
+              ? 'Nothing yet'
+              : editorView
               ? `${usd(m.waitingAmount)} on its way · ${m.waitingCount} project${m.waitingCount === 1 ? '' : 's'} waiting on approval`
               : `${usd(m.waitingAmount)} waiting on your approval · ${m.waitingCount} project${m.waitingCount === 1 ? '' : 's'}`}
           </Text>
         </View>
 
-        <Text style={styles.sec}>HISTORY</Text>
-        <View style={styles.card}>
-          {m.list.length === 0 && <Text style={[styles.meta, { padding: 14 }]}>No payments yet · money you pay or earn shows up here</Text>}
+        {fresh && <Text style={styles.empty}>No payments yet · money you {editorView ? 'earn' : 'pay'} shows up here</Text>}
+        {!fresh && <Text style={styles.sec}>HISTORY</Text>}
+        {!fresh && <View style={styles.card}>
           {m.list.map((x, i) => (
             <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/payment/[id]', params: { id: x.id } })} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
               <Avatar k={editorView ? creatorKey(x.project) : x.editorKey} size={32} />
@@ -82,7 +86,7 @@ export default function PaymentsScreen() {
               <Icon name="chev" size={16} />
             </Pressable>
           ))}
-        </View>
+        </View>}
 
         {editorView ? (
           <>
@@ -123,6 +127,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 12, backgroundColor: Color.surface, overflow: 'hidden' },
   big: { fontFamily: Font.display, fontSize: 44, lineHeight: 48, paddingTop: 4, color: Color.white, marginVertical: 2 },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
+  empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30, paddingHorizontal: 10 },
   mono: { fontFamily: Font.mono, fontSize: 14, lineHeight: 20, color: Color.white },
   sec: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta, marginTop: 22, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },

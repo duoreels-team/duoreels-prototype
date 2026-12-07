@@ -116,7 +116,10 @@ export const TIER_STOPS: Record<PlanTier, [string, number][]> = {
   vip: [['#E9DFFF', 0], ['#A98BFF', 0.5], ['#7650F0', 1]],
   svip: [['#F6D9FF', 0], ['#9B7BFF', 0.33], ['#3D8BFF', 0.66], ['#8FF0FF', 1]],
 };
+/** Dark detail inside the clapper icon (stripes, hinge line). */
 export const TIER_INK: Record<PlanTier, string> = { vip: '#2A1A5E', svip: '#0E1630' };
+/** Text + mini clapper on the slanted pill (prototype .vpill / .vpill.s colour). */
+export const PILL_INK: Record<PlanTier, string> = { vip: '#1E1240', svip: '#0E1630' };
 
 function clapXml(tier: PlanTier, id: string, sparkle = false) {
   const stops = TIER_STOPS[tier].map(([c, o]) => `<stop offset="${o}" stop-color="${c}"/>`).join('');

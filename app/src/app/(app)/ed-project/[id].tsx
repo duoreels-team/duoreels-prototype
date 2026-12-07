@@ -14,15 +14,15 @@ import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import Animated, { FadeIn, FadeOut, interpolateColor, LayoutAnimationConfig, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, Chip, IconButton, Tag } from '@/components/brand/bits';
+import { Avatar, BigButton, Chip, IconButton } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { DButton, DecisionBar } from '@/components/review/bars';
 import { FocusRow, PinChooser } from '@/components/review/note-sheets';
-import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
+import { VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
-import { useCreatorName } from '@/components/editor/ed-sheets';
+import { EdMoreSheet, useCreatorName } from '@/components/editor/ed-sheets';
 import { creatorKey } from '@/lib/people';
 import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
 import { WebSheet } from '@/components/editor/web-sheet';
@@ -35,7 +35,7 @@ import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
 import { usd } from '@/lib/me';
 import { SMALLER_VIDEO } from '@/lib/project-files';
-import { editorName, finishedLabel, weekday, type Project } from '@/lib/projects';
+import { dotDate, editorName, weekday, type Project } from '@/lib/projects';
 import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, setNoteDone, updateNotes, useReviewData, versionNumber, useWatchReview } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
@@ -188,13 +188,13 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
   );
 }
 
-/** One of the creator's notes in the editor's list. Ticked: text struck through and dimmed. */
+/** One of the creator's notes in the editor's list. Ticked: dimmed to 35% (prototype .nrow.n2.done). */
 function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note; nv: number; v: number; me: string; ck: string; ed: string; focused: boolean; onTick: () => void; onSeek?: (n: Note) => void }) {
   const dim = useSharedValue(n.done ? 1 : 0);
   useEffect(() => {
     dim.set(withTiming(n.done ? 1 : 0, { duration: 220 }));
   }, [n.done, dim]);
-  const fade = useAnimatedStyle(() => ({ opacity: 1 - dim.get() * 0.6 }));
+  const fade = useAnimatedStyle(() => ({ opacity: 1 - dim.get() * 0.65 }));
   return (
     <Animated.View layout={LinearTransition.duration(300)} entering={FadeIn.duration(220)} exiting={FadeOut.duration(180)}>
       <FocusRow on={focused}>
@@ -207,7 +207,7 @@ function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note;
                 <Text style={styles.ntime}>{fmt(n.time_seconds)}</Text>
                 {nv < v && !n.done && <Text style={styles.nfrom}>FROM V{nv} · OPEN</Text>}
               </View>
-              {n.body ? <Text style={[styles.ntxt, n.done && styles.struck]}>{n.body}</Text> : null}
+              {n.body ? <Text style={styles.ntxt}>{n.body}</Text> : null}
               {n.reply_text && (
                 <View style={styles.nrep}>
                   <Avatar k={n.reply_by_key ?? ed} size={18} />
@@ -223,9 +223,9 @@ function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note;
   );
 }
 
-/** Empty circle → filled accent circle with a white check, with a small pop. And back. */
+/** Empty circle → filled #3A3A40 circle with a white check (.nrow.n2 .circ.on), with a small pop. And back. */
 function TickCircle({ on, onPress }: { on: boolean; onPress: () => void }) {
-  const accent = Color.violet;
+  const accent = '#3A3A40';
   const clear = `${accent}00`;
   const ring = Color.meta;
   const t = useSharedValue(on ? 1 : 0);
@@ -392,14 +392,17 @@ function UploadOverlay({ project, file, me, changes, onCancel, onSent }: { proje
           </Text>
           <View style={styles.wcHead}>
             <Text style={[styles.lbl, { marginTop: 0, marginBottom: 0 }]}>WHAT CHANGED</Text>
-            <Tag label="Draft" tone="violet" height={22} />
+            <Chip height={26}>
+              <Icon name="spark" size={12} color={Color.violet} />
+              <Text style={styles.draftText}>Draft</Text>
+            </Chip>
           </View>
           {text === null ? (
             <Text style={[styles.wc, { color: Color.meta }]}>Writing from your ticked notes…</Text>
           ) : (
             <TextInput value={text} onChangeText={setText} multiline placeholder={`Tell ${me} what changed`} placeholderTextColor={Color.meta} selectionColor={Color.violet} keyboardAppearance="dark" style={styles.wc} />
           )}
-          <BigButton label={`Send to ${me}`} tone="white" disabled={!path} loading={sending} onPress={send} />
+          <BigButton label={`Send to ${me}`} disabled={!path} loading={sending} onPress={send} />
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -589,34 +592,6 @@ export default function EditorProject() {
     }} />);
   }
 
-  function detailsSheet() {
-    openSheet(
-      <View>
-        <Text style={styles.t20}>Project details</Text>
-        <PathRow project={p!} />
-        <View style={{ gap: 10, marginTop: 14 }}>
-          {(
-            [
-              ['compare', 'Versions', v ? `v${v} current${v > 1 ? ` · v${v - 1}` : ''}${v > 2 ? ' · v1' : ''}` : 'No version yet', () => openSheet(<VersionsSheet projectId={id} />)],
-              ['footage', 'Footage', 'Watch, add or save the clips', footageSheet],
-              ['list', 'Brief and references', p!.brief ? 'Brief written · tap to read' : 'No brief yet', briefSheet],
-              ['money', 'Money', m.free ? 'Free project · nothing to pay' : `${usd(m.now)} earned · ${usd(m.onApproval)} on approval`, null],
-            ] as [IconName, string, string, (() => void) | null][]
-          ).map(([i, title, sub, onPress]) => (
-            <Pressable key={title} accessibilityRole="button" disabled={!onPress} onPress={() => onPress && (closeSheet(), setTimeout(onPress, 380))} style={({ pressed }) => [styles.card, styles.row, pressed && { opacity: 0.8 }]}>
-              <Icon name={i} size={22} />
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>{title}</Text>
-                <Text style={styles.meta}>{sub}</Text>
-              </View>
-              {onPress && <Icon name="chev" size={18} />}
-            </Pressable>
-          ))}
-        </View>
-      </View>,
-    );
-  }
-
   async function demoApprove() {
     const res = await approve(p!);
     if (res.error) {
@@ -675,13 +650,13 @@ export default function EditorProject() {
           <View style={styles.ttSub}>
             <Avatar k={ck} size={14} />
             <Text style={styles.ttSubText} numberOfLines={1}>
-              {p.status === 'done' ? `${finishedLabel(p)} · v${v} is final` : waiting ? `Waiting on ${me} · v${v} sent` : `Your turn · v${v + 1} due ${weekday(p.due_date)} 6 pm`}
+              {p.status === 'done' ? `Done · v${v} is final` : waiting ? `v${v} sent · ${me} is reviewing` : `v${v + 1} · due ${dotDate(p.due_date)}`}
             </Text>
           </View>
         </View>
         <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p} />)} />
         <IconButton name="dl" size={22} label="Download footage" onPress={saveFootage} />
-        <IconButton name="more" label="Project details" onPress={detailsSheet} />
+        <IconButton name="more" label="Project details" onPress={() => openSheet(<EdMoreSheet id={id} />)} />
       </View>
 
       <View style={styles.player}>
@@ -701,9 +676,11 @@ export default function EditorProject() {
         </Text>
         <View style={styles.flex} />
         <IconButton name={clock.playing ? 'pause' : 'play'} label="Play" onPress={() => setClock((c) => ({ ...c, playing: !c.playing }))} />
-        <View style={styles.vchip}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Versions" disabled={!v} onPress={() => openSheet(<VersionsSheet projectId={id} />)} style={({ pressed }) => [styles.vchip, pressed && { opacity: 0.7 }]}>
           <Text style={styles.lab}>v{Math.max(v, 1)}</Text>
-        </View>
+          {v > 0 && <Icon name="down" size={14} />}
+        </Pressable>
+        {v > 1 && <IconButton name="compare" size={20} label="Compare" onPress={() => openSheet(<VersionsSheet projectId={id} />)} />}
       </View>
 
       <Strip
@@ -733,11 +710,9 @@ export default function EditorProject() {
         ))}
         <Pressable accessibilityRole="button" onPress={() => openNotes()} style={styles.notesbtn}>
           <Text style={styles.notesText}>NOTES</Text>
-          {open.length > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{open.length}</Text>
-            </View>
-          )}
+          <View style={[styles.badge, open.length === 0 && styles.badgeZero]}>
+            <Text style={[styles.badgeText, open.length === 0 && styles.badgeZeroText]}>{open.length}</Text>
+          </View>
         </Pressable>
       </View>
 
@@ -784,14 +759,16 @@ const styles = themed(() => StyleSheet.create({
   pbtn: { position: 'absolute', left: '50%', top: '50%', width: 56, height: 56, marginLeft: -28, marginTop: -28, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   timerow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 6, paddingLeft: 16, paddingRight: 12 },
   time: { width: 96, fontFamily: Font.mono, fontSize: 13, lineHeight: 18, color: Color.white },
-  vchip: { height: 30, paddingHorizontal: 10, borderRadius: 8, backgroundColor: Color.control, justifyContent: 'center' },
+  vchip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 8, backgroundColor: Color.control },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, paddingLeft: 10, paddingRight: 16 },
   tl: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: 6, borderRadius: 10 },
   tlText: { fontFamily: Font.medium, fontSize: 14, lineHeight: 18, color: '#DDDDDD' },
-  notesbtn: { flexShrink: 0, marginLeft: 4, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notesbtn: { flexShrink: 0, marginLeft: 4, height: 44, minWidth: 96, paddingHorizontal: 16, borderRadius: 12, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   notesText: { fontFamily: Font.display, fontSize: 18, lineHeight: 23, paddingTop: 2, letterSpacing: 0.54, color: Color.white },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: Color.violet, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: Font.bold, fontSize: 14, lineHeight: 18, color: Color.black },
+  badgeZero: { backgroundColor: '#3A3A42' },
+  badgeZeroText: { color: Color.text2 },
   t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 24, color: Color.white, marginTop: 2, marginBottom: 4 },
   t15: { fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.white },
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
@@ -812,7 +789,6 @@ const styles = themed(() => StyleSheet.create({
   nrep: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: '#3A3A42' },
   nrepText: { flex: 1, fontFamily: Font.regular, fontSize: 15, lineHeight: 20, color: Color.text2 },
   circ: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: Color.meta, alignItems: 'center', justifyContent: 'center' },
-  struck: { textDecorationLine: 'line-through' },
   ndone: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
   ndoneText: { fontFamily: Font.medium, fontSize: 15, lineHeight: 20, color: Color.text2 },
   empty: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta, textAlign: 'center', paddingVertical: 30 },
@@ -823,9 +799,9 @@ const styles = themed(() => StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   ocard: { width: 310, padding: 24, borderRadius: 16, gap: 12, backgroundColor: 'rgba(28,28,30,0.96)' },
-  upnum: { fontFamily: Font.display, fontSize: 56, lineHeight: 60, paddingTop: 4, textAlign: 'center', color: Color.white },
+  draftText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.violet },
+  upnum: { fontFamily: Font.display, fontSize: 44, lineHeight: 48, paddingTop: 4, textAlign: 'center', color: Color.white },
   wcHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
-  draft: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: '#3A3A42' },
   wc: { minHeight: 64, padding: 12, borderRadius: 8, backgroundColor: Color.surface, fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.white, textAlignVertical: 'top' },
   area: { minHeight: 80, padding: 14, borderRadius: 12, backgroundColor: Color.control, fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.white, textAlignVertical: 'top' },
 }));

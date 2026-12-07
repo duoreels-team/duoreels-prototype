@@ -77,5 +77,5 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
   card: { backgroundColor: Color.surface, borderRadius: 12, padding: 16, marginTop: 14 },
-  lock: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 10 },
+  lock: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 10, borderRadius: 12, backgroundColor: Color.surface },
 });

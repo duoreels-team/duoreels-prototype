@@ -3,6 +3,7 @@
  * search that really filters, filter sheet with chips + badge, editor cards.
  * NEW: "Saved · N" entry and a "No editors match" empty state.
  */
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
@@ -16,10 +17,11 @@ import { SearchBar } from '@/components/brand/search-bar';
 import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/components/brand/icons';
 import { StripeHeader } from '@/components/brand/stripe-header';
+import { LinkBox } from '@/components/editor/ed-bits';
 import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
-import { WEB_BASE } from '@/lib/links';
+import { shortLink, WEB_BASE } from '@/lib/links';
 import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -44,7 +46,30 @@ function MarketplaceScreen() {
   const insets = useSafeAreaInsets();
   const market = useMarket();
   const { profile } = useAuth();
-  const { openSheet, closeSheet } = useOverlay();
+  const { openSheet, closeSheet, toast } = useOverlay();
+
+  // Prototype mkInviteOwn: a sheet with the link, a copy button and Share link.
+  function inviteOwn() {
+    async function copy() {
+      await Clipboard.setStringAsync(WEB_BASE);
+      toast('Link copied');
+    }
+    openSheet(
+      <View>
+        <Text style={[styles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your own editor</Text>
+        <Text style={[styles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Already work with someone? Send them a link. They join free and see only your projects.</Text>
+        <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+        <BigButton
+          label="Share link"
+          onPress={() => {
+            closeSheet();
+            Share.share({ message: `Edit with me on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+          }}
+          style={{ marginTop: 14 }}
+        />
+      </View>,
+    );
+  }
   // Reel width: 3 across inside the card with the 4th peeking (card padding 12, gap 6).
   const { width: screenW } = useWindowDimensions();
   const reelW = Math.floor((screenW - 2 * Space.screenEdge - 24 - 12) / 3.25);
@@ -178,8 +203,8 @@ function MarketplaceScreen() {
               ))}
               <Pressable
                 accessibilityRole="button"
-                onPress={() => Share.share({ message: `Edit with me on Duoreels: ${WEB_BASE}` }).catch(() => undefined)}
-                style={({ pressed }) => [styles.savedRow, { height: 64, marginTop: 0 }, pressed && { opacity: 0.8 }]}>
+                onPress={inviteOwn}
+                style={({ pressed }) => [styles.savedRow, { height: 64, marginTop: 0, gap: 12 }, pressed && { opacity: 0.8 }]}>
                 <Icon name="people" size={22} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.lab}>Have your own editor?</Text>
@@ -207,6 +232,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   price: { fontFamily: Font.display, fontSize: 26, lineHeight: 30, paddingTop: 2, color: Color.white },
   reels: { marginTop: 12, marginHorizontal: -12 },
+  t20: { fontFamily: Font.bold, fontSize: 20, lineHeight: 26, color: Color.white },
   lab: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white },
   meta: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Color.meta },
   empty: { alignItems: 'center', paddingVertical: 40, gap: 6 },

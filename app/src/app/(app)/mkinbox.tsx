@@ -63,7 +63,7 @@ export default function MarketInboxScreen() {
         {editorView ? (
           <SecButton label="Edit my page" icon="pen" onPress={() => router.push('/ed-page')} style={{ marginTop: 16 }} />
         ) : (
-          <BigButton label="Find an editor" tone="control" onPress={() => router.navigate('/market')} style={{ marginTop: 16 }} />
+          <BigButton label="Find an editor" icon="bag" tone="control" onPress={() => router.navigate('/market')} style={{ marginTop: 16 }} />
         )}
       </ScrollView>
     </View>

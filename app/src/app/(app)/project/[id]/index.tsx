@@ -534,10 +534,7 @@ export default function ReviewScreen() {
         <DButton label="Post" onPress={() => router.push(`/project/${id}/post`)} />
       </DecisionBar>
     );
-  else if (!can && !hideBar)
-    decide = (
-      <DecisionBar who={edKey} title={`Waiting on ${ed} · v${v + 1}`} sub={`Due ${dotDate(project.due_date)}`} onHide={() => setHideBar(true)} />
-    );
+  // Prototype drawBottom: no bar while you wait (the subtitle already says "Waiting on …").
   else if (hideBar || !can) decide = null;
   else if (n)
     decide = (

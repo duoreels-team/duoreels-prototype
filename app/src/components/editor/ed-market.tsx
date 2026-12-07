@@ -54,6 +54,30 @@ const VIEWERS: [k: string, name: string, detail: string, when: string][] = [
 
 const SPARK_H = 64 - 6; // .edhero.big .spark7: 64 high, 6 padding at the bottom
 
+/** "Invite your clients" (prototype edInviteClients): link, copy, Share link. Also opened from the editor's first steps on Home. */
+export function InviteClientsSheet() {
+  const { closeSheet, toast } = useOverlay();
+  async function copy() {
+    await Clipboard.setStringAsync(WEB_BASE);
+    toast('Link copied');
+  }
+  return (
+    <View>
+      <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your clients</Text>
+      <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Creators who join from your link work with you on Duoreels with no fee, ever.</Text>
+      <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+      <BigButton
+        label="Share link"
+        onPress={() => {
+          closeSheet();
+          Share.share({ message: `Let's work on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+        }}
+        style={{ marginTop: 14 }}
+      />
+    </View>
+  );
+}
+
 export function EdMarket() {
   const insets = useSafeAreaInsets();
   const glass = useSharedValue(0);
@@ -142,25 +166,7 @@ export function EdMarket() {
   }
 
   function inviteClients() {
-    async function copy() {
-      await Clipboard.setStringAsync(WEB_BASE);
-      toast('Link copied');
-    }
-    openSheet(
-      <View>
-        <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your clients</Text>
-        <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Creators who join from your link work with you on Duoreels with no fee, ever.</Text>
-        <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
-        <BigButton
-          label="Share link"
-          onPress={() => {
-            closeSheet();
-            Share.share({ message: `Let's work on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
-          }}
-          style={{ marginTop: 14 }}
-        />
-      </View>,
-    );
+    openSheet(<InviteClientsSheet />);
   }
 
   const kpis: [string, string, () => void][] = [
@@ -251,7 +257,7 @@ export function EdMarket() {
             <Pressable accessibilityRole="button" accessibilityLabel="Plan" onPress={() => plans(ed.plan === 'svip' ? 'svip' : 'vip')} style={({ pressed }) => [styles.vipcard, pressed && { opacity: 0.85 }]}>
               <VipGradient />
               <View style={styles.vh}>
-                <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={32} />
+                <VipIcon tier={ed.plan === 'svip' ? 'svip' : 'vip'} size={30} />
                 <Text style={styles.vhTitle}>EDITOR {ed.plan.toUpperCase()}</Text>
                 <View style={styles.mlink}>
                   <Text style={styles.mlinkText}>Plan</Text>
@@ -264,7 +270,7 @@ export function EdMarket() {
             <View style={styles.vipcard}>
               <VipGradient />
               <View style={styles.vh}>
-                <VipIcon tier="vip" size={32} />
+                <VipIcon tier="vip" size={30} />
                 <Text style={styles.vhTitle}>EDITOR VIP</Text>
                 <Text style={edStyles.meta}>from $29 / mo</Text>
               </View>

@@ -116,7 +116,7 @@ export default function MessagesScreen() {
               ) : loading ? (
                 <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
               ) : (
-                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Creators who message you show up here.'}</Text>
+                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet · creators who invite you show up here'}</Text>
               )
             ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />
@@ -127,7 +127,7 @@ export default function MessagesScreen() {
                 </Animated.View>
               ))
             ) : (
-              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Message an editor from Marketplace.'}</Text>
+              <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet · message an editor from Marketplace'}</Text>
             )}
           </View>
 

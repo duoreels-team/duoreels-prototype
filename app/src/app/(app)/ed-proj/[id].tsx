@@ -107,6 +107,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   flex: { flex: 1, minWidth: 0 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 16 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 16, borderRadius: 12, backgroundColor: Color.surface },
   edbar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#141414' },
 });

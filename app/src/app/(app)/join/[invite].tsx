@@ -219,7 +219,7 @@ export default function JoinScreen() {
             }
           />}
           <Pressable accessibilityRole="button" onPress={decline} style={({ pressed }) => [{ paddingVertical: 14, marginTop: 6, alignItems: 'center' }, pressed && { opacity: 0.6 }]}>
-            <Text style={{ fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.text2 }}>Decline</Text>
+            <Text style={{ fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.text2 }}>Decline</Text>
           </Pressable>
         </View>
       </ScrollView>

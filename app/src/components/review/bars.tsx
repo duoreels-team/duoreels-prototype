@@ -108,8 +108,8 @@ export function VoiceBar({ editorName, seconds, levels, onDone }: { editorName: 
       <View style={styles.wave}>
         <LiveWave levels={levels} bars={14} height={20} />
       </View>
-      <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.card, pressed && { backgroundColor: Color.white }]}>
-        {({ pressed }) => <Text style={[styles.cardText, pressed && { color: Color.black }]}>DONE</Text>}
+      <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.97 }] }]}>
+        <Text style={styles.cardText}>DONE</Text>
       </Pressable>
     </Animated.View>
   );
@@ -314,18 +314,18 @@ const styles = themed(() => StyleSheet.create({
     borderRadius: 2,
     backgroundColor: Color.white,
   },
+  // Voice "Done" (prototype: .btn-sec on rgba(0,0,0,.35), so 48 high, radius 12, Big Shoulders 20). Filled, no outline.
   card: {
-    height: 34,
+    height: 48,
     paddingHorizontal: 14,
     borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: Color.white,
+    backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'center',
   },
   cardText: {
     fontFamily: Font.display,
-    fontSize: 16,
-    lineHeight: 20,
+    fontSize: 20,
+    lineHeight: 25,
     paddingTop: 2,
     letterSpacing: 0.5,
     color: Color.white,
@@ -360,7 +360,8 @@ const styles = themed(() => StyleSheet.create({
     flexShrink: 0,
     marginLeft: 4,
     height: 44,
-    paddingHorizontal: 14,
+    minWidth: 96,
+    paddingHorizontal: 16,
     borderRadius: 12,
     backgroundColor: Color.control,
     flexDirection: 'row',

@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
-import { Color, Font, Radius, Space, Type, themed } from '@/constants/brand';
+import { Color, Font, Space, Type, themed } from '@/constants/brand';
 import { useAuth } from '@/providers/auth-provider';
 
 const CODE_LENGTH = 6;
@@ -198,9 +198,9 @@ const styles = themed(() => StyleSheet.create({
   },
   codeBox: {
     flex: 1,
-    maxWidth: 52,
+    maxWidth: 48,
     height: 58,
-    borderRadius: Radius.input,
+    borderRadius: 8,
     backgroundColor: Color.surface,
     borderWidth: 1.5,
     borderColor: Color.control,

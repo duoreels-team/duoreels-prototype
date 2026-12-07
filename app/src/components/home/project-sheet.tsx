@@ -162,8 +162,8 @@ export function DeleteProjectsSheet({ names, onKeep, onDelete }: { names: string
         <Pressable accessibilityRole="button" onPress={onKeep} style={({ pressed }) => [styles.btnSec, pressed && styles.btnSecPressed]}>
           <Text style={styles.btnSecText}>{n === 1 ? 'KEEP IT' : 'KEEP THEM'}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={onDelete} style={({ pressed }) => [styles.btnSec, { backgroundColor: Color.white }, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <Text style={[styles.btnSecText, { color: Color.black }]}>DELETE</Text>
+        <Pressable accessibilityRole="button" onPress={onDelete} style={({ pressed }) => [styles.btnSec, pressed && styles.btnSecPressed]}>
+          <Text style={styles.btnSecText}>DELETE</Text>
         </Pressable>
       </View>
     </View>

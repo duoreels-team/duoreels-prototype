@@ -137,7 +137,7 @@ export default function AllProjectsScreen() {
         title=""
         right={
           <Pressable accessibilityRole="button" onPress={() => setSel((x) => (x ? null : []))} hitSlop={8} style={{ paddingHorizontal: 8, minHeight: 44, justifyContent: 'center' }}>
-            <Text style={styles.lab}>{sel ? 'Cancel' : 'Select'}</Text>
+            <Text style={[styles.lab, { fontSize: 16 }]}>{sel ? 'Cancel' : 'Select'}</Text>
           </Pressable>
         }
       />
@@ -235,8 +235,9 @@ const styles = themed(() => StyleSheet.create({
   selc: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Color.white, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   selcOn: { backgroundColor: Color.violet, borderColor: Color.violet },
   selbar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 14, paddingHorizontal: 16, backgroundColor: 'rgba(10,10,12,0.94)', borderTopWidth: 1, borderTopColor: '#222' },
-  delBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 52, paddingHorizontal: 22, borderRadius: 26, backgroundColor: Color.violet },
-  delText: { fontFamily: Font.display, fontSize: 21, lineHeight: 26, paddingTop: 2, letterSpacing: 0.4, color: Color.black },
+  // .btn-sec.sm / .dbtn size (one button system, inline in bars): 44 high, radius 12, Big Shoulders 18.
+  delBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, minWidth: 96, paddingHorizontal: 16, borderRadius: 12, backgroundColor: Color.violet },
+  delText: { fontFamily: Font.display, fontSize: 18, lineHeight: 23, paddingTop: 2, letterSpacing: 0.54, color: Color.black },
   dur: { position: 'absolute', left: 6, bottom: 6, height: 20, paddingHorizontal: 5, borderRadius: 5, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center' },
   durText: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.white },
   gtitle: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, color: Color.white, marginTop: 6 },

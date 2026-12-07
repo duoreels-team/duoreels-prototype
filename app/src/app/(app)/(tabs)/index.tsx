@@ -99,7 +99,7 @@ function HomeScreen() {
                       accessibilityRole="button"
                       onPress={() => (go === 'market' ? router.navigate('/market') : router.push('/new-project'))}
                       style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
-                      <Icon name={icon} size={20} color={Color.white} />
+                      <Icon name={icon} size={22} color={Color.white} />
                       <View style={styles.flex}>
                         <Text style={styles.wrowTitle}>{title}</Text>
                         <Text style={styles.meta}>{sub}</Text>
@@ -108,6 +108,7 @@ function HomeScreen() {
                     </Pressable>
                   ))}
                 </View>
+                <Text style={[styles.meta, { marginTop: 14, marginHorizontal: 2 }]}>Your projects, versions and notes will show up here.</Text>
               </>
             )}
 

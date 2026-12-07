@@ -171,11 +171,11 @@ export default function PostScreen() {
                 style={styles.tagsInput}
               />
               <View style={styles.chipRow}>
-                <Chip height={30} disabled={busy !== null} onPress={aiWrite} accessibilityLabel="AI write">
+                <Chip height={28} disabled={busy !== null} onPress={aiWrite} accessibilityLabel="AI write">
                   {busy === 'write' ? <ActivityIndicator size="small" color={Color.violet} /> : <Icon name="spark" size={14} color={Color.violet} />}
                   <Text style={styles.chipText}>AI write</Text>
                 </Chip>
-                <Chip height={30} disabled={busy !== null} onPress={translate} accessibilityLabel="Translate">
+                <Chip height={28} disabled={busy !== null} onPress={translate} accessibilityLabel="Translate">
                   {busy === 'translate' && <ActivityIndicator size="small" color={Color.violet} />}
                   <Text style={styles.chipText}>Translate</Text>
                 </Chip>

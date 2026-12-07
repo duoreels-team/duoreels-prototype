@@ -281,7 +281,7 @@ export default function MeScreen() {
                     {editorView ? 'Leo' : profile?.name || 'You'}
                   </Text>
                 </Pressable>
-                <Chip label="Switch account" height={26} fontSize={13} onPress={accountsSheet} style={{ paddingHorizontal: 12 }} />
+                <Chip label="Switch account" height={28} fontSize={13} onPress={accountsSheet} style={{ paddingHorizontal: 12 }} />
               </View>
               <Text style={styles.meta}>
                 {editorView ? 'Editor' : 'Creator'}
@@ -327,8 +327,8 @@ export default function MeScreen() {
           </View>
 
           <View style={[styles.list, { marginTop: 24 }]}>
-            <Row first title={editorView ? 'Payments and earnings' : 'Payments'} sub={`${usd(m.paidTotal)} paid · ${usd(m.waitingAmount)} on approval`} onPress={() => router.push('/payments')} />
-            {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : `${templates} saved`} onPress={() => router.push('/templates')} />}
+            <Row first title={editorView ? 'Payments and earnings' : 'Payments'} sub={m.list.length === 0 && m.waitingCount === 0 ? 'Nothing yet' : `${usd(m.paidTotal)} paid · ${usd(m.waitingAmount)} on approval`} onPress={() => router.push('/payments')} />
+            {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : templates === 0 ? 'None yet' : `${templates} saved`} onPress={() => router.push('/templates')} />}
             <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
             {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}
             {/* Sample projects belong to the demo account only (the server checks too). */}
