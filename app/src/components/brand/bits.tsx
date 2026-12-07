@@ -33,12 +33,35 @@ const SLANT_PER_PT = 9 / 24;
 const CHIP_SLANT = Math.tan((14 * Math.PI) / 180);
 
 /**
- * Segmented tabs: one slanted outline, the options joined with no gap and
- * split by a single slanted line. The selected option is filled violet with
- * black text. 32 pt high. Every tab row in the app uses this.
+ * Segmented tabs (prototype .seg, Dec 2): one slanted outline, the options joined with no gap
+ * and split by a single slanted line. The selected option is filled violet with black text,
+ * and the lines next to it disappear. 32 pt high.
+ * - default: full width, every option the same width (prototype `.seg`)
+ * - fit: as wide as the words (prototype `width:fit-content`, Messages All / Unread)
+ * - notes: the Notes sheet's tabs (prototype `.nseg`: as wide as the words, Geist Medium 15)
  */
-export function Seg<T extends string>({ options, value, onChange, height = 32, style }: { options: readonly (readonly [T, string])[] | readonly T[]; value: T; onChange: (v: T) => void; height?: number; style?: StyleProp<ViewStyle> }) {
-  const list = (options as readonly (T | readonly [T, string])[]).map((o) => (typeof o === 'string' ? ([o, o] as const) : o));
+export function Seg<T extends string>({
+  options,
+  value,
+  onChange,
+  height = 32,
+  fit,
+  notes,
+  style,
+}: {
+  /** [value, label] or [value, label, icon before the label] */
+  options: readonly (readonly [T, string] | readonly [T, string, IconName])[] | readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  height?: number;
+  fit?: boolean;
+  notes?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const list = (options as readonly (T | readonly [T, string] | readonly [T, string, IconName])[]).map((o) =>
+    typeof o === 'string' ? ([o, o, undefined] as const) : ([o[0], o[1], o[2]] as const),
+  );
+  const wide = !fit && !notes;
   const [w, setW] = useState(0);
   const [xs, setXs] = useState<number[]>([]);
   const s = height * CHIP_SLANT;
@@ -48,22 +71,25 @@ export function Seg<T extends string>({ options, value, onChange, height = 32, s
   // left edge (top x, bottom x) of option i; the right edge of i is the left edge of i + 1
   const edge = (i: number): [number, number] => (i <= 0 ? [s, 0] : i >= list.length ? [w, w - s] : [xs[i] + s / 2, xs[i] - s / 2]);
   return (
-    <View style={[styles.seg, { height }, style]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+    <View style={[styles.seg, wide && styles.segWide, { height }, style]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
       {ready && (
         <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {sel >= 0 && (() => {
-            const [lt, lb] = edge(sel);
-            const [rt, rb] = edge(sel + 1);
-            return <Polygon points={`${lt},0 ${rt},0 ${rb},${h} ${lb},${h}`} fill={Color.violet} />;
-          })()}
           <Polygon points={`${s + 0.5},0.5 ${w - 0.5},0.5 ${w - s - 0.5},${h - 0.5} 0.5,${h - 0.5}`} fill="none" stroke="#3A3A42" strokeWidth={1} />
+          {sel >= 0 &&
+            (() => {
+              const [lt, lb] = edge(sel);
+              const [rt, rb] = edge(sel + 1);
+              return <Polygon points={`${lt},0 ${rt},0 ${rb},${h} ${lb},${h}`} fill={Color.violet} />;
+            })()}
           {list.slice(1).map((_, j) => {
+            // the line between option j and j + 1; hidden when either side is selected
+            if (sel === j || sel === j + 1) return null;
             const [t, b] = edge(j + 1);
             return <Line key={j} x1={t} y1={0} x2={b} y2={h} stroke="#3A3A42" strokeWidth={1} />;
           })}
         </Svg>
       )}
-      {list.map(([k, label], i) => (
+      {list.map(([k, label, icon], i) => (
         <Pressable
           key={k}
           accessibilityRole="tab"
@@ -79,10 +105,13 @@ export function Seg<T extends string>({ options, value, onChange, height = 32, s
               return next;
             });
           }}
-          style={({ pressed }) => [styles.segBtn, { height }, pressed && { opacity: 0.8 }]}>
-          <Text style={[styles.segText, { color: value === k ? Color.black : Color.text2 }]} numberOfLines={1}>
-            {label}
-          </Text>
+          style={({ pressed }) => [styles.segBtn, wide && styles.segBtnWide, notes && styles.segBtnNotes, { height }, pressed && { opacity: 0.8 }]}>
+          <View style={styles.segIn}>
+            {icon && <Icon name={icon} size={12} color={value === k ? Color.black : Color.text2} />}
+            <Text style={[styles.segText, notes && styles.segTextNotes, { color: value === k ? Color.black : Color.text2 }]} numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
         </Pressable>
       ))}
     </View>
@@ -448,9 +477,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Centred exactly: line box = font size, no extra font padding (Android), centred by flex.
-  seg: { flexDirection: 'row', alignSelf: 'flex-start' },
-  segBtn: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  // prototype .seg: 4 pt in from each side (where the slanted outline starts), 14 pt inside each option
+  seg: { flexDirection: 'row', alignSelf: 'flex-start', paddingHorizontal: 4 },
+  segWide: { alignSelf: 'stretch' },
+  segBtn: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  segBtnWide: { flex: 1 },
+  segBtnNotes: { paddingHorizontal: 16 },
+  segIn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   segText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18 },
+  segTextNotes: { fontFamily: Font.medium, fontSize: 15, lineHeight: 20 },
   avatarStack: {
     flexDirection: 'row',
   },

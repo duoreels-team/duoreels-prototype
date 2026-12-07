@@ -21,6 +21,7 @@ import { FocusRow, PinChooser } from '@/components/review/note-sheets';
 import { PathRow, VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
+import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
@@ -61,6 +62,7 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
   const p = useProject(projectId);
   const data = useReviewData(projectId);
   const [doneOpen, setDoneOpen] = useState(() => !!focusId && !!data.notes.find((n) => n.id === focusId)?.done);
+  const { openSheet } = useOverlay();
   if (!p) return null;
   const v = p.current_version;
   const ed = p.editor_keys[0] ?? 'L';
@@ -114,6 +116,17 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
     <View>
       <View style={styles.nhead}>
         <Text style={styles.nheadTitle}>{me}’s notes</Text>
+        <SaveNotesButton
+          onPress={() =>
+            openSheet(
+              <SaveNotesSheet
+                title={`${p.name} · v${v}`}
+                projectName={p.name}
+                rows={[...open, ...done].map((n) => ({ note: n, who: me, version: data.versions.find((x) => x.id === n.version_id) ?? null }))}
+              />,
+            )
+          }
+        />
         <Text style={styles.meta}>
           {done.length} of {notes.length} fixed
         </Text>
@@ -693,7 +706,7 @@ const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   rowTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
   nhead: { flexDirection: 'row', alignItems: 'center', marginTop: 2, marginBottom: 4 },
-  nheadTitle: { flex: 1, fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: Color.white },
+  nheadTitle: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: Color.white },
   nrow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: Color.control },
   nwho: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   nwhoName: { fontFamily: Font.semibold, fontSize: 16, lineHeight: 20, color: Color.white },

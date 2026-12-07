@@ -161,7 +161,7 @@ export default function EditorProfile() {
           </View>
         </View>
 
-        <Seg options={[['reels', 'Reels'], ['reviews', `Reviews · ${reviews.length}`]] as const} value={tab} onChange={setTab} />
+        <Seg options={[['reels', 'Reels'], ['reviews', `Reviews · ${reviews.length}`]] as const} value={tab} onChange={setTab} style={{ width: 220, marginTop: 16 }} />
 
         {tab === 'reels' ? (
           <View style={styles.grid}>

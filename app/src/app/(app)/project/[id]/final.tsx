@@ -65,7 +65,7 @@ export default function FinalScreen() {
           )}
         </View>
 
-        <Seg options={[['0', 'Original · 1080p'], ['1', 'AI 4K']] as const} value={String(quality) as '0' | '1'} onChange={(v) => setQuality(Number(v))} />
+        <Seg options={[['0', 'Original · 1080p'], ['1', 'AI 4K', 'spark']] as const} value={String(quality) as '0' | '1'} onChange={(v) => setQuality(Number(v))} style={{ marginTop: 14 }} />
 
         <View style={{ marginTop: 12 }}>
           <BigButton label="Download" onPress={() => cur && setDownloading(true)} />

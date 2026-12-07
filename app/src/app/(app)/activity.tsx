@@ -74,6 +74,7 @@ export default function MessagesScreen() {
           <Text style={styles.ptitle}>MESSAGES</Text>
           <SearchBar value={q} onChange={setQ} placeholder="Search people and projects" />
           <Seg
+            fit
             style={{ marginTop: 12 }}
             options={[['all', 'All'], ['unread', `Unread · ${editorView ? edMine.filter(({ m }) => edUnread(m, ed)).length : mine.filter((c) => c.unread).length}`]] as const}
             value={tab as 'all' | 'unread'}

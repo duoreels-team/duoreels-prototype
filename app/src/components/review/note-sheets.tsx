@@ -15,6 +15,7 @@ import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { AttachedImage, AudioChip, LinkChip } from '@/components/review/attachments';
 import { DrawingOverlay } from '@/components/review/draw-layer';
+import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
 import { Color, Font, themed } from '@/constants/brand';
 import { sendNotes as saveSend, unsendNotes } from '@/lib/flow';
 import { person } from '@/lib/people';
@@ -336,6 +337,19 @@ function NotesBody({
     }
   }
 
+  /** ⤓ Save notes: the notes this tab shows (prototype exportNotes reads the rows on screen). */
+  function saveNotes() {
+    const list = tab === 'send' ? send : [...openA, ...doneA];
+    const who = (n: Note) => (n.by_key === 'M' ? 'You' : person(n.by_key).name);
+    openSheet(
+      <SaveNotesSheet
+        title={`${project.name} · v${v}`}
+        projectName={project.name}
+        rows={list.map((n) => ({ note: n, who: who(n), version: data.versions.find((x) => x.id === n.version_id) ?? null }))}
+      />,
+    );
+  }
+
   async function sendAll() {
     if (!project || !send.length) return;
     const n = send.length;
@@ -378,7 +392,8 @@ function NotesBody({
     <View>
       <View style={styles.nhead}>
         <Text style={styles.nheadTitle}>Notes</Text>
-        <Seg options={[['send', `To send ${send.length}`], ['all', `All ${allSent.length}`]] as const} value={tab} onChange={setTab} />
+        <SaveNotesButton onPress={saveNotes} />
+        <Seg notes options={[['send', `To send ${send.length}`], ['all', `All ${allSent.length}`]] as const} value={tab} onChange={setTab} style={{ alignSelf: 'center' }} />
       </View>
 
       {tab === 'send' ? (
@@ -468,7 +483,6 @@ function NotesBody({
 }
 
 function AllRow({ n, picture, v, nv, projectId, openReply, onSeek }: { n: Note; picture: ImageSource | null; v: number; nv: number; projectId: string; openReply: () => void; onSeek?: () => void }) {
-  const { toast } = useOverlay();
   const who = n.by_key === 'M' ? 'You' : person(n.by_key).name;
   return (
     <View style={[styles.nrow, n.done && { opacity: 0.35 }]}>
@@ -687,7 +701,6 @@ const styles = themed(() => StyleSheet.create({
     marginBottom: 4,
   },
   nheadTitle: {
-    flex: 1,
     fontFamily: Font.bold,
     fontSize: 22,
     lineHeight: 28,

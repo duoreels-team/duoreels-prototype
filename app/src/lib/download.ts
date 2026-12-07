@@ -106,6 +106,12 @@ async function putInPhotos(localUri: string) {
   }
 }
 
+/** Save one local picture to Photos (asks for "add photos" access only now, the first time). */
+export async function savePictureToPhotos(localUri: string) {
+  await ensurePermission();
+  await putInPhotos(localUri);
+}
+
 async function removeTemp(uri: string | null) {
   if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
 }
