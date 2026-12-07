@@ -48,8 +48,10 @@ export default function EdBrief() {
   }
 
   const key = p.project.cover_image?.startsWith('sample:') ? p.project.cover_image.slice(7) : '';
-  const brief = p.project.brief?.trim() || BRIEFS[key] || '';
-  const refs = REFS[key] ?? REFS.mr;
+  // Sample briefs and reference pictures belong to the sample projects only.
+  const sample = !!p.project.is_sample;
+  const brief = p.project.brief?.trim() || (sample ? BRIEFS[key] : '') || '';
+  const refs = sample ? (REFS[key] ?? REFS.mr) : [];
   const up = p.project.upfront_percent || 50;
   const terms: [string, string][] = [
     ['Price', `$${p.price}`],
@@ -70,6 +72,7 @@ export default function EdBrief() {
 
         <Text style={styles.lbl}>REFERENCES</Text>
         <View style={styles.grid}>
+          {refs.length === 0 && <Text style={edStyles.meta}>No references yet.</Text>}
           {refs.map((r, i) => (
             <Pressable key={`${r}${i}`} accessibilityRole="button" accessibilityLabel={`Reference ${i + 1}`} onPress={() => openSheet(<RefSheet source={SAMPLE_IMAGES[r]} />)} style={({ pressed }) => [styles.reel, pressed && { opacity: 0.85 }]}>
               <Image source={SAMPLE_IMAGES[r]} style={StyleSheet.absoluteFill} contentFit="cover" />

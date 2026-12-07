@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar, BigButton, IconButton } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { editorFull } from '@/lib/review';
 
 const EDITORS: [string, string, string][] = [
@@ -18,6 +19,12 @@ const EDITORS: [string, string, string][] = [
 export function editorFullName(k: string) {
   return editorFull(k);
 }
+
+/** Everyone but the demo account: the same two people, marked as the samples they are. */
+const SAMPLE_EDITORS: [string, string, string][] = [
+  ['L', 'Leo Park', 'Sample editor · $60'],
+  ['S', 'Sara Kim', 'Sample editor · $75'],
+];
 
 export function PickEditorSheet({
   selected,
@@ -30,11 +37,12 @@ export function PickEditorSheet({
   onShareLink: () => void;
   onMarketplace: () => void;
 }) {
+  const demo = useIsDemo();
   return (
     <View>
       <Text style={styles.t20}>Who edits?</Text>
       <View style={styles.list}>
-        {EDITORS.map(([k, n, m], i) => (
+        {(demo ? EDITORS : SAMPLE_EDITORS).map(([k, n, m], i) => (
           <Row key={k} first={i === 0} onPress={() => onPick(k)} lead={<Avatar k={k} size={34} />} title={n} sub={m} trail={selected === k ? <Icon name="check" size={18} /> : null} />
         ))}
         <Row onPress={onShareLink} icon="link" title="Share a link instead" sub="Anyone you send it to can join" />

@@ -2,7 +2,8 @@
  * Editor view · Edit my page (prototype V['ed-page'], 2edde01): Open for work, photo +
  * name + headline, About (Name / Headline / Reply time), Packages (edit, add, remove with
  * Undo), My reels (first 3 show on your card; show first / remove), Preview my page.
- * Demo state in ed-state; Leo stays a demo editor.
+ * Saved per person in Supabase (ed-state → editor_pages). The demo account shows the sample
+ * editor (Leo); everyone else sees their own name, photo and an empty page to fill in.
  */
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -15,34 +16,56 @@ import { Avatar, BigButton, Section, Toggle } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, Row, SecButton } from '@/components/editor/ed-bits';
-import { ReelTile } from '@/components/market/bits';
+import { reelSource, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { getEd, setEd, useEd, type Package } from '@/lib/ed-state';
-import { SAMPLE_IMAGES } from '@/lib/sample-images';
+import { changeMyPhoto } from '@/lib/my-photo';
+import { pickReel, removeReelCover } from '@/lib/my-reels';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
-
-const DURS = ['0:42', '0:58', '0:31', '1:04', '0:47', '0:36'];
-const reelImg = (i: number) => `rL${i + 1}` as keyof typeof SAMPLE_IMAGES;
 
 type FieldKey = 'Name' | 'Headline' | 'Reply time';
 
 export default function EdPageScreen() {
   const insets = useSafeAreaInsets();
   const ed = useEd();
+  const demo = useIsDemo();
+  const { session, profile, reloadProfile } = useAuth();
   const { openSheet, toast } = useOverlay();
   const { width } = useWindowDimensions();
+  const [adding, setAdding] = useState(false);
   const tileW = (width - 2 * Space.screenEdge - 2 * 8) / 3;
   const P = ed.page;
+  const name = demo ? 'Leo Park' : profile?.name || 'Your name';
+  const failed = (msg: string) => toast(msg, undefined, false);
 
   const about: [FieldKey, string][] = [
-    ['Name', 'Leo Park'],
-    ['Headline', P.Headline],
-    ['Reply time', P['Reply time']],
+    ['Name', name],
+    ['Headline', P.Headline || 'Add a headline'],
+    ['Reply time', P['Reply time'] || 'Add your reply time'],
   ];
 
   function toggleOpen(on: boolean) {
-    setEd({ open: on });
+    setEd({ open: on }, failed);
     toast(on ? 'Open for work · creators can invite you' : 'Paused · you won’t show in search', undefined, false);
+  }
+
+  async function addReel() {
+    if (adding || !session) return;
+    setAdding(true);
+    try {
+      const reel = await pickReel(session.user.id);
+      if (reel) {
+        setEd((s) => ({ reels: [...s.reels, reel].slice(0, 6) }), failed);
+        toast('Reel added from Photos');
+      }
+    } catch (e) {
+      failed((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
   }
 
   return (
@@ -71,22 +94,27 @@ export default function EdPageScreen() {
         </View>
 
         <View style={styles.me}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Change photo" onPress={() => toast('Photo updated')} hitSlop={6} style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
-            <Avatar k="L" size={64} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change photo"
+            onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, failed))}
+            hitSlop={6}
+            style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
+            <Avatar k={demo ? 'L' : 'M'} size={64} />
             <View style={styles.pencil}>
               <Icon name="pen" size={13} strokeWidth={1.9} />
             </View>
           </Pressable>
           <View style={styles.flex}>
-            <Text style={edStyles.t17}>Leo Park</Text>
-            <Text style={edStyles.meta}>{P.Headline}</Text>
+            <Text style={edStyles.t17}>{name}</Text>
+            <Text style={edStyles.meta}>{P.Headline || 'Add a headline · what you edit best'}</Text>
           </View>
         </View>
 
         <Section title="About" />
         <List>
           {about.map(([k, v], i) => (
-            <KvRow key={k} first={i === 0} k={k} v={v} onPress={() => openSheet(<FieldSheet k={k} value={v} />)} />
+            <KvRow key={k} first={i === 0} k={k} v={v} onPress={() => openSheet(<FieldSheet k={k} value={k === 'Name' ? (demo ? name : profile?.name ?? '') : P[k]} demo={demo} />)} />
           ))}
         </List>
 
@@ -102,30 +130,27 @@ export default function EdPageScreen() {
         </List>
 
         <View style={styles.sec}>
-          <Text style={styles.secText}>MY REELS · {ed.reels} OF 6</Text>
+          <Text style={styles.secText}>MY REELS · {ed.reels.length} OF 6</Text>
           <Text style={edStyles.meta}>First 3 show on your card</Text>
         </View>
         <View style={styles.grid}>
-          {Array.from({ length: ed.reels }, (_, i) => (
-            <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Reel ${i + 1}`} onPress={() => openSheet(<ReelSheet i={i} />)} style={({ pressed }) => [{ width: tileW }, pressed && { opacity: 0.8 }]}>
-              <ReelTile img={reelImg(i)} dur={DURS[i]} />
+          {ed.reels.map((r, i) => (
+            <Pressable key={`${r.img}-${i}`} accessibilityRole="button" accessibilityLabel={`Reel ${i + 1}`} onPress={() => openSheet(<ReelSheet i={i} />)} style={({ pressed }) => [{ width: tileW }, pressed && { opacity: 0.8 }]}>
+              <ReelTile img={r.img} dur={r.dur} />
             </Pressable>
           ))}
-          {ed.reels < 6 && (
+          {ed.reels.length < 6 && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                setEd((s) => ({ reels: Math.min(6, s.reels + 1) }));
-                toast('Reel added from Photos');
-              }}
-              style={({ pressed }) => [styles.addreel, { width: tileW }, pressed && { backgroundColor: Color.surface }]}>
+              onPress={addReel}
+              style={({ pressed }) => [styles.addreel, { width: tileW }, (pressed || adding) && { backgroundColor: Color.surface }]}>
               <Icon name="plus" size={22} color={Color.text2} />
-              <Text style={styles.addText}>Add reel</Text>
+              <Text style={styles.addText}>{adding ? 'Adding…' : 'Add reel'}</Text>
             </Pressable>
           )}
         </View>
 
-        <SecButton label="Preview my page" icon="user" onPress={() => router.push('/editor/L')} style={{ marginTop: 22 }} />
+        <SecButton label="Preview my page" icon="user" onPress={() => router.push(demo ? '/editor/L' : '/editor/me')} style={{ marginTop: 22 }} />
       </ScrollView>
     </View>
   );
@@ -145,13 +170,22 @@ function KvRow({ k, v, first, onPress }: { k: string; v: string; first?: boolean
 }
 
 /* prototype edEditField / edFieldSave */
-function FieldSheet({ k, value }: { k: FieldKey; value: string }) {
+function FieldSheet({ k, value, demo }: { k: FieldKey; value: string; demo: boolean }) {
   const { closeSheet, toast } = useOverlay();
+  const { session, reloadProfile } = useAuth();
   const [v, setV] = useState(value);
-  function save() {
+  async function save() {
     const t = v.trim();
-    if (t && k !== 'Name') setEd((s) => ({ page: { ...s.page, [k]: t } }));
     closeSheet();
+    if (k === 'Name') {
+      // Your name is your profile name (the sample editor's stays Leo Park).
+      if (demo || !t || !session) return toast(`${k} updated`);
+      const { error } = await supabase.from('profiles').update({ name: t }).eq('id', session.user.id);
+      if (error) return toast('Couldn’t save your name · try again', undefined, false);
+      await reloadProfile();
+    } else {
+      setEd((s) => ({ page: { ...s.page, [k]: t } }), (m) => toast(m, undefined, false));
+    }
     toast(`${k} updated`);
   }
   return (
@@ -174,7 +208,7 @@ function PackageSheet({ i }: { i: number }) {
 
   function save() {
     const next: Package = [name.trim() || 'Custom', detail.trim(), Number(price.replace(/[^0-9.]/g, '')) || 0];
-    setEd((s) => ({ pk: i >= 0 ? s.pk.map((p, j) => (j === i ? next : p)) : [...s.pk, next] }));
+    setEd((s) => ({ pk: i >= 0 ? s.pk.map((p, j) => (j === i ? next : p)) : [...s.pk, next] }), (m) => toast(m, undefined, false));
     closeSheet();
     toast(i >= 0 ? 'Package updated' : 'Package added');
   }
@@ -218,12 +252,13 @@ function PackageSheet({ i }: { i: number }) {
 /* prototype edReelOpt / edReelFirst / edReelDel */
 function ReelSheet({ i }: { i: number }) {
   const { closeSheet, toast } = useOverlay();
+  const reel = getEd().reels[i];
+  if (!reel) return null;
+  const src = reelSource(reel.img);
   return (
     <View>
       <View style={styles.reelHead}>
-        <View style={styles.thumb}>
-          <Image source={SAMPLE_IMAGES[reelImg(i)]} style={StyleSheet.absoluteFill} contentFit="cover" />
-        </View>
+        <View style={styles.thumb}>{src && <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>
         <Text style={edStyles.t17}>Reel {i + 1}</Text>
       </View>
       <List inSheet>
@@ -233,6 +268,7 @@ function ReelSheet({ i }: { i: number }) {
           title="Show first"
           chevron={false}
           onPress={() => {
+            setEd((s) => ({ reels: [s.reels[i], ...s.reels.filter((_, j) => j !== i)] }), (m) => toast(m, undefined, false));
             closeSheet();
             toast('Moved to first');
           }}
@@ -243,9 +279,21 @@ function ReelSheet({ i }: { i: number }) {
           dim
           chevron={false}
           onPress={() => {
-            setEd((s) => ({ reels: Math.max(1, s.reels - 1) }));
+            let undone = false;
+            setEd((s) => ({ reels: s.reels.filter((_, j) => j !== i) }), (m) => toast(m, undefined, false));
             closeSheet();
-            toast('Reel removed', () => setEd((s) => ({ reels: Math.min(6, s.reels + 1) })));
+            toast('Reel removed', () => {
+              undone = true;
+              setEd((s) => {
+                const reels = [...s.reels];
+                reels.splice(i, 0, reel);
+                return { reels };
+              });
+            });
+            // The cover file goes once Undo has passed.
+            setTimeout(() => {
+              if (!undone) removeReelCover(reel).catch(() => {});
+            }, 8000);
           }}
         />
       </List>

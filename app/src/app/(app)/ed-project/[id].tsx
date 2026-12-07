@@ -26,6 +26,7 @@ import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { saveFileToPhotos, SaveError } from '@/lib/download';
 import { useSaveFailed } from '@/lib/save-feedback';
 import { approve, simUpload, type VersionMedia } from '@/lib/flow';
@@ -332,6 +333,7 @@ export default function EditorProject() {
   const { profile } = useAuth();
   const { refreshProject } = useProjects();
   const { openSheet, closeSheet, toast, banner } = useOverlay();
+  const isDemo = useIsDemo();
   const saveFailed = useSaveFailed();
   const cur = currentVersion(data);
   const { picture, videoUrl } = useMedia(cur);
@@ -550,7 +552,7 @@ export default function EditorProject() {
   else if (waiting)
     decide = (
       <DecisionBar who="M" title={`v${v} sent to ${me}`} sub={`${usd(m.now)} earned · ${me} is reviewing`}>
-        <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />
+        {isDemo && <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />}
       </DecisionBar>
     );
   else

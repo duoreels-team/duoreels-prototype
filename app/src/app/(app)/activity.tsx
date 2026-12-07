@@ -21,6 +21,7 @@ import { ChatRow, FolderRow } from '@/components/messages/rows';
 import { Color, Font, Space } from '@/constants/brand';
 import { openChat, useChats } from '@/lib/chats';
 import { edChat, edFullName, ED_LAST, edUnread, openEdChat } from '@/lib/ed-inbox';
+import { useIsDemo } from '@/lib/account';
 import { ED_ACTIVITY, ED_INBOX, useEd } from '@/lib/ed-state';
 import { person } from '@/lib/people';
 import { useProjects } from '@/providers/projects-provider';
@@ -42,6 +43,9 @@ export default function MessagesScreen() {
   const [q, setQ] = useState('');
   const editorView = useViewRole().role === 'editor';
   const ed = useEd();
+  // The editor view's sample inbox and updates belong to the demo account only.
+  const demo = useIsDemo();
+  const inbox = demo ? ED_INBOX : [];
 
   useEffect(() => {
     reloadActivity();
@@ -53,12 +57,12 @@ export default function MessagesScreen() {
   const needle = q.trim().toLowerCase();
 
   // Editor view: the demo inbox (every chat with the creator stays a row, like the prototype).
-  const edMine = ED_INBOX.map((m, i) => ({ m, i })).filter(({ m }) => !m.mk);
-  const edMk = ED_INBOX.filter((m) => m.mk);
+  const edMine = inbox.map((m, i) => ({ m, i })).filter(({ m }) => !m.mk);
+  const edMk = inbox.filter((m) => m.mk);
   const edList = edMine
     .filter(({ m }) => tab === 'all' || edUnread(m, ed))
     .filter(({ m }) => !needle || `${edFullName(m.by)} ${m.proj ?? ''} ${m.t}`.toLowerCase().includes(needle));
-  const edUpdates = ED_ACTIVITY.filter((a) => a.unread).length;
+  const edUpdates = (demo ? ED_ACTIVITY : []).filter((a) => a.unread).length;
 
   const list = mine
     .filter((c) => tab === 'all' || c.unread)
@@ -85,7 +89,7 @@ export default function MessagesScreen() {
             <FolderRow
               icon="bag"
               title="Marketplace"
-              sub={editorView ? `${edMk.length} creators asked about you` : mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
+              sub={editorView ? (edMk.length ? `${edMk.length} creators asked about you` : 'Creators who ask about you') : mk.length ? `${mk.length} editor${mk.length > 1 ? 's' : ''} you asked about` : 'Chats with editors you haven’t hired'}
               count={editorView ? edMk.filter((m) => edUnread(m, ed)).length : mk.filter((c) => c.unread).length}
               onPress={() => router.push('/mkinbox')}
             />
@@ -100,7 +104,7 @@ export default function MessagesScreen() {
                   </Animated.View>
                 ))
               ) : (
-                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : 'No chats match.'}</Text>
+                <Text style={styles.empty}>{tab === 'unread' ? 'Nothing unread.' : needle ? 'No chats match.' : 'No chats yet. Creators who invite you show up here.'}</Text>
               )
             ) : loading ? (
               <ActivityIndicator color={Color.violet} style={{ paddingVertical: 30 }} />

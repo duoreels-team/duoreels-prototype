@@ -21,7 +21,9 @@ import { CrownCircle, edStyles, LinkBox, List, Row } from '@/components/editor/e
 import { EdPlansSheet, type EdPick } from '@/components/editor/ed-plans';
 import { Color, cssAngle, Font, Space, themed } from '@/constants/brand';
 import { openEdChat } from '@/lib/ed-inbox';
+import { useIsDemo } from '@/lib/account';
 import { edPct, useEd } from '@/lib/ed-state';
+import { useAuth } from '@/providers/auth-provider';
 import { shortLink, WEB_BASE } from '@/lib/links';
 import { useOverlay } from '@/providers/overlay-provider';
 
@@ -55,13 +57,18 @@ export function EdMarket() {
   const insets = useSafeAreaInsets();
   const glass = useSharedValue(0);
   const ed = useEd();
+  const demo = useIsDemo();
+  const { profile } = useAuth();
   const { openSheet, closeSheet, toast } = useOverlay();
 
+  // The numbers below are the prototype's sample numbers: only the demo account sees them.
+  // Everyone else starts at zero (there's no view tracking yet).
   const vip = ed.plan !== 'free';
-  const n = ed.top ? 71 : 46;
-  const bars = [18, 22, 25, 24, 30, 34, n];
-  const rank = ed.plan === 'svip' || ed.top ? 1 : 14;
-  const left = 6 - ed.reels;
+  const n = demo ? (ed.top ? 71 : 46) : 0;
+  const bars = demo ? [18, 22, 25, 24, 30, 34, n] : [0, 0, 0, 0, 0, 0, 0];
+  const rank = demo ? (ed.plan === 'svip' || ed.top ? 1 : 14) : null;
+  const viewers = demo ? VIEWERS : [];
+  const left = 6 - ed.reels.length;
   const pct = edPct(ed);
 
   const plans = (pick: EdPick) => openSheet(<EdPlansSheet pick={pick} />);
@@ -72,8 +79,9 @@ export function EdMarket() {
       <View>
         <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Who viewed you</Text>
         <Text style={[edStyles.meta, { marginBottom: 12 }]}>This week · {n} creators</Text>
+        {viewers.length === 0 && <Text style={[edStyles.meta, { marginBottom: 12 }]}>No one yet · finish your page to show up in Find editors.</Text>}
         <List inSheet>
-          {VIEWERS.map(([k, name, d, t], i) => (
+          {viewers.map(([k, name, d, t], i) => (
             <Row
               key={k}
               first={i === 0}
@@ -97,7 +105,7 @@ export function EdMarket() {
   function rankSheet() {
     openSheet(
       <View>
-        <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>#{rank} in Vlog search</Text>
+        <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>{rank ? `#${rank} in Vlog search` : 'Not ranked yet'}</Text>
         <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>You move up with finished projects, good reviews and fast replies. Editor SVIP and Top for 7 days put you first.</Text>
         <BigButton label="See ways to go first" onPress={() => plans('week')} />
       </View>,
@@ -122,15 +130,15 @@ export function EdMarket() {
           }}
           style={{ marginTop: 14 }}
         />
-        <Text style={[edStyles.meta, { textAlign: 'center', marginTop: 12 }]}>2 friends joined · 1 month earned</Text>
+        {demo && <Text style={[edStyles.meta, { textAlign: 'center', marginTop: 12 }]}>2 friends joined · 1 month earned</Text>}
       </View>,
     );
   }
 
   const kpis: [string, string, () => void][] = [
-    ['2', 'invites', () => router.push('/mkinbox')],
-    ['5', 'saved you', viewed],
-    [`#${rank}`, 'in Vlog search', rankSheet],
+    [demo ? '2' : '0', 'invites', () => router.push('/mkinbox')],
+    [demo ? '5' : '0', 'saved you', viewed],
+    [rank ? `#${rank}` : '–', 'in Vlog search', rankSheet],
   ];
 
   return (
@@ -148,8 +156,8 @@ export function EdMarket() {
           {/* .mkme */}
           <Animated.View entering={slide} style={styles.mkme}>
             <Pressable accessibilityRole="button" accessibilityLabel="Edit my page" onPress={() => router.push('/ed-page')} style={({ pressed }) => [styles.who, pressed && { opacity: 0.6 }]}>
-              <Avatar k="L" size={28} />
-              <Text style={styles.whoName}>Leo Park</Text>
+              <Avatar k={demo ? 'L' : 'M'} size={28} />
+              <Text style={styles.whoName}>{demo ? 'Leo Park' : profile?.name || 'You'}</Text>
               <View style={[styles.odot, !ed.open && styles.odotOff]} />
               <Text style={edStyles.meta} numberOfLines={1}>
                 {ed.open ? 'Open for work' : 'Paused'}
@@ -167,12 +175,13 @@ export function EdMarket() {
               <Text style={styles.num}>{n}</Text>
               <Text style={edStyles.t17}>creators saw you this week</Text>
               <Text style={edStyles.meta}>
-                Up {n - 34} from last week{ed.top ? ' · top for 7 days' : ''}
+                {demo ? `Up ${n - 34} from last week` : 'Finish your page to show up'}
+                {ed.top ? ' · top for 7 days' : ''}
               </Text>
             </View>
             <View style={styles.spark}>
               {bars.map((h, i) => (
-                <View key={i} style={[styles.bar, { height: Math.round((h / n) * SPARK_H), opacity: i === bars.length - 1 ? 1 : 0.35 }]} />
+                <View key={i} style={[styles.bar, { height: n ? Math.round((h / n) * SPARK_H) : 2, opacity: i === bars.length - 1 ? 1 : 0.35 }]} />
               ))}
             </View>
           </Pressable>
@@ -221,7 +230,7 @@ export function EdMarket() {
                   <Icon name="chev" size={16} color={Color.violet} />
                 </View>
               </View>
-              <Text style={[edStyles.meta, { marginTop: 10 }]}>Renews 12.30 · fee {ed.plan === 'svip' ? 3 : 5}% on new clients · you can see who viewed you</Text>
+              <Text style={[edStyles.meta, { marginTop: 10 }]}>{demo ? 'Renews 12.30 · ' : ''}fee {ed.plan === 'svip' ? 3 : 5}% on new clients · you can see who viewed you</Text>
             </Pressable>
           ) : (
             <View style={styles.vipcard}>
@@ -246,12 +255,12 @@ export function EdMarket() {
             <Row
               left={
                 <View>
-                  <AvatarStack keys={['M', 'A', 'R']} size={24} />
+                  {demo ? <AvatarStack keys={['M', 'A', 'R']} size={24} /> : <Icon name="user" size={22} />}
                   {!vip && <BlurView intensity={18} tint="dark" style={[StyleSheet.absoluteFill, { borderRadius: 14, overflow: 'hidden' }]} />}
                 </View>
               }
               title="Who viewed you"
-              sub={vip ? `Maya, Ava and ${n - 2} more` : 'With Editor VIP'}
+              sub={vip ? (demo ? `Maya, Ava and ${n - 2} more` : 'No one yet') : 'With Editor VIP'}
               right={vip ? undefined : <Icon name="lock" size={18} />}
               chevron={vip}
               onPress={viewed}

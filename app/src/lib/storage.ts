@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
+import { onUserChange } from '@/lib/reset-caches';
 
 export const BUCKET = 'project-files';
 
@@ -243,6 +244,7 @@ export async function removeFiles(paths: (string | null | undefined)[]) {
 /* ---------- show a private file: short-lived signed link, cached ---------- */
 
 const signed = new Map<string, { url: string; until: number }>();
+onUserChange(() => signed.clear());
 
 export async function signedUrl(path: string) {
   const hit = signed.get(path);

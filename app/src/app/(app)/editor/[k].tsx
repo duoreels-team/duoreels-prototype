@@ -16,10 +16,12 @@ import { PageTop } from '@/components/brand/top-bar';
 import { ReelTile, Stars } from '@/components/market/bits';
 import { ReelViewer } from '@/components/market/story';
 import { Color, Font, Space, themed } from '@/constants/brand';
-import { reviewsOf, toggleSaved, useMarket } from '@/lib/market';
+import { useEd } from '@/lib/ed-state';
+import { reviewsOf, toggleSaved, useMarket, type Editor } from '@/lib/market';
 import { person } from '@/lib/people';
 import { editorName, useCover, type Project } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects } from '@/providers/projects-provider';
 import { Image } from 'expo-image';
@@ -93,7 +95,24 @@ export default function EditorProfile() {
   const { openSheet, toast } = useOverlay();
   const [tab, setTab] = useState<'reels' | 'reviews'>('reels');
   const [reel, setReel] = useState<number | null>(null);
-  const e = market.editors.find((x) => x.key === k);
+  // k = 'me': "Preview my page" in the editor view — your own page, as creators will see it.
+  const me = k === 'me';
+  const ed = useEd();
+  const { profile } = useAuth();
+  const e: Editor | undefined = me
+    ? {
+        key: 'me',
+        name: profile?.name || 'You',
+        stars: 0,
+        style: ed.page.Headline || 'Reels',
+        tags: ed.tags,
+        price: ed.pk[0]?.[2] ?? 0,
+        projects: 0,
+        reels: ed.reels.map((r) => r.img),
+        durations: ed.reels.map((r) => r.dur ?? ''),
+        sort: 0,
+      }
+    : market.editors.find((x) => x.key === k);
   const saved = market.saved.includes(k);
 
   if (!e) {
@@ -114,6 +133,7 @@ export default function EditorProfile() {
       <PageTop
         title=""
         right={
+          me ? undefined : (
           <>
             <IconButton
               name={saved ? 'heart-filled' : 'heart'}
@@ -127,38 +147,43 @@ export default function EditorProfile() {
             />
             <IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${e.name} on Duoreels · ${e.style}\n${link}`, url: link })} />
           </>
+          )
         }
       />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <Animated.View entering={slide} style={styles.head}>
-          <Avatar k={k} size={64} />
+          <Avatar k={me ? 'M' : k} size={64} />
           <View style={styles.flex}>
             <Text style={styles.t28}>{e.name}</Text>
-            <Text style={styles.meta}>Short-form editor · {e.style}</Text>
-            <Text style={styles.meta}>
-              <Icon name="star" size={11} color={Color.violet} /> {e.stars.toFixed(1)} ({reviews.length}) · {e.projects} projects · replies in 1–2 h
-            </Text>
+            <Text style={styles.meta}>{me ? e.style : `Short-form editor · ${e.style}`}</Text>
+            {me ? (
+              <Text style={styles.meta}>New on Duoreels{ed.page['Reply time'] ? ` · ${ed.page['Reply time'].toLowerCase()}` : ''}</Text>
+            ) : (
+              <Text style={styles.meta}>
+                {e.is_sample ? 'SAMPLE · ' : ''}
+                <Icon name="star" size={11} color={Color.violet} /> {e.stars.toFixed(1)} ({reviews.length}) · {e.projects} projects · replies in 1–2 h
+              </Text>
+            )}
           </View>
         </Animated.View>
 
+        {!me && (
         <View style={styles.ctaRow}>
           <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
           <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
             <Icon name="chat" size={20} />
           </Pressable>
         </View>
+        )}
 
         <View style={styles.prices}>
-          <View style={styles.pricecard}>
-            <Text style={styles.meta}>Short</Text>
-            <Text style={styles.priceBig}>${e.price}</Text>
-            <Text style={styles.meta}>≤ 60 s · 2 rounds</Text>
-          </View>
-          <View style={styles.pricecard}>
-            <Text style={styles.meta}>Long</Text>
-            <Text style={styles.priceBig}>${e.price + 80}</Text>
-            <Text style={styles.meta}>1–5 min · 3 rounds</Text>
-          </View>
+          {(me ? ed.pk.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
+            <View key={`${n}-${pr}`} style={styles.pricecard}>
+              <Text style={styles.meta}>{n}</Text>
+              <Text style={styles.priceBig}>${pr}</Text>
+              <Text style={styles.meta}>{d}</Text>
+            </View>
+          ))}
         </View>
 
         <Seg options={[['reels', 'Reels'], ['reviews', `Reviews · ${reviews.length}`]] as const} value={tab} onChange={setTab} style={{ width: 220, marginTop: 16 }} />

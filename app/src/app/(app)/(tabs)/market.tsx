@@ -140,7 +140,7 @@ function MarketplaceScreen() {
                             {e.stars.toFixed(1)} ({reviewsOf(e.key).length})
                           </Text>
                         </Text>
-                        <Text style={styles.meta}>{e.style}</Text>
+                        <Text style={styles.meta}>{e.is_sample ? `SAMPLE · ${e.style}` : e.style}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={styles.price}>${e.price}</Text>

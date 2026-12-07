@@ -19,6 +19,7 @@ import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMe } from '@/components/editor/ed-me';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font, Space, themed } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { useMarket } from '@/lib/market';
 import { moneySummary, planOf, PLANS, useSaveProfile, useStorage, usd } from '@/lib/me';
 import { changeMyPhoto, clearMyPhoto } from '@/lib/my-photo';
@@ -60,6 +61,7 @@ function Row({ icon, iconColor, title, sub, onPress, right, first }: { icon?: Ic
 export default function MeScreen() {
   const insets = useSafeAreaInsets();
   const { profile, session, signOut, reloadProfile } = useAuth();
+  const demo = useIsDemo();
   const { projects } = useProjects();
   const { role, setRole } = useViewRole();
   const { toast, openSheet, closeSheet } = useOverlay();
@@ -121,10 +123,11 @@ export default function MeScreen() {
 
   /* prototype accounts: Switch account (creator ↔ editor view of the same account) */
   function accountsSheet() {
-    const me = editorView ? 'L' : 'M';
-    const other = editorView ? 'M' : 'L';
+    // Both views are you. Only the demo account plays the sample editor (Leo) in the editor view.
+    const me = editorView && demo ? 'L' : 'M';
+    const other = !editorView && demo ? 'L' : 'M';
     const nm = (k: string) => (k === 'M' ? profile?.name || 'You' : editorFull('L'));
-    const rl = (k: string) => (k === 'M' ? 'Creator' : 'Editor');
+    const rl = (k: 'me' | 'other') => ((k === 'me') === editorView ? 'Editor' : 'Creator');
     openSheet(
       <View>
         <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Switch account</Text>
@@ -133,7 +136,7 @@ export default function MeScreen() {
             <Avatar k={me} size={36} />
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(me)}</Text>
-              <Text style={styles.meta}>{rl(me)} · signed in</Text>
+              <Text style={styles.meta}>{rl('me')} · signed in</Text>
             </View>
             <View style={styles.tick}>
               <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
@@ -151,7 +154,7 @@ export default function MeScreen() {
             <Avatar k={other} size={36} />
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
-              <Text style={styles.meta}>{rl(other)}</Text>
+              <Text style={styles.meta}>{rl('other')}</Text>
             </View>
             <Icon name="chev" size={18} />
           </Pressable>

@@ -13,6 +13,7 @@ import { Icon, type IconName } from '@/components/brand/icons';
 import { InviteSheet } from '@/components/new-project/sheets';
 import { FootageSheet, VersionsSection } from '@/components/project/files';
 import { Color, Font } from '@/constants/brand';
+import { useIsDemo } from '@/lib/account';
 import { askYesFields, logActivity, markProjectRead } from '@/lib/flow';
 import { dotDate, editorName, useCover, weekday, type Project } from '@/lib/projects';
 import { addDays, fmt, fullWeekday, money } from '@/lib/review';
@@ -223,6 +224,7 @@ export function DetailsSheet({
   onMore: () => void;
   demo: { upload: () => void; ask: () => void };
 }) {
+  const isDemo = useIsDemo();
   const p = useProject(projectId);
   const data = useReviewData(projectId);
   const { openSheet, closeSheet } = useOverlay();
@@ -265,12 +267,12 @@ export function DetailsSheet({
         <Text style={styles.meta}>Rename, archive or delete</Text>
       </Pressable>
 
-      {/* Demo: the editor isn't a real person yet, so you can play their part (prototype "Simulate"). */}
-      <Text style={styles.lbl}>DEMO · {editorName(p).toUpperCase()}&apos;S SIDE</Text>
-      <View style={styles.list}>
+      {/* Demo account only: the editor isn't a real person, so you can play their part (prototype "Simulate"). */}
+      {isDemo && <Text style={styles.lbl}>DEMO · {editorName(p).toUpperCase()}&apos;S SIDE</Text>}
+      {isDemo && <View style={styles.list}>
         <Row first icon="bolt" title={`${editorName(p)} uploads the next version`} sub={`v${Math.min(v + 1, 9)} arrives with a banner`} onPress={() => { closeSheet(); demo.upload(); }} />
         <Row icon="cal" title={`${editorName(p)} asks for +1 day`} sub={`${dotDate(p.due_date)} → ${dotDate(addDays(p.due_date, 1))}`} onPress={() => { closeSheet(); demo.ask(); }} />
-      </View>
+      </View>}
       {data.status === 'error' && <Text style={[styles.meta, { marginTop: 8 }]}>Couldn&apos;t load versions. Pull down to retry.</Text>}
     </View>
   );

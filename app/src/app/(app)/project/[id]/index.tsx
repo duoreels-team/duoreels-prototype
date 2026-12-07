@@ -24,6 +24,7 @@ import { ProjectSheet } from '@/components/home/project-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { useDemo } from '@/components/review/use-demo';
+import { useIsDemo } from '@/lib/account';
 import { Color, Font } from '@/constants/brand';
 import { approve as saveApprove } from '@/lib/flow';
 import { dotDate, editorName } from '@/lib/projects';
@@ -68,6 +69,7 @@ export default function ReviewScreen() {
   const { refreshProject, setLocal, update, removeLater } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
   const demo = useDemo();
+  const isDemo = useIsDemo();
   const { askYes, askNo } = useAskActions(id);
   const voice = useVoiceRecorder();
 
@@ -146,9 +148,11 @@ export default function ReviewScreen() {
   const onTime = useCallback((time: number) => setT(time), []);
   const onEnd = useCallback(() => setClock((c) => ({ ...c, playing: false })), []);
 
-  /* ---------- the 10 s demo countdown while you wait (prototype RV.cd) ---------- */
+  /* ---------- the 10 s demo countdown while you wait (prototype RV.cd) ----------
+     Demo account only: there the editor is a sample person, so "they" upload after 10 s.
+     Everyone else waits for their real editor. */
 
-  const waiting = !!project && !can && !project.asks_extra_day && project.status !== 'done';
+  const waiting = isDemo && !!project && !can && !project.asks_extra_day && project.status !== 'done';
   const waitKey = `${project?.current_version}-${project?.turn}-${project?.status}`;
   useEffect(() => {
     if (!waiting || !project) return;

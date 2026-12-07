@@ -5,6 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { onUserChange } from '@/lib/reset-caches';
 
 export type Editor = {
   key: string;
@@ -17,6 +18,8 @@ export type Editor = {
   reels: string[];
   durations: string[];
   sort: number;
+  /** A prototype editor, not a real person (016): marked SAMPLE, listed last. */
+  is_sample?: boolean;
 };
 
 export type Review = { id: string; editor_key: string; name: string; initial: string; color: string; stars: number; date_label: string; body: string; project: string };
@@ -26,6 +29,13 @@ type State = { status: 'loading' | 'ready' | 'error'; editors: Editor[]; reviews
 let state: State = { status: 'loading', editors: [], reviews: [], saved: [] };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
+let gen = 0;
+onUserChange(() => {
+  gen++;
+  loading = null;
+  state = { status: 'loading', editors: [], reviews: [], saved: [] };
+  listeners.forEach((l) => l());
+});
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -34,12 +44,14 @@ function set(next: Partial<State>) {
 
 export function loadMarket(force = false) {
   if (loading && !force) return loading;
+  const mine = gen;
   loading = (async () => {
     const [eds, revs, saved] = await Promise.all([
-      supabase.from('editors').select('*').order('sort').returns<Editor[]>(),
+      supabase.from('editors').select('*').order('is_sample').order('sort').returns<Editor[]>(),
       supabase.from('editor_reviews').select('*').order('sort').returns<Review[]>(),
       supabase.from('saved_editors').select('editor_key').order('created_at', { ascending: false }),
     ]);
+    if (mine !== gen) return; // someone else signed in meanwhile
     if (eds.error || revs.error) {
       set({ status: 'error' });
       loading = null;
@@ -108,5 +120,6 @@ export function filterEditors(list: Editor[], q: string, chips: string[], sort: 
   });
   if (sort === 'Cheapest') out = [...out].sort((a, b) => a.price - b.price);
   if (sort === 'Top rated') out = [...out].sort((a, b) => b.stars - a.stars);
-  return out;
+  // Real editors always come before the samples.
+  return [...out].sort((a, b) => Number(!!a.is_sample) - Number(!!b.is_sample));
 }

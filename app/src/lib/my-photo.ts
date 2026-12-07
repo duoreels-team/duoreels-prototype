@@ -6,9 +6,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { useSyncExternalStore } from 'react';
 
 import { supabase } from '@/lib/supabase';
+import { onUserChange } from '@/lib/reset-caches';
 
 let pending: string | null = null;
 const listeners = new Set<() => void>();
+onUserChange(() => {
+  pending = null;
+  listeners.forEach((l) => l());
+});
 
 function set(v: string | null) {
   pending = v;

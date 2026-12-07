@@ -26,6 +26,7 @@ import { Color, Font, Space } from '@/constants/brand';
 import { defaultFirstCut, firstCutLabel, isoDay } from '@/lib/dates';
 import { person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
+import { onUserChange } from '@/lib/reset-caches';
 import { AI_FAIL, aiCall } from '@/lib/ai';
 import { SMALLER_VIDEO } from '@/lib/project-files';
 import { fetchTemplates } from '@/lib/templates';
@@ -55,6 +56,9 @@ type Ref = { key: string; thumb: string; paths: string[]; footageId?: string };
 
 /* The clip list sheet reads the clips live (they keep uploading while it's open). */
 let clipSnap: Clip[] = [];
+onUserChange(() => {
+  clipSnap = [];
+});
 const clipListeners = new Set<() => void>();
 function publishClips(list: Clip[]) {
   clipSnap = list;

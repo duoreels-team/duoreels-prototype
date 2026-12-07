@@ -21,6 +21,7 @@ import { Seg } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font } from '@/constants/brand';
 import { fmt, versionPicture, versionVideoUrl } from '@/lib/review';
+import { onUserChange } from '@/lib/reset-caches';
 import { currentVersion, loadReview, useReviewData } from '@/lib/review-store';
 import { uploadWithProgress } from '@/lib/storage';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -28,6 +29,7 @@ import { useProject, useProjects } from '@/providers/projects-provider';
 
 /** Thumbnails per video, made once per app session (one per second, at most 90). */
 const thumbCache = new Map<string, (string | null)[]>();
+onUserChange(() => thumbCache.clear());
 
 function useStripThumbs(url: string | null, dur: number) {
   const count = Math.max(1, Math.min(90, Math.round(dur)));

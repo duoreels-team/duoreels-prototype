@@ -12,6 +12,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { Platform } from 'react-native';
 
 import { versionFile } from '@/lib/download';
+import { onUserChange } from '@/lib/reset-caches';
 import { fmt, fmtRange, type Note, type Version } from '@/lib/review';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
 import { signedUrl } from '@/lib/storage';
@@ -33,6 +34,7 @@ export function noteWords(n: Note) {
 
 type Source = { uri: string; video: boolean } | null;
 const sources = new Map<string, Promise<Source>>();
+onUserChange(() => sources.clear());
 
 async function bundledUri(mod: number) {
   const a = Asset.fromModule(mod);

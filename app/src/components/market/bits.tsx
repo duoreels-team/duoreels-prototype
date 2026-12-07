@@ -11,7 +11,9 @@ import { Color, Font } from '@/constants/brand';
 import { CATEGORIES, filterEditors, PRICES, type Editor, type Sort } from '@/lib/market';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
 
+/** A sample key (prototype editors, demo account) or a real picture's web address (your own reels). */
 export function reelSource(key: string) {
+  if (/^(https?|file):/.test(key)) return { uri: key };
   return SAMPLE_IMAGES[key as keyof typeof SAMPLE_IMAGES] ?? null;
 }
 

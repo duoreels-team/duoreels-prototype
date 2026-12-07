@@ -6,12 +6,14 @@
 import { useSyncExternalStore } from 'react';
 
 import { fetchReview, type Note, type Version } from '@/lib/review';
+import { onUserChange } from '@/lib/reset-caches';
 import { supabase } from '@/lib/supabase';
 
 export type ReviewData = { status: 'loading' | 'ready' | 'error'; versions: Version[]; notes: Note[] };
 
 const EMPTY: ReviewData = { status: 'loading', versions: [], notes: [] };
 const store = new Map<string, ReviewData>();
+onUserChange(() => store.clear());
 const listeners = new Set<() => void>();
 
 function emit() {

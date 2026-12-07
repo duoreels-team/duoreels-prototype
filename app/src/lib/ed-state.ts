@@ -1,18 +1,27 @@
 /**
- * The editor's own demo state (prototype S.ed, 2edde01): plan, Top for 7 days, open for
- * work, page, packages, reels, "asked to show in my reels", and the editor inbox.
- * Kept in memory for the session — plans are a no-charge demo, like the creator plans.
+ * The editor view's own page and plan (prototype S.ed, 2edde01): plan, Top for 7 days, open
+ * for work, headline, reply time, packages, reels, "asked to show in my reels", chats read.
+ * Saved per person in Supabase (editor_pages, 016): loaded once after sign-in, every change
+ * is shown at once and saved in the background. Forgotten when someone else signs in.
+ * A new account starts empty; only the demo account starts with the sample page (Leo).
  */
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+
+import { onUserChange } from '@/lib/reset-caches';
+import { supabase } from '@/lib/supabase';
 
 export type EdPlan = 'free' | 'vip' | 'svip';
 export type Package = [name: string, detail: string, price: number];
+/** img: a sample key (demo account) or the picture's web address (your own reels). */
+export type Reel = { img: string; dur?: string };
 
 export type EdState = {
+  status: 'loading' | 'ready' | 'error';
   plan: EdPlan;
   top: boolean;
   open: boolean;
-  reels: number;
+  reels: Reel[];
+  tags: string[];
   asked: Record<string, true>;
   page: { Headline: string; 'Reply time': string };
   pk: Package[];
@@ -20,42 +29,153 @@ export type EdState = {
   read: Record<string, true>;
 };
 
-let state: EdState = {
+const EMPTY: EdState = {
+  status: 'loading',
   plan: 'free',
   top: false,
   open: true,
-  reels: 4,
+  reels: [],
+  tags: [],
   asked: {},
-  page: { Headline: 'Short-form editor · Reels, vlogs', 'Reply time': 'Usually within 1–2 h' },
-  pk: [
-    ['Short', '≤ 60 s · 2 rounds', 60],
-    ['Long', '1–5 min · 3 rounds', 140],
-  ],
+  page: { Headline: '', 'Reply time': '' },
+  pk: [],
   read: {},
 };
+
+let state: EdState = EMPTY;
+let loading: Promise<void> | null = null;
+let gen = 0;
 const subs = new Set<() => void>();
 
+function emit() {
+  subs.forEach((f) => f());
+}
+
+onUserChange(() => {
+  gen++;
+  loading = null;
+  state = EMPTY;
+  emit();
+});
+
+type Row = {
+  plan: EdPlan;
+  top_until: string | null;
+  open_for_work: boolean;
+  headline: string;
+  reply_time: string;
+  tags: string[];
+  packages: Package[];
+  reels: Reel[];
+  asked: string[];
+  read_chats: string[];
+};
+
+const flags = (keys: string[] | null | undefined) => Object.fromEntries((keys ?? []).map((k) => [k, true as const]));
+
+function fromRow(r: Row): EdState {
+  return {
+    status: 'ready',
+    plan: r.plan ?? 'free',
+    top: !!r.top_until && new Date(r.top_until).getTime() > Date.now(),
+    open: r.open_for_work ?? true,
+    reels: Array.isArray(r.reels) ? r.reels : [],
+    tags: r.tags ?? [],
+    asked: flags(r.asked),
+    page: { Headline: r.headline ?? '', 'Reply time': r.reply_time ?? '' },
+    pk: Array.isArray(r.packages) ? r.packages : [],
+    read: flags(r.read_chats),
+  };
+}
+
+/** Load your page (made empty the first time). */
+export function loadEd(force = false) {
+  if (loading && !force) return loading;
+  const mine = gen;
+  loading = (async () => {
+    const { data, error } = await supabase.rpc('my_editor_page');
+    if (mine !== gen) return;
+    if (error || !data) {
+      console.warn('[editor page] load failed:', error?.message);
+      state = { ...state, status: 'error' };
+      loading = null;
+    } else {
+      state = fromRow(data as Row);
+    }
+    emit();
+  })();
+  return loading;
+}
+
 export function useEd() {
-  return useSyncExternalStore(
+  const snap = useSyncExternalStore(
     (cb) => {
       subs.add(cb);
       return () => subs.delete(cb);
     },
     () => state,
   );
+  useEffect(() => {
+    if (snap.status === 'loading') loadEd();
+  }, [snap.status]);
+  return snap;
 }
 
-export function setEd(change: Partial<EdState> | ((s: EdState) => Partial<EdState>)) {
-  state = { ...state, ...(typeof change === 'function' ? change(state) : change) };
-  subs.forEach((f) => f());
+/** Only the columns that changed. */
+function toRow(next: EdState, change: Partial<EdState>) {
+  const row: Partial<Row> & { top_until?: string | null; updated_at?: string } = {};
+  if ('plan' in change) row.plan = next.plan;
+  if ('top' in change) row.top_until = next.top ? new Date(Date.now() + 7 * 86400000).toISOString() : null;
+  if ('open' in change) row.open_for_work = next.open;
+  if ('reels' in change) row.reels = next.reels;
+  if ('tags' in change) row.tags = next.tags;
+  if ('asked' in change) row.asked = Object.keys(next.asked);
+  if ('page' in change) {
+    row.headline = next.page.Headline;
+    row.reply_time = next.page['Reply time'];
+  }
+  if ('pk' in change) row.packages = next.pk;
+  if ('read' in change) row.read_chats = Object.keys(next.read);
+  row.updated_at = new Date().toISOString();
+  return row;
+}
+
+let saving: Promise<unknown> = Promise.resolve();
+
+/** Change it on screen now and save it. Calls onError if saving fails (the change is put back). */
+export function setEd(change: Partial<EdState> | ((s: EdState) => Partial<EdState>), onError?: (msg: string) => void) {
+  const before = state;
+  const diff = typeof change === 'function' ? change(state) : change;
+  state = { ...state, ...diff };
+  emit();
+  const row = toRow(state, diff);
+  const mine = gen;
+  saving = saving.then(async () => {
+    let problem: string | null = null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id;
+      if (!uid || mine !== gen) return;
+      const { error } = await supabase.from('editor_pages').upsert({ owner_id: uid, ...row });
+      if (error) problem = error.message;
+    } catch (e) {
+      problem = String((e as Error)?.message ?? e);
+    }
+    if (problem && mine === gen) {
+      console.warn('[editor page] save failed:', problem);
+      state = { ...before, status: state.status };
+      emit();
+      onError?.(/network|fetch/i.test(problem) ? "Can't reach Duoreels · not saved" : 'Couldn’t save that · try again');
+    }
+  });
 }
 
 export function getEd() {
   return state;
 }
 
-/** How finished the editor's page is (prototype edPct). */
-export const edPct = (s: EdState) => Math.min(100, 10 + s.reels * 15);
+/** How finished the editor's page is (prototype edPct): photo/name 10, headline, a package, reels. */
+export const edPct = (s: EdState) => Math.min(100, 10 + (s.page.Headline ? 15 : 0) + (s.pk.length ? 15 : 0) + s.reels.length * 10);
 /** Fee on new clients from the marketplace. */
 export const edFee = (s: EdState) => (s.plan === 'svip' ? 3 : s.plan === 'vip' ? 5 : 10);
 
@@ -70,7 +190,7 @@ export const EDPL: [id: 'vip' | 'svip' | 'week', name: string, price: string, de
 
 export type EdMsg = { by: string; proj?: string; t: string; time: string; u?: boolean; mk?: boolean };
 
-/** 'M' is the creator (you, seen from the editor's side). mk = asked about you in the Marketplace. */
+/** DEMO ACCOUNT ONLY. 'M' is the creator (you, seen from the editor's side). mk = asked about you in the Marketplace. */
 export const ED_INBOX: EdMsg[] = [
   { by: 'M', proj: 'Morning routine', t: 'Notes on v3 are in. Mostly small stuff!', time: '2h', u: true },
   { by: 'A', t: 'Saw your reels. Free for a café vlog next week?', time: '4h', u: true, mk: true },
@@ -82,6 +202,7 @@ export const ED_INBOX: EdMsg[] = [
 
 export type EdAct = { by: string; t: string; p: string; tag?: [string, 'violet' | 'grey']; open?: string; unread?: boolean };
 
+/** DEMO ACCOUNT ONLY. */
 export const ED_ACTIVITY: EdAct[] = [
   { by: 'M', t: 'Maya sent 3 notes on v3', p: 'Morning routine · 2 h ago', tag: ['3 NEW NOTES', 'violet'], open: 'mr', unread: true },
   { by: 'M', t: 'Maya invited you', p: 'Street food tour · $85 · today', open: 'join', unread: true },
@@ -89,7 +210,7 @@ export const ED_ACTIVITY: EdAct[] = [
   { by: 'M', t: 'Maya approved Latte afternoon', p: '$45 paid · 10.30', tag: ['PAID', 'grey'], open: 'c1' },
 ];
 
-/** Demo replies in a chat opened from the editor side (prototype msgs.M + thread reply). */
+/** DEMO ACCOUNT ONLY. Demo replies in a chat opened from the editor side (prototype msgs.M + thread reply). */
 export const ED_THREAD: Record<string, { me: boolean; t: string }[]> = {
   M: [
     { me: false, t: 'Hi Leo! Footage for Morning routine is up.' },

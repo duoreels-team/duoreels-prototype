@@ -49,8 +49,9 @@ function loadError(error: { code?: string; message?: string }) {
 }
 
 export function ProjectsProvider({ children }: PropsWithChildren) {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id;
+  const isDemo = profile?.is_demo === true;
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState<string | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -63,14 +64,17 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
 
   const reload = useCallback(async () => {
     if (!userId) return;
-    // First time only: copies the prototype's sample projects into this account (returns 0 after that).
-    const seeded = await supabase.rpc('add_sample_projects');
-    // …and their versions, notes, activity and chats (006).
-    const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
-    if (seeded.error || details.error) {
-      setError(loadError((seeded.error ?? details.error)!));
-      setStatus('error');
-      return;
+    // Demo account only (the server checks too, 016): the first time, copy the prototype's
+    // sample projects and their versions, notes, activity and chats into the account.
+    // Every other email starts with an empty workspace.
+    if (isDemo) {
+      const seeded = await supabase.rpc('add_sample_projects');
+      const details = seeded.error ? seeded : await supabase.rpc('add_sample_details_for_me');
+      if (seeded.error || details.error) {
+        setError(loadError((seeded.error ?? details.error)!));
+        setStatus('error');
+        return;
+      }
     }
     const { data, error: fetchError } = await fetchProjects();
     if (fetchError) {
@@ -83,7 +87,7 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
     setActivity(acts.data ?? []);
     setError(null);
     setStatus('ready');
-  }, [userId]);
+  }, [userId, isDemo]);
 
   const reloadActivity = useCallback(async () => {
     const acts = await fetchActivity();
