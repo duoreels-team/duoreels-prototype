@@ -860,7 +860,7 @@ const styles = themed(() => StyleSheet.create({
     fontFamily: Font.medium,
     fontSize: 15,
     lineHeight: 20,
-    color: '#9A9AA2',
+    color: Color.meta,
   },
   circ: {
     width: 28,

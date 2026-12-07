@@ -24,8 +24,8 @@ export const Color = {
   disabledText: '#6A6A72', // text on a disabled main button
   surfaceSelected: '#232326', // selected card
   white: '#FFFFFF',
-  text2: '#B0B0B8',
-  meta: '#8A8A92',
+  text2: '#C7C7CE',
+  meta: '#A1A1AA',
   /** The accent: violet for the creator, blue (#3D8BFF) in the editor view. */
   get violet(): string {
     return editorMode ? '#3D8BFF' : '#8E6CFF';
