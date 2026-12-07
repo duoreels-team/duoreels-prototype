@@ -19,22 +19,29 @@ import { Color, Font, themed } from '@/constants/brand';
 import { edView, type EdP } from '@/lib/ed-projects';
 import { setEd } from '@/lib/ed-state';
 import { gb } from '@/lib/me';
+import { creatorKey, creatorName, isDemoMe } from '@/lib/people';
+import { parseMoney, usd } from '@/lib/review';
 import { useProjectFiles } from '@/lib/project-files';
 import { useCover } from '@/lib/projects';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
-/** The creator's name as the editor sees it. */
-export function useCreatorName() {
+/**
+ * The creator's name as the editor sees it: the project owner's real first name (020). The
+ * demo account plays both sides, so there it stays your own name, like the prototype.
+ */
+export function useCreatorName(id?: string) {
   const { profile } = useAuth();
-  return profile?.name || 'Your creator';
+  const p = useProject(id);
+  const mine = profile?.name || 'Your creator';
+  return p ? creatorName(p, mine) : isDemoMe() ? mine : 'your creator';
 }
 
 /** One project as the editor sees it (null while it loads). */
 export function useEdP(id: string): EdP | null {
   const p = useProject(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   return p ? edView(p, me) : null;
 }
 
@@ -48,9 +55,9 @@ export function useFootage(id: string) {
 }
 
 /** "Asked <creator> · it shows on your page when she says yes" (prototype act.edShowReel). */
-export function useAskShowReel() {
+export function useAskShowReel(projectId?: string) {
   const { toast } = useOverlay();
-  const me = useCreatorName();
+  const me = useCreatorName(projectId);
   return (id: string) => {
     setEd((s) => ({ asked: { ...s.asked, [id]: true } }));
     toast(`Asked ${me} · it shows on your page when she says yes`);
@@ -83,7 +90,7 @@ export function EdPath({ p }: { p: EdP }) {
   const n = Math.max(p.rounds, p.v + 1);
   const steps = ['Brief', ...Array.from({ length: n }, (_, i) => `v${i + 1}`), 'Paid'];
   const cur = p.st === 'wait' ? p.v : p.v + 1;
-  const who = p.st === 'wait' ? 'M' : (p.project.editor_keys[0] ?? 'L');
+  const who = p.st === 'wait' ? creatorKey(p.project) : (p.project.editor_keys[0] ?? 'L');
   return (
     <View style={styles.path}>
       {steps.map((s, i) => {
@@ -109,12 +116,12 @@ export function EdPath({ p }: { p: EdP }) {
 
 export function EdMoreSheet({ id }: { id: string }) {
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const cover = useCover(p?.project ?? { cover_image: null });
   const foot = useFootage(id);
   const { openSheet, closeSheet } = useOverlay();
   const { update } = useProjects();
-  const askShow = useAskShowReel();
+  const askShow = useAskShowReel(id);
   if (!p) return null;
   const done = p.st === 'done';
   const go = (path: Href) => {
@@ -124,7 +131,7 @@ export function EdMoreSheet({ id }: { id: string }) {
 
   const rows: [IconName, string, string, () => void][] = done
     ? [
-        ['chat', `Message ${me}`, '', () => go('/thread/M')],
+        ['chat', `Message ${me}`, '', () => go(`/thread/${creatorKey(p.project)}`)],
         [
           'video',
           'Ask to show it in my reels',
@@ -134,12 +141,12 @@ export function EdMoreSheet({ id }: { id: string }) {
             askShow(id);
           },
         ],
-        ['doc', 'Brief and terms', `$${p.price} · ${p.v} versions`, () => go(`/ed-brief/${id}`)],
+        ['doc', 'Brief and terms', `${usd(p.price)} · ${p.v} versions`, () => go(`/ed-brief/${id}`)],
       ]
     : [
-        ['doc', 'Brief and terms', `$${p.price} · round ${p.round} of ${p.rounds}`, () => go(`/ed-brief/${id}`)],
+        ['doc', 'Brief and terms', `${usd(p.price)} · round ${p.round} of ${p.rounds}`, () => go(`/ed-brief/${id}`)],
         ['footage', 'Footage', foot.in ? 'Save to Files' : 'Not in yet', () => openSheet(<FootageSheet projectId={id} />)],
-        ['chat', `Message ${me}`, '', () => go('/thread/M')],
+        ['chat', `Message ${me}`, '', () => go(`/thread/${creatorKey(p.project)}`)],
         ...(p.st === 'wait' ? [] : ([['clock', 'Ask for more time', `v${p.v + 1} due ${p.due}`, () => openSheet(<MoreTimeSheet id={id} />)]] as [IconName, string, string, () => void][])),
         ['laptop', 'Open on a computer', shortLink(webLink(p.project)), () => openSheet(<WebSheet project={p.project} />)],
       ];
@@ -153,7 +160,7 @@ export function EdMoreSheet({ id }: { id: string }) {
             {p.t}
           </Text>
           <Text style={edStyles.meta}>
-            With {me} · {done ? `paid ${p.paid}` : `round ${p.round} of ${p.rounds} · ${p.st === 'wait' ? 'reviewing' : `due ${p.due}`}`}
+            With {me} · {done ? `${p.price === 0 ? 'done' : 'paid'} ${p.paid}` : `round ${p.round} of ${p.rounds} · ${p.st === 'wait' ? 'reviewing' : `due ${p.due}`}`}
           </Text>
         </View>
       </View>
@@ -180,7 +187,7 @@ export function EdMoreSheet({ id }: { id: string }) {
 
 export function MoreTimeSheet({ id }: { id: string }) {
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const { closeSheet, toast } = useOverlay();
   const [days, setDays] = useState(1);
   const [why, setWhy] = useState('');
@@ -223,7 +230,7 @@ export function MoreTimeSheet({ id }: { id: string }) {
 
 export function ExtraRoundSheet({ id }: { id: string }) {
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const { closeSheet, toast } = useOverlay();
   const [amount, setAmount] = useState('30');
   if (!p) return null;
@@ -238,8 +245,10 @@ export function ExtraRoundSheet({ id }: { id: string }) {
         <Text style={edStyles.meta}>$</Text>
         <TextInput
           value={amount}
-          onChangeText={(t) => setAmount(t.replace(/[^0-9.]/g, ''))}
+          onChangeText={(t) => setAmount(t.replace(/[^0-9.,]/g, ''))}
+          onBlur={() => setAmount(String(parseMoney(amount, 30)))}
           keyboardType="decimal-pad"
+          inputMode="decimal"
           selectionColor={Color.violet}
           keyboardAppearance="dark"
           accessibilityLabel="Price for one more round"
@@ -251,7 +260,7 @@ export function ExtraRoundSheet({ id }: { id: string }) {
         style={{ marginTop: 14 }}
         onPress={() => {
           closeSheet();
-          toast(`Offer sent to ${me} · $${amount || '30'} for 1 more round`);
+          toast(`Offer sent to ${me} · ${usd(parseMoney(amount, 30))} for 1 more round`);
         }}
       />
     </View>
@@ -262,7 +271,7 @@ export function ExtraRoundSheet({ id }: { id: string }) {
 
 export function UploadFirstSheet({ id, onPhone }: { id: string; onPhone: () => void }) {
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const { openSheet } = useOverlay();
   if (!p) return null;
   return (
@@ -283,8 +292,8 @@ export function UploadFirstSheet({ id, onPhone }: { id: string; onPhone: () => v
 
 /* ---------- a reference, full size (prototype act.edRef) ---------- */
 
-export function RefSheet({ source }: { source: number }) {
-  const me = useCreatorName();
+export function RefSheet({ source, projectId }: { source: number; projectId?: string }) {
+  const me = useCreatorName(projectId);
   return (
     <View>
       <View style={styles.refBig}>

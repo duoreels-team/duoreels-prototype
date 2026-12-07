@@ -13,6 +13,7 @@ import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, SecButton } from '@/components/editor/ed-bits';
 import { ExtraRoundSheet, MoreTimeSheet, RefSheet, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
 import { Color, Font, Space } from '@/constants/brand';
+import { usd } from '@/lib/review';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
 import { useOverlay } from '@/providers/overlay-provider';
 
@@ -36,7 +37,7 @@ export default function EdBrief() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const { openSheet } = useOverlay();
 
   if (!p) {
@@ -54,7 +55,7 @@ export default function EdBrief() {
   const refs = sample ? (REFS[key] ?? REFS.mr) : [];
   const up = p.project.upfront_percent || 50;
   const terms: [string, string][] = [
-    ['Price', `$${p.price}`],
+    ['Price', usd(p.price)],
     ['Rounds', `${p.round} of ${p.rounds} · ${Math.max(0, p.rounds - p.round)} left`],
     [`v${p.v + 1} due`, p.due || '—'],
     ['Payment', `${up}% paid · ${100 - up}% on approval`],
@@ -74,7 +75,7 @@ export default function EdBrief() {
         <View style={styles.grid}>
           {refs.length === 0 && <Text style={edStyles.meta}>No references yet.</Text>}
           {refs.map((r, i) => (
-            <Pressable key={`${r}${i}`} accessibilityRole="button" accessibilityLabel={`Reference ${i + 1}`} onPress={() => openSheet(<RefSheet source={SAMPLE_IMAGES[r]} />)} style={({ pressed }) => [styles.reel, pressed && { opacity: 0.85 }]}>
+            <Pressable key={`${r}${i}`} accessibilityRole="button" accessibilityLabel={`Reference ${i + 1}`} onPress={() => openSheet(<RefSheet source={SAMPLE_IMAGES[r]} projectId={id} />)} style={({ pressed }) => [styles.reel, pressed && { opacity: 0.85 }]}>
               <Image source={SAMPLE_IMAGES[r]} style={StyleSheet.absoluteFill} contentFit="cover" />
               <View style={styles.dur}>
                 <Icon name="play" size={12} />

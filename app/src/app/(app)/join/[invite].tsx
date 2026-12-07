@@ -13,7 +13,7 @@ import { Avatar, BigButton } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { FootageSection, ReferencesSection } from '@/components/project/files';
 import { Color, Font, Space } from '@/constants/brand';
-import { addDays, editorFull } from '@/lib/review';
+import { addDays, cents, editorFull, usd } from '@/lib/review';
 import { firstCutLabel } from '@/lib/dates';
 import { weekday } from '@/lib/projects';
 import { supabase } from '@/lib/supabase';
@@ -46,7 +46,7 @@ function SuggestSheet({ price, due, me, onSend }: { price: number; due: string |
         <View style={styles.row}>
           <Text style={[styles.t15, styles.flex]}>Price</Text>
           <Text style={styles.lab}>
-            ${price} → ${price + 10}
+            {usd(price)} → {usd(cents(price + 10))}
           </Text>
         </View>
         <View style={[styles.row, styles.rowLine]}>
@@ -109,7 +109,7 @@ export default function JoinScreen() {
 
   const up = p.upfront_percent;
   const terms: [string, string, string?][] = [
-    ['Price', `$${p.price ?? 75}`],
+    ['Price', usd(p.price ?? 75)],
     ['Rounds', String(p.rounds)],
     ['First cut due', p.first_cut_at ? firstCutLabel(new Date(p.first_cut_at)) : weekday(p.due_date)],
     ['You get paid', `${up}% · ${100 - up}%`, 'when you start · on approval'],
@@ -209,7 +209,7 @@ export default function JoinScreen() {
                   me={me}
                   onSend={async (why) => {
                     closeSheet();
-                    const body = `Could we do $${(p.price ?? 75) + 10} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
+                    const body = `Could we do ${usd(cents((p.price ?? 75) + 10))} and first cut ${weekday(addDays(p.due_date, 1))}?${why ? ` ${why}` : ''}`;
                     await supabase.from('messages').insert({ editor_key: inv.editor_key, from_me: false, body });
                     await supabase.from('activity').insert({ project_id: p.id, by_key: inv.editor_key, title: `${ed.split(' ')[0]} suggested changes`, body, action: 'thread', unread: true });
                     toast(`Sent to ${me} · they can accept or reply`);

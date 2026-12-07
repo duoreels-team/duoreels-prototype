@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { AppState } from 'react-native';
 
 import { deleteProjectForReal } from '@/lib/delete-project';
+import { emitLive } from '@/lib/live';
 import { loadMarket } from '@/lib/market';
+import { isRealKey, rememberPerson, setMe } from '@/lib/people';
 import { fetchProjects, PROJECT_COLUMNS, type Project } from '@/lib/projects';
 import { fetchActivity, type Activity } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
@@ -22,7 +25,6 @@ type ProjectsContextValue = {
   setLocal: (id: string, fields: Partial<Project>) => void;
   /** Change fields now, save in the background; puts them back if saving fails. */
   update: (id: string, fields: Partial<Project>) => Promise<string | null>;
-  /** Hide now and delete after `delayMs` unless the returned undo is called. */
   /** Hide now, really delete (rows + files) after delayMs unless the returned undo runs first. */
   removeLater: (ids: string | string[], delayMs: number, onError?: (msg: string) => void) => () => void;
 };
@@ -71,6 +73,11 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  // Bumped when the other people's names and photos arrive, so every row shows them.
+  const [, setPeopleN] = useState(0);
+  // Who's signed in, for "the other person on this project" everywhere (020).
+  setMe(userId ?? null, isDemo);
+  if (userId && profile) rememberPerson(userId, profile.name || 'You', profile.avatar_url, '#8E6CFF');
   const projectsRef = useRef(projects);
   useEffect(() => {
     projectsRef.current = projects;
@@ -99,6 +106,20 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       return;
     }
     setProjects(data ?? []);
+    if (!isDemo) {
+      // The real people on my projects (the creator, the editor): their names and photos.
+      const ids = new Set<string>();
+      for (const p of data ?? []) {
+        if (p.owner_id !== userId) ids.add(p.owner_id);
+        for (const k of p.editor_keys ?? []) if (isRealKey(k) && k !== userId) ids.add(k);
+      }
+      if (ids.size) {
+        const { data: people } = await supabase.from('profiles').select('id, name, avatar_url').in('id', [...ids]);
+        const owners = new Set((data ?? []).map((p) => p.owner_id));
+        for (const x of people ?? []) rememberPerson(x.id, x.name || 'Someone', x.avatar_url, owners.has(x.id) ? '#8E6CFF' : '#3D8BFF');
+        setPeopleN((n) => n + 1);
+      }
+    }
     const acts = await fetchActivity();
     setActivity(acts.data ?? []);
     setError(null);
@@ -135,6 +156,61 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
       live = false;
     };
   }, [reload]);
+
+  /* ---------- live (020): changes from the other phone show up by themselves ---------- */
+
+  useEffect(() => {
+    if (!userId) return;
+    let actTimer: ReturnType<typeof setTimeout> | null = null;
+    let allTimer: ReturnType<typeof setTimeout> | null = null;
+    const soonActivity = () => {
+      if (actTimer) clearTimeout(actTimer);
+      actTimer = setTimeout(reloadActivity, 250);
+    };
+    const soonAll = () => {
+      if (allTimer) clearTimeout(allTimer);
+      allTimer = setTimeout(reload, 300);
+    };
+    const ch = supabase
+      .channel(`home-${userId}-${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, (e) => {
+        if (e.eventType === 'DELETE') {
+          const id = (e.old as { id?: string }).id;
+          if (id) setProjects((list) => list.filter((p) => p.id !== id));
+          return;
+        }
+        const row = e.new as Project;
+        if (row.is_draft && row.owner_id !== userId) return;
+        if (!projectsRef.current.some((p) => p.id === row.id)) {
+          soonAll(); // a project I just joined: fetch it with its people
+          return;
+        }
+        setProjects((list) => list.map((p) => (p.id === row.id ? { ...p, ...row, price: row.price === null ? null : Number(row.price) } : p)));
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_members' }, soonAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invites' }, () => emitLive({ kind: 'invites' }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity' }, (e) => {
+        soonActivity();
+        const row = e.new as { owner_id?: string; title?: string; project_id?: string | null; audience?: string };
+        if (e.eventType === 'INSERT' && row.owner_id && row.owner_id !== userId && row.audience === 'members' && row.title) {
+          emitLive({ kind: 'news', title: row.title, projectId: row.project_id ?? null });
+        }
+      })
+      .subscribe();
+    // Back from the background: read everything again (we may have missed live changes).
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') {
+        reload();
+        emitLive({ kind: 'refresh' });
+      }
+    });
+    return () => {
+      if (actTimer) clearTimeout(actTimer);
+      if (allTimer) clearTimeout(allTimer);
+      supabase.removeChannel(ch);
+      sub.remove();
+    };
+  }, [userId, reload, reloadActivity]);
 
   const update = useCallback(async (id: string, fields: Partial<Project>) => {
     const before = projectsRef.current.find((p) => p.id === id);

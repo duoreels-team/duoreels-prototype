@@ -22,6 +22,7 @@ import { markProjectRead } from '@/lib/flow';
 import { dotDate } from '@/lib/projects';
 import type { Activity } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
+import { creatorName } from '@/lib/people';
 import { useAuth } from '@/providers/auth-provider';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
@@ -65,7 +66,7 @@ export default function UpdatesScreen() {
       return;
     }
     const p = projects.find((x) => x.cover_image === `sample:${a.open}`);
-    if (p) edOpen(edView(p, profile?.name || 'Your creator'));
+    if (p) edOpen(edView(p, creatorName(p, profile?.name || 'Your creator')));
     else toast('That sample project isn’t in your list', undefined, false);
   }
 

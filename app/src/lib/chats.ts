@@ -8,6 +8,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { loadDmThreads, onDm, type DmThread } from '@/lib/dms';
+import { useLive } from '@/lib/live';
 import { isRealKey } from '@/lib/people';
 import type { Project } from '@/lib/projects';
 import type { Activity, Message } from '@/lib/review';
@@ -37,6 +38,7 @@ export function useChats(projects: Project[], activity: Activity[], side: 'creat
     }, [load]),
   );
   useEffect(() => onDm(() => load()), [load]);
+  useLive('refresh', () => load());
 
   const withThem = (k: string) => projects.filter((p) => p.editor_keys.includes(k) || p.owner_id === k);
   const about = (k: string) => {

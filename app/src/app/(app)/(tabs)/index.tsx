@@ -22,6 +22,7 @@ import { Color, Font, Space, Type } from '@/constants/brand';
 import { doneDate, homeOrder, metaLine, needsYou, tagFor, type Project } from '@/lib/projects';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProjects, useSideProjects } from '@/providers/projects-provider';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 
@@ -67,6 +68,7 @@ function HomeScreen() {
     openSheet(<ProjectSheet project={p} actions={{ close: closeSheet, open: openSheet, toast, update, removeLater }} />);
 
   const top = insets.top + MAST;
+  const refresh = usePullRefresh(reload, top);
 
   return (
     <View style={styles.screen}>
@@ -75,6 +77,7 @@ function HomeScreen() {
       {status === 'ready' ? (
         <ScrollView
           style={styles.flex}
+          refreshControl={refresh}
           contentContainerStyle={{ paddingTop: top, paddingBottom: 110 }}
           scrollEventThrottle={16}
           onScroll={(e) => {

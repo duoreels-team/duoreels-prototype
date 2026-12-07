@@ -63,7 +63,7 @@ export default function MeScreen() {
   const { profile, session, signOut, reloadProfile } = useAuth();
   const demo = useIsDemo();
   const { projects } = useProjects();
-  const { role, setRole } = useViewRole();
+  const { role, setRole, roles, addRole } = useViewRole();
   const { toast, openSheet, closeSheet } = useOverlay();
   const glass = useSharedValue(0);
   const market = useMarket();
@@ -128,6 +128,8 @@ export default function MeScreen() {
     const other = !editorView && demo ? 'L' : 'M';
     const nm = (k: string) => (k === 'M' ? profile?.name || 'You' : editorFull('L'));
     const rl = (k: 'me' | 'other') => ((k === 'me') === editorView ? 'Editor' : 'Creator');
+    const otherRole = editorView ? 'creator' : 'editor';
+    const hasOther = roles.includes(otherRole);
     openSheet(
       <View>
         <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Switch account</Text>
@@ -142,22 +144,48 @@ export default function MeScreen() {
               <Icon name="check" size={14} strokeWidth={2.6} color={Color.black} />
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              closeSheet();
-              setRole(editorView ? 'creator' : 'editor');
-              router.navigate('/');
-              toast(`Now in ${editorView ? 'creator' : 'editor'} view`, undefined, false);
-            }}
-            style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
-            <Avatar k={other} size={36} />
-            <View style={styles.flex}>
-              <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
-              <Text style={styles.meta}>{rl('other')}</Text>
-            </View>
-            <Icon name="chev" size={18} />
-          </Pressable>
+          {hasOther ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                closeSheet();
+                setRole(otherRole);
+                router.navigate('/');
+                toast(`Now in ${otherRole} view`, undefined, false);
+              }}
+              style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+              <Avatar k={other} size={36} />
+              <View style={styles.flex}>
+                <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
+                <Text style={styles.meta}>{rl('other')}</Text>
+              </View>
+              <Icon name="chev" size={18} />
+            </Pressable>
+          ) : (
+            // Never automatic (020): you add the other view yourself.
+            <Pressable
+              accessibilityRole="button"
+              onPress={async () => {
+                closeSheet();
+                const ok = await addRole(otherRole);
+                if (!ok) {
+                  toast("Couldn't add that · check your connection", undefined, false);
+                  return;
+                }
+                router.navigate('/');
+                toast(`You're ${otherRole === 'editor' ? 'an editor' : 'a creator'} too · now in ${otherRole} view`, undefined, false);
+              }}
+              style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
+              <View style={styles.addAcct}>
+                <Icon name={otherRole === 'editor' ? 'pen' : 'video'} size={18} />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[styles.rowTitle, { fontSize: 16 }]}>Become {otherRole === 'editor' ? 'an editor' : 'a creator'} too</Text>
+                <Text style={styles.meta}>{otherRole === 'editor' ? 'Edit for other creators' : 'Start your own projects'} · same account</Text>
+              </View>
+              <Icon name="chev" size={18} />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={() => {

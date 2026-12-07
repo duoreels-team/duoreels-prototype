@@ -103,6 +103,7 @@ export function versionLabel(p: Project) {
 }
 
 export function metaLine(p: Project) {
+  if (p.editor_keys[0] === 'E' && p.status !== 'done') return 'No editor yet · invite one';
   return `${versionLabel(p)} · ${editorName(p)} · due ${dotDate(p.due_date)}`;
 }
 
@@ -124,6 +125,7 @@ export function tagFor(p: Project): [string, TagTone] {
   if (p.status === 'done') return ['DONE', 'grey'];
   if (p.new_version) return [`NEW V${p.current_version}`, 'violet'];
   if (p.asks_extra_day) return [`REPLY BY ${dotDate(p.due_date)}`, 'yellow'];
+  if (p.editor_keys[0] === 'E') return ['NO EDITOR YET', 'yellow'];
   if (p.turn === 'me') return [p.unread_messages ? `${p.unread_messages} NEW MESSAGES` : 'YOUR TURN', 'violet'];
   return [`WAITING ON ${editorName(p).toUpperCase()}`, 'grey'];
 }

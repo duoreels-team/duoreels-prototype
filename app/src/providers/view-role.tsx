@@ -12,7 +12,15 @@ import { useAuth } from '@/providers/auth-provider';
 
 type ViewRole = 'creator' | 'editor';
 
-const Ctx = createContext<{ role: ViewRole; setRole: (r: ViewRole) => void } | null>(null);
+type ViewRoleValue = {
+  role: ViewRole;
+  setRole: (r: ViewRole) => void;
+  /** The views this account has (020). The demo account has both. */
+  roles: ViewRole[];
+  /** "Become an editor too" / "Become a creator too": adds the view, then opens it. */
+  addRole: (r: ViewRole) => Promise<boolean>;
+};
+const Ctx = createContext<ViewRoleValue | null>(null);
 
 export function ViewRoleProvider({ children }: PropsWithChildren) {
   const { profile, session, reloadProfile } = useAuth();
@@ -27,8 +35,16 @@ export function ViewRoleProvider({ children }: PropsWithChildren) {
     return () => clearTimeout(t);
   }, [profile?.role]);
 
+  const roles = useMemo<ViewRole[]>(() => {
+    if (profile?.is_demo) return ['creator', 'editor'];
+    const have = (profile?.roles ?? []).filter((x): x is ViewRole => x === 'creator' || x === 'editor');
+    return have.length ? have : [profile?.role ?? 'creator'];
+  }, [profile?.is_demo, profile?.roles, profile?.role]);
+
   const setRole = useCallback(
     (r: ViewRole) => {
+      // Only a view you have (the database checks too).
+      if (!roles.includes(r)) return;
       setRoleState(r);
       if (session) {
         supabase
@@ -38,13 +54,25 @@ export function ViewRoleProvider({ children }: PropsWithChildren) {
           .then(() => reloadProfile());
       }
     },
+    [session, reloadProfile, roles],
+  );
+
+  const addRole = useCallback(
+    async (r: ViewRole) => {
+      const { error } = await supabase.rpc('add_my_role', { p_role: r });
+      if (error) return false;
+      setRoleState(r);
+      if (session) await supabase.from('profiles').update({ role: r }).eq('id', session.user.id);
+      await reloadProfile();
+      return true;
+    },
     [session, reloadProfile],
   );
 
   // Colours follow the view: blue accent and stripes in the editor view.
   setEditorMode(role === 'editor');
 
-  const value = useMemo(() => ({ role, setRole }), [role, setRole]);
+  const value = useMemo(() => ({ role, setRole, roles, addRole }), [role, setRole, roles, addRole]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

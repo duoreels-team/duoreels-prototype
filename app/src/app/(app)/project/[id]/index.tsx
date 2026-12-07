@@ -21,6 +21,7 @@ import { NoteSheet, type Drawing, type NoteDraft } from '@/components/review/not
 import { NotesSheet, PinChooser } from '@/components/review/note-sheets';
 import { ApproveSheet, DetailsSheet, EditProjectSheet, SendSheet, useAskActions, VersionsSheet } from '@/components/review/project-sheets';
 import { ProjectSheet } from '@/components/home/project-sheet';
+import { useInviteEditor } from '@/components/new-project/invite-editor';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { useDemo } from '@/components/review/use-demo';
@@ -28,8 +29,8 @@ import { useIsDemo } from '@/lib/account';
 import { Color, Font } from '@/constants/brand';
 import { approve as saveApprove } from '@/lib/flow';
 import { dotDate, editorName } from '@/lib/projects';
-import { addDays, canNote, fmt, money, reviewSubtitle, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
-import { addNote, currentVersion, drafts as draftsOf, loadReview, pins as pinsOf, useReviewData } from '@/lib/review-store';
+import { addDays, canNote, fmt, money, reviewSubtitle, usd, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
+import { addNote, currentVersion, drafts as draftsOf, loadReview, pins as pinsOf, useReviewData, useWatchReview } from '@/lib/review-store';
 import { useSignedUrl } from '@/lib/storage';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -65,6 +66,7 @@ export default function ReviewScreen() {
   }>();
   const insets = useSafeAreaInsets();
   const project = useProject(id);
+  const inviteEditor = useInviteEditor(project);
   const data = useReviewData(id);
   const { refreshProject, setLocal, update, removeLater } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
@@ -121,6 +123,7 @@ export default function ReviewScreen() {
   useEffect(() => {
     loadReview(id);
   }, [id]);
+  useWatchReview(id);
 
   // Swipe-back is off for this whole screen (see (app)/_layout): the strip, range and
   // drawing all drag sideways. Leave with the back button.
@@ -232,7 +235,7 @@ export default function ReviewScreen() {
             turn: 'them',
           });
           refreshProject(id);
-          setTimeout(() => toast(`Approved · $${money(project).onApproval} paid to ${editorName(project)} · final is ready to download`), 300);
+          setTimeout(() => toast(money(project).free ? 'Approved · final is ready to download' : `Approved · ${usd(money(project).onApproval)} paid to ${editorName(project)} · final is ready to download`), 300);
         }}
       />,
     );
@@ -449,6 +452,7 @@ export default function ReviewScreen() {
 
   const ed = editorName(project);
   const edKey = project.editor_keys[0] ?? 'L';
+  const noEditor = edKey === 'E';
   const n = draftList.length;
   const m = money(project);
 
@@ -511,6 +515,12 @@ export default function ReviewScreen() {
         />
       </DecisionBar>
     );
+  else if (noEditor && project.status !== 'done')
+    decide = (
+      <DecisionBar icon="user" title="No editor yet" sub="Invite one · they get your footage and brief" onText={inviteEditor}>
+        <DButton label="Invite" onPress={inviteEditor} />
+      </DecisionBar>
+    );
   else if (project.asks_extra_day)
     decide = (
       <DecisionBar who={edKey} title={`${ed} asks for 1 more day`} sub={`New due ${dotDate(addDays(project.due_date, 1))}, not ${dotDate(project.due_date)}`} onHide={askNo}>
@@ -519,7 +529,7 @@ export default function ReviewScreen() {
     );
   else if (project.status === 'done')
     decide = (
-      <DecisionBar who="M" title={`v${v} is final`} sub={`$${m.onApproval} sent to ${ed}`}>
+      <DecisionBar who="M" title={`v${v} is final`} sub={m.free ? `Approved · thanks to ${ed}` : `${usd(m.onApproval)} sent to ${ed}`}>
         <IconButton name="dl" size={20} label="Save" color={Color.text2} width={36} onPress={() => setDownloading(true)} />
         <DButton label="Post" onPress={() => router.push(`/project/${id}/post`)} />
       </DecisionBar>
@@ -545,7 +555,7 @@ export default function ReviewScreen() {
       <DecisionBar
         who="M"
         title={v >= project.rounds ? `Last round · v${v}` : `Happy with v${v}?`}
-        sub={`Approve pays ${ed} $${m.onApproval}`}
+        sub={m.free ? 'Approve to make it final' : `Approve pays ${ed} ${usd(m.onApproval)}`}
         onText={openApprove}
         onHide={() => setHideBar(true)}>
         <DButton label="Approve" onPress={openApprove} />

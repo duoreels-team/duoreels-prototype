@@ -21,6 +21,7 @@ import { useEd } from '@/lib/ed-state';
 import { reviewsOf, toggleSaved, useMarket, type Editor } from '@/lib/market';
 import { isRealKey, person } from '@/lib/people';
 import { editorName, useCover, type Project } from '@/lib/projects';
+import { usd } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -206,7 +207,7 @@ export default function EditorProfile() {
           {(me ? ed.pk.slice(0, 2) : real ? real.packages.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
             <View key={`${n}-${pr}`} style={styles.pricecard}>
               <Text style={styles.meta}>{n}</Text>
-              <Text style={styles.priceBig}>${pr}</Text>
+              <Text style={styles.priceBig}>{usd(pr)}</Text>
               <Text style={styles.meta}>{d}</Text>
             </View>
           ))}

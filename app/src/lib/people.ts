@@ -14,8 +14,8 @@ export const PEOPLE = {
   A: { name: 'Ava', last: 'Brooks', color: '#FF9A4D' },
   R: { name: 'Rina', last: 'Sato', color: '#C08BFF' },
   T: { name: 'Tess', last: 'Ng', color: '#2EC4B6' },
-  // Not a person: a real account's project before any editor is invited (017).
-  E: { name: 'Editor', last: '', color: '#3D8BFF' },
+  // Not a person: a real account's project with no editor yet (017 / 020 "Decide later").
+  E: { name: 'No editor yet', last: '', color: '#3D8BFF' },
 } as const;
 
 export type PersonKey = keyof typeof PEOPLE;
@@ -29,13 +29,45 @@ type Person = { name: string; last: string; color: string; photo?: string | null
  */
 const REAL = new Map<string, Person>();
 
-export function rememberPerson(key: string, name: string, photo?: string | null) {
-  const [first, ...rest] = (name || 'Editor').trim().split(/\s+/);
-  REAL.set(key, { name: first, last: rest.join(' '), color: '#3D8BFF', photo: photo ?? null });
+export function rememberPerson(key: string, name: string, photo?: string | null, color = '#3D8BFF') {
+  const [first, ...rest] = (name || 'Someone').trim().split(/\s+/);
+  REAL.set(key, { name: first, last: rest.join(' '), color, photo: photo ?? null });
 }
 
 /** A real person (not one of the prototype's letters). */
 export const isRealKey = (key: string | null | undefined) => !!key && key.length > 1;
+
+/**
+ * Who is signed in (set by the auth provider). Lets a real account show the OTHER person on a
+ * project by their real name and photo, and treat its own id like "M" (you).
+ */
+let ME: { id: string | null; demo: boolean } = { id: null, demo: false };
+export function setMe(id: string | null, demo: boolean) {
+  ME = { id, demo };
+}
+export const myId = () => ME.id;
+/** This key is me (my letter "M" or my own account id). */
+export const isMe = (key: string | null | undefined) => key === 'M' || (!!key && key === ME.id);
+
+/**
+ * The creator of a project as a person key: "M" when it's me (or on the demo account, where
+ * the prototype's Maya is you), otherwise the owner's account id.
+ */
+export function creatorKey(p: { owner_id: string }) {
+  return ME.demo || p.owner_id === ME.id ? 'M' : p.owner_id;
+}
+
+/**
+ * The creator's first name as the other person sees it: the owner's real name. On the demo
+ * account (and on my own projects) it's `mine` — the prototype's "Maya" is you there.
+ */
+export function creatorName(p: { owner_id: string }, mine: string) {
+  const k = creatorKey(p);
+  return k === 'M' ? mine : person(k).name;
+}
+
+/** Are we on the demo account (sample names allowed)? */
+export const isDemoMe = () => ME.demo;
 
 export function person(key: string | null | undefined): Person {
   if (key && REAL.has(key)) return REAL.get(key)!;

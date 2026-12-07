@@ -26,6 +26,7 @@ import { ED_ACTIVITY, ED_INBOX, useEd } from '@/lib/ed-state';
 import { person } from '@/lib/people';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 
 const slideIn = (i: number) =>
   new Keyframe({
@@ -40,7 +41,8 @@ export default function MessagesScreen() {
   const { activity, projects, reloadActivity } = useProjects();
   const editorView = useViewRole().role === 'editor';
   // Editor view: real creators who messaged you (018); creator view: editors you reached out to.
-  const { loading, chats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const { loading, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const refresh = usePullRefresh(() => Promise.all([reloadActivity(), reloadChats()]));
   const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [q, setQ] = useState('');
   const ed = useEd();
@@ -73,7 +75,7 @@ export default function MessagesScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
       <PageTop title="" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 + insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={refresh} contentContainerStyle={{ paddingBottom: 40 + insets.bottom }} keyboardShouldPersistTaps="handled">
         <StripeHeader />
         <View style={styles.pad}>
           <Text style={styles.ptitle}>MESSAGES</Text>

@@ -20,6 +20,7 @@ import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
 import { filterEditors, reviewsOf, useMarket, type Sort } from '@/lib/market';
+import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useViewRole } from '@/providers/view-role';
 
@@ -158,7 +159,7 @@ function MarketplaceScreen() {
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.price}>${e.price}</Text>
+                        <Text style={styles.price}>{usd(e.price)}</Text>
                         <Text style={styles.meta}>{e.real ? 'from' : 'from · 2 rounds'}</Text>
                       </View>
                     </View>

@@ -22,6 +22,7 @@ import { useIsDemo } from '@/lib/account';
 import { getEd, setEd, useEd, type Package } from '@/lib/ed-state';
 import { changeMyPhoto } from '@/lib/my-photo';
 import { pickReel, removeReelCover } from '@/lib/my-reels';
+import { parseMoney, usd } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -121,7 +122,7 @@ export default function EdPageScreen() {
         <Section title="Packages" />
         <List>
           {ed.pk.map(([n, d, pr], i) => (
-            <KvRow key={`${n}-${i}`} first={i === 0} k={`${n} · ${d}`} v={`$${pr}`} onPress={() => openSheet(<PackageSheet i={i} />)} />
+            <KvRow key={`${n}-${i}`} first={i === 0} k={`${n} · ${d}`} v={usd(pr)} onPress={() => openSheet(<PackageSheet i={i} />)} />
           ))}
           <Pressable accessibilityRole="button" onPress={() => openSheet(<PackageSheet i={-1} />)} style={({ pressed }) => [styles.row, ed.pk.length > 0 && styles.rowLine, pressed && styles.rowPressed]}>
             <Icon name="plus" size={20} color={Color.violet} />
@@ -207,7 +208,7 @@ function PackageSheet({ i }: { i: number }) {
   const [price, setPrice] = useState(String(x[2]));
 
   function save() {
-    const next: Package = [name.trim() || 'Custom', detail.trim(), Number(price.replace(/[^0-9.]/g, '')) || 0];
+    const next: Package = [name.trim() || 'Custom', detail.trim(), parseMoney(price, x[2])];
     setEd((s) => ({ pk: i >= 0 ? s.pk.map((p, j) => (j === i ? next : p)) : [...s.pk, next] }), (m) => toast(m, undefined, false));
     closeSheet();
     toast(i >= 0 ? 'Package updated' : 'Package added');
@@ -236,7 +237,7 @@ function PackageSheet({ i }: { i: number }) {
       <Text style={styles.lbl}>PRICE</Text>
       <View style={[styles.field, styles.priceField]}>
         <Text style={edStyles.meta}>$</Text>
-        <TextInput value={price} onChangeText={setPrice} accessibilityLabel="Price" inputMode="numeric" keyboardType="number-pad" selectionColor={Color.violet} keyboardAppearance="dark" style={styles.priceInput} />
+        <TextInput value={price} onChangeText={(t) => setPrice(t.replace(/[^0-9.,]/g, ''))} onBlur={() => setPrice(String(parseMoney(price, x[2])))} accessibilityLabel="Price" inputMode="decimal" keyboardType="decimal-pad" selectionColor={Color.violet} keyboardAppearance="dark" style={styles.priceInput} />
       </View>
       <BigButton label="Save package" onPress={save} style={{ marginTop: 16 }} />
       {i >= 0 && (

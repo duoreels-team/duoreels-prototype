@@ -14,9 +14,9 @@ import { InviteSheet } from '@/components/new-project/sheets';
 import { FootageSheet, VersionsSection } from '@/components/project/files';
 import { Color, Font } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
-import { askYesFields, logActivity, markProjectRead } from '@/lib/flow';
+import { askYesFields, logActivity, markProjectRead, shareActivity } from '@/lib/flow';
 import { dotDate, editorName, useCover, weekday, type Project } from '@/lib/projects';
-import { addDays, fmt, fullWeekday, money } from '@/lib/review';
+import { addDays, fmt, fullWeekday, money, usd } from '@/lib/review';
 import { useProjectFiles } from '@/lib/project-files';
 import { useReviewData } from '@/lib/review-store';
 import { supabase } from '@/lib/supabase';
@@ -110,6 +110,7 @@ export function useAskActions(projectId: string) {
     }
     await markProjectRead(projectId);
     await logActivity({ project_id: projectId, by_key: 'M', title: `You gave ${ed} 1 more day`, body: `${ed} has until ${weekday(fields.due_date!)} · ${project.name}` });
+    await shareActivity(project, { title: (me) => `${me} gave you 1 more day`, body: `Due ${weekday(fields.due_date!)} · ${project.name}` });
     refreshProject(projectId);
     toast(`${ed} has until ${weekday(fields.due_date!)}`, async () => {
       await update(projectId, before);
@@ -128,6 +129,7 @@ export function useAskActions(projectId: string) {
     }
     await markProjectRead(projectId);
     await logActivity({ project_id: projectId, by_key: 'M', title: `You kept ${fullWeekday(project.due_date)}`, body: `Told ${ed} ${fullWeekday(project.due_date)} still stands · ${project.name}` });
+    await shareActivity(project, { title: (me) => `${me} kept ${fullWeekday(project.due_date)}`, body: `${fullWeekday(project.due_date)} still stands · ${project.name}` });
     refreshProject(projectId);
     toast(`Told ${ed} ${fullWeekday(project.due_date)} still stands`);
   }
@@ -174,9 +176,13 @@ export function ApproveSheet({ projectId, onApprove, onKeep }: { projectId: stri
     <View>
       <Text style={[styles.t20, { marginTop: 2, marginBottom: 8 }]}>Make v{p.current_version} the final?</Text>
       <Text style={styles.facts}>
-        <Text style={styles.factsBold}>
-          You pay {ed} ${money(p).onApproval} now
-        </Text>{' '}
+        {money(p).free ? (
+          <Text style={styles.factsBold}>Nothing to pay</Text>
+        ) : (
+          <Text style={styles.factsBold}>
+            You pay {ed} {usd(money(p).onApproval)} now
+          </Text>
+        )}{' '}
         and get the final video. The project moves to Done. Can’t be undone.
       </Text>
       <View style={styles.pair}>
@@ -244,7 +250,7 @@ export function DetailsSheet({
     ['footage', 'Footage', `${p.is_sample && !counts.clips ? 6 : counts.clips} clip${(p.is_sample && !counts.clips ? 6 : counts.clips) === 1 ? '' : 's'} · tap to watch or add`, go(() => openSheet(<FootageSheet projectId={projectId} />))],
     ['list', 'Brief and references', `${p.is_sample && !counts.refs ? 2 : counts.refs} reference${(p.is_sample && !counts.refs ? 2 : counts.refs) === 1 ? '' : 's'}${p.brief ? ' · brief written' : ''}`, go(() => router.push(`/project/${projectId}/brief`))],
     ['cover', 'Cover and caption', p.cover_seconds !== null ? `Frame at ${fmt(p.cover_seconds)} · tap to change` : 'Auto: frame at 0:21 · tap to change', go(() => router.push(`/project/${projectId}/cover`))],
-    ['money', 'Money', `$${m.price} · $${m.onApproval} on approval`, go(() => openSheet(<MoneySheet projectId={projectId} />))],
+    ['money', 'Money', m.free ? 'Free project · nothing to pay' : `${usd(m.price)} · ${usd(m.onApproval)} on approval`, go(() => openSheet(<MoneySheet projectId={projectId} />))],
     ['people', 'People', `You + ${editorName(p)} · Share link to invite`, go(() => openSheet(<PeopleSheet projectId={projectId} />))],
   ];
   return (
@@ -312,16 +318,19 @@ export function MoneySheet({ projectId }: { projectId: string }) {
     <View>
       <Text style={styles.t20}>Money</Text>
       <View style={styles.list}>
-        {[
-          ['Price', `$${m.price}`],
-          [`Paid now · ${p.upfront_percent}%`, `$${m.now}`],
-          [`On approval · ${100 - p.upfront_percent}%`, `$${m.onApproval}`],
-          ['Service fee 5%', `$${m.fee}`],
-        ].map(([a, b], i) => (
+        {(m.free
+          ? [['Price', usd(0)]]
+          : [
+              ['Price', usd(m.price)],
+              [`Paid now · ${p.upfront_percent}%`, usd(m.now)],
+              [`On approval · ${100 - p.upfront_percent}%`, usd(m.onApproval)],
+              ['Service fee 5%', usd(m.fee)],
+            ]
+        ).map(([a, b], i) => (
           <Row key={a} first={i === 0} title={a} right={<Text style={styles.monoVal}>{b}</Text>} />
         ))}
       </View>
-      <Text style={[styles.meta, { marginTop: 12 }]}>{editorName(p)} gets the rest the moment you approve the final.</Text>
+      <Text style={[styles.meta, { marginTop: 12 }]}>{m.free ? `Free project · nothing to pay ${editorName(p)}.` : `${editorName(p)} gets the rest the moment you approve the final.`}</Text>
     </View>
   );
 }

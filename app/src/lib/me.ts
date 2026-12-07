@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { editorName, type Project } from '@/lib/projects';
-import { money } from '@/lib/review';
+import { cents, money } from '@/lib/review';
 import { supabase, type Profile } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -114,16 +114,15 @@ export function moneySummary(projects: Project[]) {
   const waiting = projects.filter((p) => p.status === 'in_progress' && p.price);
   return {
     list,
-    paidThisMonth: thisMonth.reduce((s, x) => s + x.amount, 0),
-    paidTotal: list.reduce((s, x) => s + x.amount, 0),
-    waitingAmount: waiting.reduce((s, p) => s + money(p).onApproval, 0),
+    paidThisMonth: cents(thisMonth.reduce((s, x) => s + x.amount, 0)),
+    paidTotal: cents(list.reduce((s, x) => s + x.amount, 0)),
+    waitingAmount: cents(waiting.reduce((s, p) => s + money(p).onApproval, 0)),
     waitingCount: waiting.length,
   };
 }
 
-export function usd(n: number) {
-  return `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-}
+/** The shared price formatter lives with money() in lib/review. */
+export { usd } from '@/lib/review';
 
 /* ---------- AI credits ---------- */
 

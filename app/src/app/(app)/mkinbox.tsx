@@ -19,12 +19,14 @@ import { useIsDemo } from '@/lib/account';
 import { ED_INBOX, useEd } from '@/lib/ed-state';
 import { useProjects } from '@/providers/projects-provider';
 import { useViewRole } from '@/providers/view-role';
+import { usePullRefresh } from '@/components/brand/pull-refresh';
 
 export default function MarketInboxScreen() {
   const insets = useSafeAreaInsets();
   const { activity, projects, reloadActivity } = useProjects();
   const editorView = useViewRole().role === 'editor';
-  const { loading, chats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const { loading, chats, reload: reloadChats } = useChats(projects, activity, editorView ? 'editor' : 'creator');
+  const refresh = usePullRefresh(() => Promise.all([reloadActivity(), reloadChats()]));
   const mk = chats.filter((c) => !c.hired);
   const ed = useEd();
   const demo = useIsDemo();
@@ -33,7 +35,7 @@ export default function MarketInboxScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
       <PageTop title="Marketplace" sub={editorView ? 'Creators who asked about you' : 'Editors you asked about'} />
-      <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
+      <ScrollView refreshControl={refresh} contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.list}>
           {editorView ? (
             edMk.length || mk.length ? (

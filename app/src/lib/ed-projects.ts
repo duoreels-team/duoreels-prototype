@@ -41,7 +41,7 @@ export function edView(p: Project, creator: string, notes = 0): EdP {
   const paid = doneDate(p);
   const line =
     st === 'done'
-      ? `Paid ${paid}`
+      ? `${p.price === 0 ? 'Done' : 'Paid'} ${paid}`
       : st === 'wait'
         ? `v${Math.max(v, 1)} · ${creator} · ${p.asks_extra_day ? 'asked for +1 day' : 'reviewing'}`
         : `v${Math.max(v, 1)} · ${creator} · due ${due}`;

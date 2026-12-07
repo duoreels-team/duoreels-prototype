@@ -4,6 +4,7 @@
  * Footage · Versions · Message · Open on a computer, and "Upload v1" when it's your turn.
  */
 import { router, useLocalSearchParams } from 'expo-router';
+import { creatorKey } from '@/lib/people';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,13 +19,14 @@ import { DButton, DecisionBar } from '@/components/review/bars';
 import { VersionsSheet } from '@/components/review/project-sheets';
 import { Color, Space } from '@/constants/brand';
 import { shortLink, webLink } from '@/lib/links';
+import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export default function EdProj() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const p = useEdP(id);
-  const me = useCreatorName();
+  const me = useCreatorName(id);
   const foot = useFootage(id);
   const { openSheet, closeSheet } = useOverlay();
 
@@ -83,16 +85,16 @@ export default function EdProj() {
           </View>
         </View>
         <List style={{ marginTop: 12 }}>
-          <Row first icon="doc" title="Brief and terms" sub={`$${p.price} · ${p.rounds} rounds`} onPress={() => router.push(`/ed-brief/${id}`)} />
+          <Row first icon="doc" title="Brief and terms" sub={`${usd(p.price)} · ${p.rounds} rounds`} onPress={() => router.push(`/ed-brief/${id}`)} />
           <Row icon="footage" title="Footage" sub={foot.label || (footIn ? 'See the clips' : 'Not in yet')} onPress={() => openSheet(<FootageSheet projectId={id} />)} />
           <Row icon="compare" title="Versions" sub={p.v ? `v${p.v} latest` : 'None yet'} onPress={() => openSheet(<VersionsSheet projectId={id} />)} />
-          <Row icon="chat" title={`Message ${me}`} onPress={() => router.push('/thread/M')} />
+          <Row icon="chat" title={`Message ${me}`} onPress={() => router.push(`/thread/${creatorKey(p.project)}`)} />
           <Row icon="laptop" title="Open on a computer" sub={shortLink(webLink(p.project))} onPress={() => openSheet(<WebSheet project={p.project} />)} />
         </List>
       </ScrollView>
       {bar && (
         <View style={[styles.edbar, { paddingBottom: Math.max(22, insets.bottom) }]}>
-          <DecisionBar who="M" title="Footage is in · first cut" sub={`v1 due ${p.due} · ${me} gets it right away`}>
+          <DecisionBar who={creatorKey(p.project)} title="Footage is in · first cut" sub={`v1 due ${p.due} · ${me} gets it right away`}>
             <DButton label="Upload v1" onPress={upload} />
           </DecisionBar>
         </View>

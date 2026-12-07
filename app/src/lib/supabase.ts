@@ -38,6 +38,8 @@ export type Profile = {
   id: string;
   name: string;
   role: Role;
+  /** The views this account has (020): the one picked at sign-up, plus any added in Me. */
+  roles?: Role[];
   avatar_url: string | null;
   /** Empty until "Set up your profile" is finished. */
   onboarded_at: string | null;
