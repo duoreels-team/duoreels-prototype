@@ -4,7 +4,7 @@ html{background:#000;scroll-behavior:smooth}
 body{background:#000;color:#fff;font:400 17px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 img,video{display:block;max-width:100%}
 a{color:inherit}
-.bs{font-family:var(--disp);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:.005em}
+.bs{font-family:var(--disp);font-weight:900;text-transform:uppercase;line-height:.9;letter-spacing:.02em}
 .ser{font-family:var(--serif);font-style:italic;font-weight:400;text-transform:none;letter-spacing:0}
 .mono{font-family:var(--mono);font-weight:500;letter-spacing:.12em;text-transform:uppercase;font-size:13px;color:var(--meta)}
 .v{color:var(--violet)}.b{color:var(--blue)}.g{color:var(--grey)}
@@ -32,7 +32,7 @@ a{color:inherit}
 .hero .in{position:relative;z-index:2;padding:120px 24px 80px}
 .hero .mark{width:110px;height:122px;margin:0 auto 22px;filter:drop-shadow(0 0 40px rgba(142,108,255,.8))}
 .hero h1{font-size:clamp(64px,13vw,200px);text-shadow:0 0 60px rgba(142,108,255,.5)}
-.hero .line{font-size:clamp(28px,4.2vw,60px);margin-top:18px}
+.hero .line{font-size:clamp(28px,4.2vw,60px);margin:18px auto 0;max-width:1100px;text-wrap:balance}
 .hero .sub{margin:22px auto 30px;max-width:520px;color:var(--grey);font-size:19px}
 .hero .note{margin-top:14px}
 /* sections */
@@ -97,3 +97,16 @@ footer a{color:var(--meta);text-decoration:none;margin-left:18px}
  .mos .col{width:130px}.mos .t{height:200px}
 }
 @media (prefers-reduced-motion:reduce){.mos .col{animation:none}}
+
+:root{--green:#3DE0A0}
+.nav .links{display:flex;gap:28px;margin-left:auto;margin-right:24px}
+.nav .links a{color:#B0B0B8;text-decoration:none;font-size:15px}.nav .links a:hover{color:#fff}
+.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px}
+.dlc{background:var(--surface);border-radius:16px;padding:32px;display:flex;flex-direction:column;align-items:flex-start}
+.dlc p{margin-bottom:24px;flex:1}
+.dlc.on{background:linear-gradient(160deg,#1C1C1E,#1a1533);box-shadow:0 0 0 1px rgba(142,108,255,.35)}
+.btn.ghost{background:var(--control);color:#fff}
+.btn.off{background:transparent;border:1px solid var(--control);color:var(--meta);cursor:default}
+.btn.off:hover{transform:none}
+h1,h2,.bs{text-wrap:balance}
+@media (max-width:900px){.nav .links{display:none}.dl{grid-template-columns:1fr}}
