@@ -1,9 +1,9 @@
 import RNMaskedView from '@react-native-masked-view/masked-view';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -28,7 +28,13 @@ const slideIn = (index: number) =>
     .duration(550)
     .delay(index * 40);
 
+/** On the web, log in straight away with email (the usual web pattern); the app keeps the welcome screen. */
 export default function WelcomeScreen() {
+  if (Platform.OS === 'web') return <Redirect href="/sign-in" />;
+  return <NativeWelcome />;
+}
+
+function NativeWelcome() {
   const { height } = useWindowDimensions();
   const heroHeight = Math.round((height * HERO_HEIGHT) / CANVAS_HEIGHT);
   const [notice, setNotice] = useState<string | null>(null);

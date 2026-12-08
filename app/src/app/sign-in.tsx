@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
@@ -77,14 +77,36 @@ export default function SignInWithEmailScreen() {
     }
   }
 
+  const web = Platform.OS === 'web';
+  const actions = (
+    <View style={web ? styles.webActions : styles.footer}>
+      {codeSent ? (
+        <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete} loading={busy === 'verify'} />
+      ) : (
+        <MainButton label="Send code" onPress={send} disabled={!emailValid} loading={busy === 'send'} />
+      )}
+      {web && (
+        <Text style={styles.webTerms}>
+          By continuing you agree to the{' '}
+          <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/terms')}>Terms</Text>
+          {' '}and{' '}
+          <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/privacy')}>Privacy Policy</Text>.
+        </Text>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TopBar />
-          <ScrollView style={styles.flex} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-            <ScreenTitle>Sign in with email</ScreenTitle>
+          {Platform.OS === 'web' ? <View style={styles.webTop} /> : <TopBar />}
+          <ScrollView style={styles.flex} contentContainerStyle={web ? [styles.pad, styles.webPad] : styles.pad} keyboardShouldPersistTaps="handled">
+            <ScreenTitle>{Platform.OS === 'web' ? 'Log in to Duoreels' : 'Sign in with email'}</ScreenTitle>
+            {Platform.OS === 'web' && (
+              <Text style={styles.webIntro}>Use the email from your Duoreels app. We’ll send you a 6-digit code, no password needed.</Text>
+            )}
 
             <FieldLabel>Email</FieldLabel>
             <TextField
@@ -157,15 +179,10 @@ export default function SignInWithEmailScreen() {
                 <Notice tone="warn">{error}</Notice>
               </View>
             )}
+            {web && actions}
           </ScrollView>
 
-          <View style={styles.footer}>
-            {codeSent ? (
-              <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete} loading={busy === 'verify'} />
-            ) : (
-              <MainButton label="Send code" onPress={send} disabled={!emailValid} loading={busy === 'send'} />
-            )}
-          </View>
+          {!web && actions}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
@@ -173,6 +190,12 @@ export default function SignInWithEmailScreen() {
 }
 
 const styles = themed(() => StyleSheet.create({
+  webTop: { height: 8 },
+  webIntro: { ...Type.body, color: Color.text2, marginTop: 10, marginBottom: 28 },
+  webPad: { paddingTop: 72 },
+  webActions: { marginTop: 24 },
+  webTerms: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 14 },
+  webLink: { color: Color.white, textDecorationLine: 'underline' },
   container: {
     flex: 1,
     backgroundColor: Color.black,

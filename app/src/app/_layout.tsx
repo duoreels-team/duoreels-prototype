@@ -15,6 +15,7 @@ import { MainButton } from '@/components/brand/ui';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { captureWebOpen } from '@/lib/web-open';
+import { WebFrame } from '@/components/web/web-frame';
 
 // Web: remember "?open=…" before the sign-in redirect drops it.
 captureWebOpen();
@@ -36,7 +37,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AuthProvider>
-          <RootNavigator ready={fontsLoaded || !!fontError} />
+          <WebFrame>
+            <RootNavigator ready={fontsLoaded || !!fontError} />
+          </WebFrame>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
