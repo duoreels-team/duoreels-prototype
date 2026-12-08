@@ -97,7 +97,7 @@ export default function SignInWithEmailScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, web && styles.webContainer]}>
       <StatusBar style="light" />
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -192,7 +192,8 @@ export default function SignInWithEmailScreen() {
 const styles = themed(() => StyleSheet.create({
   webTop: { height: 8 },
   webIntro: { ...Type.body, color: Color.text2, marginTop: 10, marginBottom: 28 },
-  webPad: { paddingTop: 72 },
+  webPad: { paddingTop: 28 },
+  webContainer: { backgroundColor: 'transparent' },
   webActions: { marginTop: 24 },
   webTerms: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 14 },
   webLink: { color: Color.white, textDecorationLine: 'underline' },

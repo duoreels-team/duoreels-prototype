@@ -9,7 +9,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 
 import { MainButton } from '@/components/brand/ui';
 import { Color, MinTap, Space, Type, themed } from '@/constants/brand';
@@ -21,6 +21,9 @@ import { WebFrame } from '@/components/web/web-frame';
 captureWebOpen();
 
 SplashScreen.preventAutoHideAsync();
+
+// Web: dark, and see-through so the log-in pop-up's frosted glass shows (screens set their own black).
+const WEB_THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent' } };
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -35,7 +38,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={Platform.OS === 'web' ? WEB_THEME : colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AuthProvider>
           <WebFrame>
             <RootNavigator ready={fontsLoaded || !!fontError} />
@@ -48,7 +51,10 @@ export default function RootLayout() {
 
 function RootNavigator({ ready }: { ready: boolean }) {
   const { session, profile, profileStatus, isLoading, reloadProfile, signOut } = useAuth();
+  const { width } = useWindowDimensions();
   const show = ready && !isLoading;
+  // Web, signed out, wide screen: log-in sits in WebFrame's frosted pop-up, so let it show through.
+  const glassy = Platform.OS === 'web' && !session && width >= 720;
 
   useEffect(() => {
     if (show) SplashScreen.hideAsync();
@@ -69,7 +75,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
   const setUp = !!profile?.onboarded_at;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: glassy ? 'transparent' : Color.black } }}>
       <Stack.Protected guard={!!session && setUp}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
