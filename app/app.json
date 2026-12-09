@@ -1,18 +1,25 @@
 {
   "expo": {
     "name": "Duoreels",
-    "slug": "app",
+    "slug": "duoreels",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "app",
-    "userInterfaceStyle": "automatic",
+    "scheme": "duoreels",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Duoreels uses the microphone when you record a voice note on a video.",
+        "NSPhotoLibraryUsageDescription": "Duoreels opens your photo library so you can pick footage, a cut or a profile photo.",
+        "NSPhotoLibraryAddUsageDescription": "Duoreels saves your videos and clips to Photos when you tap Download.",
+        "NSCameraUsageDescription": "Duoreels uses the camera when you take a profile photo or film new footage.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
