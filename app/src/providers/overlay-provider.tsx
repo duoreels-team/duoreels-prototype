@@ -4,8 +4,10 @@
  */
 import { BlurView } from 'expo-blur';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode, type RefObject } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from 'react-native';
-import Animated, { Easing, FadeIn, Keyframe, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, FadeIn, Keyframe, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/brand/icons';
@@ -121,6 +123,18 @@ export function OverlayProvider({ children }: PropsWithChildren) {
   );
 }
 
+/** The grab handle's height (9 + 5 + 4). */
+const GRAB_H = 18;
+/** Half-screen stop, as a share of the window. */
+const HALF = 0.5;
+
+/**
+ * The one bottom sheet every screen uses. Its look is unchanged; it can now be dragged
+ * (like a WeChat mini-program half sheet):
+ *  • a sheet whose content fits in half the screen keeps its own height; drag down to close;
+ *  • a taller one opens at half the screen: drag up for full screen (then its content
+ *    scrolls), drag down to go back to half, and down again to close.
+ */
 function SheetHost({
   open,
   onClose,
@@ -129,17 +143,107 @@ function SheetHost({
   children,
 }: PropsWithChildren<{ open: boolean; onClose: () => void; scrollRef: RefObject<ScrollViewInstance | null>; onOffset: (y: number) => void }>) {
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const progress = useSharedValue(0);
   const keyboard = useAnimatedKeyboard();
-  const [height, setHeight] = useState(600);
+  const padBottom = Math.max(30, insets.bottom + 8);
+
+  // Heights on the UI thread: what the content wants, the stop it's at, what it shows now.
+  const natural = useSharedValue(0);
+  const level = useSharedValue(0); // 0 = half (or its own height), 1 = full
+  const h = useSharedValue(0);
+  const start = useSharedValue(0);
+  const anchor = useSharedValue<number | null>(null);
+  const scrollY = useSharedValue(0);
+  const [canScroll, setCanScroll] = useState(true);
+  const halfH = win.height * HALF;
+  const fullH = win.height - insets.top - 12;
 
   useEffect(() => {
-    progress.value = withTiming(open ? 1 : 0, { duration: open ? 450 : 350, easing: ease });
+    progress.set(withTiming(open ? 1 : 0, { duration: open ? 450 : 350, easing: ease }));
   }, [open, progress]);
 
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
-  // Slides up from the bottom, and sits on top of the keyboard when one is open.
-  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * (height + 40) - keyboard.height.value }] }));
+  // New content: start at the low stop again.
+  useEffect(() => {
+    level.set(0);
+    scrollY.set(0);
+    if (!children) {
+      // Closed: the next sheet measures itself from scratch.
+      h.set(0);
+      natural.set(0);
+    }
+  }, [children, level, scrollY, h, natural]);
+
+  const stops = (n: number) => {
+    'worklet';
+    return { lo: Math.min(n, halfH), hi: Math.min(n, fullH) };
+  };
+  const syncScroll = (lv: number, n: number) => {
+    'worklet';
+    // At half, a drag moves the sheet; at full (or when it all fits) the content scrolls.
+    scheduleOnRN(setCanScroll, lv === 1 || n <= halfH);
+  };
+
+  function onContent(contentH: number) {
+    const n = Math.round(contentH + GRAB_H + padBottom);
+    const first = natural.get() === 0 || h.get() === 0;
+    natural.set(n);
+    const { lo, hi } = stops(n);
+    const target = level.get() ? hi : lo;
+    h.set(first ? target : withTiming(target, { duration: 250, easing: ease }));
+    setCanScroll(level.get() === 1 || n <= halfH);
+  }
+
+  const pan = usePanGesture({
+    activeOffsetY: [-8, 8],
+    failOffsetX: [-14, 14],
+    onBegin: () => {
+      'worklet';
+      start.set(h.get());
+      anchor.set(null);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      const { hi } = stops(natural.get());
+      // Full screen with the content scrolled: let it scroll; follow once it's back at the top.
+      if (level.get() === 1 && anchor.get() === null) {
+        if (scrollY.get() > 0 || e.translationY < 0) return;
+        anchor.set(e.translationY);
+      }
+      const dy = e.translationY - (anchor.get() ?? 0);
+      const next = start.get() - dy;
+      // A little give past the top stop.
+      h.set(next > hi ? hi + (next - hi) * 0.15 : Math.max(0, next));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (level.get() === 1 && anchor.get() === null) return; // it was a scroll
+      const { lo, hi } = stops(natural.get());
+      const v = e.velocityY;
+      const cur = h.get();
+      if (cur < lo * 0.6 || (v > 1100 && cur <= lo + 4)) {
+        scheduleOnRN(onClose);
+        return;
+      }
+      let lv = 0;
+      if (hi > lo + 4) lv = cur - v * 0.15 > (lo + hi) / 2 ? 1 : 0;
+      level.set(lv);
+      h.set(withSpring(lv ? hi : lo, { damping: 26, stiffness: 260, mass: 0.9 }));
+      syncScroll(lv, natural.get());
+    },
+  });
+
+  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  // Slides up from the bottom, and sits on top of the keyboard when one is open (never
+  // taller than the room left above it).
+  const panel = useAnimatedStyle(() => {
+    const room = win.height - keyboard.height.get() - insets.top - 12;
+    const shown = h.get() > 0 ? Math.min(h.get(), room) : undefined;
+    return {
+      height: shown,
+      transform: [{ translateY: (1 - progress.get()) * ((shown ?? 600) + 40) - keyboard.height.get() }],
+    };
+  });
 
   if (!children) return null;
 
@@ -148,21 +252,27 @@ function SheetHost({
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
-      <Animated.View
-        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        style={[styles.sheet, { paddingBottom: Math.max(30, insets.bottom + 8), maxHeight: '88%' }, panel]}>
-        <View style={styles.grab} />
-        <ScrollView
-          ref={scrollRef}
-          onScroll={(e) => onOffset(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={32}
-          style={styles.sbody}
-          contentContainerStyle={styles.sbodyContent}
-          bounces={false}
-          keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-      </Animated.View>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.sheet, { paddingBottom: padBottom }, panel]}>
+          <View style={styles.grab} />
+          <ScrollView
+            ref={scrollRef}
+            simultaneousWith={pan}
+            scrollEnabled={canScroll}
+            onScroll={(e) => {
+              scrollY.set(e.nativeEvent.contentOffset.y);
+              onOffset(e.nativeEvent.contentOffset.y);
+            }}
+            onContentSizeChange={(_w, ch) => onContent(ch)}
+            scrollEventThrottle={16}
+            style={styles.sbody}
+            contentContainerStyle={styles.sbodyContent}
+            bounces={false}
+            keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </GestureDetector>
     </View>
   );
 }
@@ -260,7 +370,7 @@ const styles = themed(() => StyleSheet.create({
     alignSelf: 'center',
   },
   sbody: {
-    flexGrow: 0,
+    flex: 1,
   },
   sbodyContent: {
     paddingTop: 6,
