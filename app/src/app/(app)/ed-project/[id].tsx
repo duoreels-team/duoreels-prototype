@@ -19,7 +19,7 @@ import { Icon, type IconName } from '@/components/brand/icons';
 import { WaitingToSend } from '@/components/brand/error-state';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { DButton, DecisionBar } from '@/components/review/bars';
-import { FocusRow, PinChooser } from '@/components/review/note-sheets';
+import { FocusRow, NoteReplies, PinChooser, ReplySheet as NoteReplySheet } from '@/components/review/note-sheets';
 import { VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
@@ -121,7 +121,19 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
   };
 
   const row = (n: Note) => (
-    <EdNoteRow key={n.id} n={n} nv={versionNumber(data, n.version_id)} v={v} me={me} ck={p ? creatorKey(p) : 'M'} ed={ed} focused={n.id === focusId} onTick={() => tick([n.id], !n.done)} onSeek={onSeekNote} />
+    <EdNoteRow key={n.id} projectId={projectId} n={n} nv={versionNumber(data, n.version_id)} v={v} me={me} ck={p ? creatorKey(p) : 'M'} ed={ed} focused={n.id === focusId} onTick={() => tick([n.id], !n.done)} onSeek={onSeekNote}
+      onReply={() =>
+        openSheet(
+          <NoteReplySheet
+            projectId={projectId}
+            note={n}
+            whoKey={creatorKey(p)}
+            whoName={me}
+            onDone={() => openSheet(<EdNotesSheet {...{ projectId, me, onUpload, onSeekNote }} focusId={n.id} />)}
+          />,
+        )
+      }
+    />
   );
 
   return (
@@ -194,7 +206,7 @@ function EdNotesSheet({ projectId, me, onUpload, focusId, onSeekNote }: { projec
 }
 
 /** One of the creator's notes in the editor's list. Ticked: dimmed to 35% (prototype .nrow.n2.done). */
-function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note; nv: number; v: number; me: string; ck: string; ed: string; focused: boolean; onTick: () => void; onSeek?: (n: Note) => void }) {
+function EdNoteRow({ projectId, n, nv, v, me, ck, ed, focused, onTick, onSeek, onReply }: { projectId: string; n: Note; nv: number; v: number; me: string; ck: string; ed: string; focused: boolean; onTick: () => void; onSeek?: (n: Note) => void; onReply: () => void }) {
   const dim = useSharedValue(n.done ? 1 : 0);
   useEffect(() => {
     dim.set(withTiming(n.done ? 1 : 0, { duration: 220 }));
@@ -219,6 +231,11 @@ function EdNoteRow({ n, nv, v, me, ck, ed, focused, onTick, onSeek }: { n: Note;
                   <Text style={styles.nrepText}>{n.reply_text}</Text>
                 </View>
               )}
+            </Pressable>
+            {/* Replies (027), then Reply — same look as the creator's list. */}
+            <NoteReplies projectId={projectId} noteId={n.id} />
+            <Pressable accessibilityRole="button" onPress={onReply} hitSlop={8}>
+              <Text style={styles.nreply}>Reply</Text>
             </Pressable>
           </Animated.View>
           <TickCircle on={n.done} onPress={onTick} />
@@ -823,6 +840,8 @@ const styles = themed(() => StyleSheet.create({
   ntxt: { fontFamily: Font.regular, fontSize: 17, lineHeight: 24, color: Color.white, marginTop: 6 },
   nrep: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: '#3A3A42' },
   nrepText: { flex: 1, fontFamily: Font.regular, fontSize: 15, lineHeight: 20, color: Color.text2 },
+  // Same as the creator's Reply link (note-sheets.tsx nreply).
+  nreply: { marginTop: 12, fontFamily: Font.medium, fontSize: 15, lineHeight: 20, color: Color.meta },
   circ: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: Color.meta, alignItems: 'center', justifyContent: 'center' },
   ndone: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18 },
   ndoneText: { fontFamily: Font.medium, fontSize: 15, lineHeight: 20, color: Color.text2 },

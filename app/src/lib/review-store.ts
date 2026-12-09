@@ -13,9 +13,12 @@ import { fetchReview, type Note, type Version } from '@/lib/review';
 import { onUserChange } from '@/lib/reset-caches';
 import { supabase } from '@/lib/supabase';
 
-export type ReviewData = { status: 'loading' | 'ready' | 'error'; versions: Version[]; notes: Note[] };
+/** A reply under a note (027): anyone on the project, any number, also after Fixed. */
+export type Reply = { id: string; note_id: string; project_id: string; author_id: string | null; body: string; created_at: string; pending?: boolean };
 
-const EMPTY: ReviewData = { status: 'loading', versions: [], notes: [] };
+export type ReviewData = { status: 'loading' | 'ready' | 'error'; versions: Version[]; notes: Note[]; replies: Reply[] };
+
+const EMPTY: ReviewData = { status: 'loading', versions: [], notes: [], replies: [] };
 const store = new Map<string, ReviewData>();
 onUserChange(() => store.clear());
 const listeners = new Set<() => void>();
@@ -44,13 +47,55 @@ export function useReviewData(id: string | undefined) {
 }
 
 export async function loadReview(id: string) {
-  const res = await fetchReview(id);
+  const [res, replies] = await Promise.all([fetchReview(id), fetchReplies(id)]);
   if ('error' in res && res.error) {
     set(id, { ...getReview(id), status: getReview(id).versions.length ? 'ready' : 'error' });
     return;
   }
   const notes = res.notes ?? [];
-  set(id, { status: 'ready', versions: res.versions ?? [], notes: withQueued(id, notes) });
+  // Replies still on their way up stay on screen.
+  const sending = getReview(id).replies.filter((r) => r.pending && !(replies ?? []).some((x) => x.id === r.id));
+  set(id, { status: 'ready', versions: res.versions ?? [], notes: withQueued(id, notes), replies: replies ? [...replies, ...sending] : getReview(id).replies });
+}
+
+const REPLY_COLS = 'id, note_id, project_id, author_id, body, created_at';
+
+/** All replies on this project, oldest first. Null if they couldn't load (keep what we have). */
+async function fetchReplies(projectId: string): Promise<Reply[] | null> {
+  const { data, error } = await supabase.from('note_replies').select(REPLY_COLS).eq('project_id', projectId).order('created_at');
+  if (error) {
+    // 027 not run yet, or offline: the notes still work without replies.
+    if (__DEV__) console.warn('[replies] load failed:', error.message);
+    return null;
+  }
+  return (data ?? []) as Reply[];
+}
+
+/** Replies under one note, oldest first. */
+export function repliesFor(data: ReviewData, noteId: string) {
+  return data.replies.filter((r) => r.note_id === noteId);
+}
+
+/**
+ * Reply to a note. Shows at once, then saves. The id is made on the phone, so a retry
+ * can't add it twice. Returns an error line, or null when it's saved.
+ */
+export async function addReply(projectId: string, noteId: string, body: string): Promise<string | null> {
+  const text = body.trim();
+  if (!text) return null;
+  const { data: auth } = await supabase.auth.getUser();
+  const me = auth.user?.id ?? null;
+  const row: Reply = { id: newId(), note_id: noteId, project_id: projectId, author_id: me, body: text, created_at: new Date().toISOString(), pending: true };
+  const cur = getReview(projectId);
+  set(projectId, { ...cur, replies: [...cur.replies, row] });
+  const { error } = await supabase.from('note_replies').insert({ id: row.id, note_id: noteId, project_id: projectId, body: text });
+  const now = getReview(projectId);
+  if (error && error.code !== '23505') {
+    set(projectId, { ...now, replies: now.replies.filter((r) => r.id !== row.id) });
+    return isNetworkError(error) ? "Couldn't send · check your connection" : "Couldn't send your reply · try again";
+  }
+  set(projectId, { ...now, replies: now.replies.map((r) => (r.id === row.id ? { ...r, pending: false } : r)) });
+  return null;
 }
 
 /** Notes made offline that are still in the outbox stay on screen after a reload. */
@@ -119,6 +164,18 @@ export function useWatchReview(projectId: string | undefined) {
           return;
         }
         soon();
+      })
+      // Replies (027): a new one from the other phone shows under its note.
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'note_replies', filter: `project_id=eq.${projectId}` }, (e) => {
+        const cur = getReview(projectId);
+        if (e.eventType === 'DELETE') {
+          const gone = (e.old as Partial<Reply>).id;
+          set(projectId, { ...cur, replies: cur.replies.filter((r) => r.id !== gone) });
+          return;
+        }
+        const row = e.new as Reply;
+        if (cur.replies.some((r) => r.id === row.id)) return;
+        set(projectId, { ...cur, replies: [...cur.replies, row].sort((a, b) => a.created_at.localeCompare(b.created_at)) });
       })
       .subscribe();
     const off = onLive((ev) => {

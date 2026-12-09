@@ -22,7 +22,7 @@ import { sendNotes as saveSend, unsendNotes } from '@/lib/flow';
 import { person } from '@/lib/people';
 import { editorName, type Project } from '@/lib/projects';
 import { fmt, fmtRange, type Note, type NoteKind } from '@/lib/review';
-import { deleteNoteLater, drafts as draftsOf, sentNotes, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
+import { addReply, deleteNoteLater, drafts as draftsOf, repliesFor, sentNotes, updateNotes, useReviewData, versionNumber } from '@/lib/review-store';
 import { AI_FAIL, aiCall } from '@/lib/ai';
 import { useSignedUrl } from '@/lib/storage';
 import { useAuth } from '@/providers/auth-provider';
@@ -475,7 +475,7 @@ function NotesBody({
               {doneOpen &&
                 doneA.map((n) => (
                   <FocusRow key={n.id} on={n.id === focusId}>
-                    <AllRow n={n} picture={picture} v={v} nv={versionNumber(data, n.version_id)} projectId={projectId} onSeek={onSeekNote && (() => onSeekNote(n))} openReply={() => {}} />
+                    <AllRow n={n} picture={picture} v={v} nv={versionNumber(data, n.version_id)} projectId={projectId} onSeek={onSeekNote && (() => onSeekNote(n))} openReply={() => openSheet(<ReplySheet projectId={projectId} note={n} onDone={() => openSheet(<NotesSheet {...{ projectId, picture, onEditDraft, onApprove, onSent, onSeekNote }} initialTab="all" />)} />)} />
                   </FocusRow>
                 ))}
             </>
@@ -510,11 +510,10 @@ function AllRow({ n, picture, v, nv, projectId, openReply, onSeek }: { n: Note; 
             <Text style={styles.nrepText}>{n.reply_text}</Text>
           </View>
         )}
-        {!n.done && (
-          <Pressable accessibilityRole="button" onPress={openReply} hitSlop={8}>
-            <Text style={styles.nreply}>Reply</Text>
-          </Pressable>
-        )}
+        <NoteReplies projectId={projectId} noteId={n.id} />
+        <Pressable accessibilityRole="button" onPress={openReply} hitSlop={8}>
+          <Text style={styles.nreply}>Reply</Text>
+        </Pressable>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -531,11 +530,35 @@ function AllRow({ n, picture, v, nv, projectId, openReply, onSeek }: { n: Note; 
   );
 }
 
+/* ================= replies under a note (027) ================= */
+
+/** Every reply under a note, oldest first, drawn like the note's reply line (avatar + text). */
+export function NoteReplies({ projectId, noteId }: { projectId: string; noteId: string }) {
+  const data = useReviewData(projectId);
+  const list = repliesFor(data, noteId);
+  if (!list.length) return null;
+  return (
+    <>
+      {list.map((r) => (
+        <View key={r.id} style={[styles.nrep, r.pending && { opacity: 0.6 }]}>
+          <Avatar k={r.author_id ?? 'X'} size={18} />
+          <Text style={styles.nrepText}>{r.body}</Text>
+        </View>
+      ))}
+    </>
+  );
+}
+
 /* ================= ReplySheet ================= */
 
-export function ReplySheet({ projectId, note, onDone }: { projectId: string; note: Note; onDone: () => void }) {
+/**
+ * Reply under a note. `whoKey` / `whoName` say whose note it is as THIS phone sees it
+ * (the editor's phone passes the creator); the creator's phone uses the note's own key.
+ */
+export function ReplySheet({ projectId, note, onDone, whoKey, whoName }: { projectId: string; note: Note; onDone: () => void; whoKey?: string; whoName?: string }) {
   const { toast } = useOverlay();
   const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
   const input = useRef<TextInputInstance>(null);
   useEffect(() => {
     const t = setTimeout(() => input.current?.focus(), 350);
@@ -544,9 +567,9 @@ export function ReplySheet({ projectId, note, onDone }: { projectId: string; not
   return (
     <View>
       <View style={styles.noteHead}>
-        <Avatar k={note.by_key} size={26} />
+        <Avatar k={whoKey ?? note.by_key} size={26} />
         <Text style={styles.noteHeadText}>
-          Reply to {note.by_key === 'M' ? 'your note' : person(note.by_key).name} · {fmt(note.time_seconds)}
+          Reply to {whoName ?? (note.by_key === 'M' ? 'your note' : person(note.by_key).name)} · {fmt(note.time_seconds)}
         </Text>
       </View>
       <View style={styles.quote}>
@@ -567,10 +590,14 @@ export function ReplySheet({ projectId, note, onDone }: { projectId: string; not
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send reply"
+          disabled={sending}
           onPress={async () => {
             const v = text.trim();
             if (!v) return;
-            await updateNotes(projectId, [note.id], { reply_text: v, reply_by_key: 'M' });
+            setSending(true);
+            const err = await addReply(projectId, note.id, v);
+            setSending(false);
+            if (err) return toast(err);
             onDone();
             toast('Reply sent');
           }}
