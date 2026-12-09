@@ -19,7 +19,11 @@ import { Icon, type IconName } from '@/components/brand/icons';
 import { WaitingToSend } from '@/components/brand/error-state';
 import { UploadBar } from '@/components/brand/upload-bar';
 import { DButton, DecisionBar } from '@/components/review/bars';
-import { FocusRow, NoteReplies, PinChooser, ReplySheet as NoteReplySheet } from '@/components/review/note-sheets';
+import { FocusRow, NoteReplies, ReplySheet as NoteReplySheet } from '@/components/review/note-sheets';
+import { FrameNotes } from '@/components/review/frame-notes';
+import { DrawingOverlay } from '@/components/review/draw-layer';
+import { Image } from 'expo-image';
+import { useSignedUrl } from '@/lib/storage';
 import { VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
@@ -64,6 +68,12 @@ function useMedia(v: Version | null) {
     };
   }, [v]);
   return { picture: v ? picture : null, videoUrl: v ? videoUrl : null };
+}
+
+/** A saved drawing (PNG in Storage) over the frame it was drawn on. */
+function DrawingImage({ path }: { path: string }) {
+  const url = useSignedUrl(path);
+  return url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="fill" pointerEvents="none" /> : null;
 }
 
 /* ---------- the creator's notes (edNotesSheet) ---------- */
@@ -486,7 +496,11 @@ export default function EditorProject() {
   const isDemo = useIsDemo();
   const { payment } = useProjectPayment(id);
   const saveFailed = useSaveFailed();
-  const cur = currentVersion(data);
+  // Versions › an older one: the same screen, read-only, with the notes from that round.
+  const [viewNum, setViewNum] = useState<number | null>(null);
+  const latest = currentVersion(data);
+  const cur = (viewNum ? data.versions.find((x) => x.number === viewNum) : null) ?? latest;
+  const old = !!cur && !!latest && cur.id !== latest.id;
   const { picture, videoUrl } = useMedia(cur);
   const [t, setT] = useState(3);
   const [clock, setClock] = useState<Clock>({ playing: false, seekNonce: 0, seekTo: 3 });
@@ -499,10 +513,19 @@ export default function EditorProject() {
     loadReview(id);
   }, [id]);
   useWatchReview(id);
+  // A new version arrives: back to the latest.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per version
+  useEffect(() => setViewNum(null), [latest?.id]);
 
   const notes = useMemo(() => data.notes.filter((n) => n.by_key === 'M' && n.status === 'sent' && n.kind !== 'pin'), [data.notes]);
   const open = notes.filter((n) => !n.done);
-  const pins = useMemo(() => (cur ? notes.filter((n) => n.version_id === cur.id || !n.done).map((n) => ({ id: n.id, t: n.time_seconds, by: 'M' })) : []), [notes, cur]);
+  const pins = useMemo(
+    () => (cur ? notes.filter((n) => n.version_id === cur.id || (!old && !n.done)).map((n) => ({ id: n.id, t: n.time_seconds, by: 'M' })) : []),
+    [notes, cur, old],
+  );
+  // The creator's notes at this moment, drawn on the picture while paused (same as their screen).
+  const frameNotes = useMemo(() => (cur ? notes.filter((n) => (n.version_id === cur.id || (!old && !n.done)) && Math.abs(n.time_seconds - t) < 1.2) : []), [notes, cur, old, t]);
+  const drawingHere = useMemo(() => (cur ? (notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && Math.abs(n.time_seconds - t) < 2) ?? null) : null), [notes, cur, t]);
   const [activePin, setActivePin] = useState<string | null>(null);
   const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTime = useCallback((x: number) => setT(x), []);
@@ -544,28 +567,16 @@ export default function EditorProject() {
         }}
       />,
     );
+  // Tap a pin: stop on that second and show the note on the picture. Tap its words to open it in NOTES.
   const jumpToNote = (noteId: string) => {
     const n = notes.find((x) => x.id === noteId);
     if (!n) return;
     seek(n.time_seconds);
     lightPin(n.id);
-    openNotes(n.id);
   };
   const onPin = (ids: string[]) => {
-    if (ids.length === 1) {
-      jumpToNote(ids[0]);
-      return;
-    }
-    setClock((c) => ({ ...c, playing: false }));
-    openSheet(
-      <PinChooser
-        notes={ids.map((x) => notes.find((n) => n.id === x)).filter((n): n is Note => !!n)}
-        onPick={(n) => {
-          closeSheet();
-          setTimeout(() => jumpToNote(n.id), 420);
-        }}
-      />,
-    );
+    const list = ids.map((x) => notes.find((n) => n.id === x)).filter((n): n is Note => !!n);
+    if (list.length) jumpToNote(list.sort((a, b) => a.time_seconds - b.time_seconds)[0].id);
   };
 
   async function pickVideo() {
@@ -604,6 +615,18 @@ export default function EditorProject() {
     const all = [...ticked, ...open.filter((n) => n.body).map((n) => n.body.replace(/[.!?]+$/, ''))];
     return all.length ? `${all.slice(0, 4).join('; ')}.` : '';
   })();
+
+  const versionsSheet = () =>
+    openSheet(
+      <VersionsSheet
+        projectId={id}
+        viewing={cur?.number}
+        onOpen={(num) => {
+          closeSheet();
+          setViewNum(num === v ? null : num);
+        }}
+      />,
+    );
 
   const upload = () => openSheet(<EdUploadSheet project={p} me={me} open={open.length} onPick={pickVideo} onLink={sendLink} />);
 
@@ -673,17 +696,23 @@ export default function EditorProject() {
     if (!m.free) setTimeout(() => toast(`Paid ${usd(m.onApproval)} · arrives ${shortDate(addDays(null, 2))}`), 900);
   }
 
-  let decide: React.ReactNode;
-  // Real accounts: what the payment really is (023). The demo account keeps the sample lines.
-  const payLine = payment ? `${centsUsd(payment.amount_cents)} · ${statusLabel(payment, true).toLowerCase()}` : null;
-  if (p.status === 'done')
-    decide = <DecisionBar who={ck} title={`v${v} is final`} sub={isDemo ? (m.free ? `Thanks from ${me}` : `${usd(m.price)} paid · thanks from ${me}`) : (payLine ?? `Thanks from ${me}`)} />;
-  else if (waiting)
+  // The bar above the tools is only there when there's something for you to do (or you're
+  // looking at an old version and need the way back). Waiting and done are in the title line.
+  let decide: React.ReactNode = null;
+  if (old && cur) {
+    const nOld = notes.filter((n) => n.version_id === cur.id).length;
     decide = (
-      <DecisionBar who={ck} title={`v${v} sent to ${me}`} sub={isDemo ? (m.free ? `${me} is reviewing` : `${usd(m.now)} earned · ${me} is reviewing`) : payLine ? `${payLine} · ${me} is reviewing` : `${me} is reviewing`}>
-        {isDemo && <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />}
+      <DecisionBar icon="lock" title={`v${cur.number} · read only`} sub={`${nOld} note${nOld === 1 ? '' : 's'} from that round · tap a pin to see one`}>
+        <DButton label={`Back to v${v}`} tone="control" onPress={() => setViewNum(null)} />
       </DecisionBar>
     );
+  } else if (p.status === 'done') decide = null;
+  else if (waiting)
+    decide = isDemo ? (
+      <DecisionBar who={ck} title={`Demo · ${me} is reviewing`} sub={m.free ? 'Pretend they approve' : `${usd(m.now)} earned so far`}>
+        <DButton label="Demo: approve" tone="control" icon="bolt" onPress={demoApprove} />
+      </DecisionBar>
+    ) : null;
   else
     decide = (
       <DecisionBar who={ck} title={`${notes.length} notes · ${notes.length - open.length} fixed`} sub={open.length ? `${open.length} open · v${v + 1} due ${weekday(p.due_date)}` : `All fixed · ready for v${v + 1}`}>
@@ -692,7 +721,7 @@ export default function EditorProject() {
     );
 
   const tools: [IconName, string, () => void, boolean][] = [
-    ['upload', 'Upload', upload, waiting || p.status === 'done'],
+    ['upload', 'Upload', upload, waiting || p.status === 'done' || old],
     ['footage', 'Footage', footageSheet, false],
     ['list', 'Brief', briefSheet, false],
     ['chat', 'Reply', replySheet, false],
@@ -721,7 +750,9 @@ export default function EditorProject() {
 
       <View style={styles.player}>
         <Stage kind={!v ? 'empty' : cur?.media_kind === 'video' && videoUrl ? 'video' : 'image'} videoUrl={videoUrl} picture={picture} duration={dur} clock={clock} onTime={onTime} onEnd={onEnd} editorName={editorName(p)}>
+          {drawingHere?.drawing_path ? <DrawingImage path={drawingHere.drawing_path} /> : drawingHere?.drawing_svg ? <DrawingOverlay svg={drawingHere.drawing_svg} /> : null}
           {v > 0 && <Pressable accessibilityLabel="Play or pause" style={StyleSheet.absoluteFill} onPress={() => setClock((c) => ({ ...c, playing: !c.playing }))} />}
+          {v > 0 && !clock.playing && frameNotes.length > 0 && <FrameNotes notes={frameNotes} hasDrawing={!!(drawingHere?.drawing_path || drawingHere?.drawing_svg)} onOpen={(n) => openNotes(n.id)} />}
           {v > 0 && !clock.playing && (
             <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={() => setClock((c) => ({ ...c, playing: true }))} style={styles.pbtn}>
               <Icon name="play" size={30} />
@@ -736,11 +767,11 @@ export default function EditorProject() {
         </Text>
         <View style={styles.flex} />
         <IconButton name={clock.playing ? 'pause' : 'play'} label="Play" onPress={() => setClock((c) => ({ ...c, playing: !c.playing }))} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Versions" disabled={!v} onPress={() => openSheet(<VersionsSheet projectId={id} />)} style={({ pressed }) => [styles.vchip, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.lab}>v{Math.max(v, 1)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Versions" disabled={!v} onPress={versionsSheet} style={({ pressed }) => [styles.vchip, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.lab}>v{cur?.number ?? Math.max(v, 1)}</Text>
           {v > 0 && <Icon name="down" size={14} />}
         </Pressable>
-        {v > 1 && <IconButton name="compare" size={20} label="Compare" onPress={() => openSheet(<VersionsSheet projectId={id} />)} />}
+        {v > 1 && !old && <IconButton name="compare" size={20} label="Versions" onPress={versionsSheet} />}
       </View>
 
       <Strip
