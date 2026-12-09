@@ -82,8 +82,8 @@ function xmlFor(name: IconName, strokeWidth: number) {
   if (name !== 'spark') {
     return `<svg viewBox="0 0 24 24" fill="none" ${stroke}>${body}</svg>`;
   }
-  const cw = 11;
-  return `<svg viewBox="0 0 24 24" fill="none"><defs><mask id="clapCut"><rect width="24" height="24" fill="#fff"/><rect x="11.4" y="-2" width="${cw + 4}" height="${cw + 2.6}" rx="3" fill="#000"/></mask></defs><g mask="url(#clapCut)" ${stroke}>${body}</g><svg x="13" y="-0.6" width="${cw}" height="${cw}" viewBox="0 0 32 32">${clapXml('vip', 'sp')}</svg></svg>`;
+  // AI features and credits: just the letters "AI", solid, so it reads at 14 pt.
+  return `<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M1.6 20 7.3 4h4.4l5.7 16h-4.1l-1.1-3.3H6.8L5.7 20Z M7.9 13.4h3.2L9.5 8.4Z M18.6 4h3.8v16h-3.8Z"/></svg>`;
 }
 
 export function Icon({
