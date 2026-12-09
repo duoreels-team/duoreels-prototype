@@ -4,9 +4,9 @@
  * NEW: "Saved · N" entry and a "No editors match" empty state.
  */
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,6 +47,16 @@ function MarketplaceScreen() {
   const insets = useSafeAreaInsets();
   const market = useMarket();
   const { profile } = useAuth();
+  // Every time you open Marketplace: fetch the editors again, so a page an editor just
+  // finished (Open for work + a package) shows up without restarting the app.
+  // (The first open already loads them, so that one is skipped.)
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) firstFocus.current = false;
+      else loadMarket(true);
+    }, []),
+  );
   const { openSheet, closeSheet, toast } = useOverlay();
 
   // Prototype mkInviteOwn: a sheet with the link, a copy button and Share link.

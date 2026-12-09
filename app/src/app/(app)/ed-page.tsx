@@ -19,8 +19,9 @@ import { edStyles, List, Row, SecButton } from '@/components/editor/ed-bits';
 import { reelSource, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { useIsDemo } from '@/lib/account';
-import { getEd, setEd, useEd, type Package } from '@/lib/ed-state';
+import { edSaved, getEd, setEd, useEd, type Package } from '@/lib/ed-state';
 import { humanError } from '@/lib/errors';
+import { loadMarket } from '@/lib/market';
 import { changeMyPhoto } from '@/lib/my-photo';
 import { pickReel, removeReelCover } from '@/lib/my-reels';
 import { parseMoney, usd } from '@/lib/review';
@@ -83,9 +84,17 @@ export default function EdPageScreen() {
             accessibilityRole="button"
             accessibilityLabel="Save"
             hitSlop={8}
-            onPress={() => {
+            onPress={async () => {
               router.back();
-              toast('Page updated');
+              // Wait for the last change to reach the server, then say where the page stands.
+              const ok = await edSaved();
+              if (!ok) return; // the failed change already said so
+              if (demo) return toast('Page updated');
+              loadMarket(true);
+              const s = getEd();
+              if (!s.open) toast('Saved · turn on Open for work to show in Marketplace', undefined, false, 4000);
+              else if (s.pk.length === 0) toast('Saved · add a package to show in Marketplace', undefined, false, 4000);
+              else toast('Saved · your page is in Marketplace');
             }}
             style={({ pressed }) => [styles.save, pressed && { opacity: 0.6 }]}>
             <Text style={styles.saveText}>Save</Text>

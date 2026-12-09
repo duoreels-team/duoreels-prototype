@@ -142,6 +142,7 @@ function toRow(next: EdState, change: Partial<EdState>) {
 }
 
 let saving: Promise<unknown> = Promise.resolve();
+let failures = 0;
 
 /** Change it on screen now and save it. Calls onError if saving fails (the change is put back). */
 export function setEd(change: Partial<EdState> | ((s: EdState) => Partial<EdState>), onError?: (msg: string) => void) {
@@ -163,12 +164,20 @@ export function setEd(change: Partial<EdState> | ((s: EdState) => Partial<EdStat
       problem = e;
     }
     if (problem && mine === gen) {
+      failures++;
       console.warn('[editor page] save failed:', problem);
       state = { ...before, status: state.status };
       emit();
       onError?.(humanError(problem, 'Couldn’t save that · try again'));
     }
   });
+}
+
+/** Resolves once every change made so far has been sent: true if none of them failed. */
+export async function edSaved() {
+  const before = failures;
+  await saving;
+  return failures === before;
 }
 
 export function getEd() {
