@@ -23,7 +23,8 @@ function mmss(total: number) {
 export default function SignInWithEmailScreen() {
   const { sendCode, verifyCode } = useAuth();
 
-  const [email, setEmail] = useState('');
+  // Web: "Email me the link" from the phone brings ?email=… so it's already filled in.
+  const [email, setEmail] = useState(() => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('email') ?? '' : ''));
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);

@@ -9,11 +9,12 @@
  */
 import type { Project } from '@/lib/projects';
 
-export const WEB_BASE = 'https://duoreels-team.github.io/duoreels-prototype/app-web';
+export const WEB_BASE = 'https://duoreels.app/app';
 
 /** The project on a computer, or the project list when there is no project. */
-export function webLink(p?: Pick<Project, 'id'> | null) {
-  return p?.id ? `${WEB_BASE}/?open=ed-project/${p.id}` : WEB_BASE;
+export function webLink(p?: Pick<Project, 'id'> | null, email?: string) {
+  const q = [p?.id ? `open=ed-project/${p.id}` : '', email ? `email=${encodeURIComponent(email)}` : ''].filter(Boolean).join('&');
+  return q ? `${WEB_BASE}/?${q}` : `${WEB_BASE}/`;
 }
 
 /** "duoreels-team.github.io/…/ed-project/1a2b…" — short enough for one line; Copy gives the full link. */
