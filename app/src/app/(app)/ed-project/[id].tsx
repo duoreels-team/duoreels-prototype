@@ -775,7 +775,7 @@ export default function EditorProject() {
       </View>
 
       <Strip
-        style={{ marginTop: 22, marginBottom: 8, marginHorizontal: 16 }}
+        style={{ marginTop: 22, marginBottom: 8, marginHorizontal: 12 }}
         duration={dur}
         t={t}
         frames={v ? { picture, videoUrl } : 'empty'}

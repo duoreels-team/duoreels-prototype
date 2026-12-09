@@ -30,7 +30,7 @@ import { isRealKey, person } from '@/lib/people';
 import { mmss } from '@/lib/projects';
 import { onUserChange } from '@/lib/reset-caches';
 import { AI_FAIL, aiCall } from '@/lib/ai';
-import { SMALLER_VIDEO } from '@/lib/project-files';
+import { linkSource as linkSourceOf, SMALLER_VIDEO } from '@/lib/project-files';
 import { fetchTemplates } from '@/lib/templates';
 import { UseTemplateSheet } from '@/components/templates/template-sheet';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
@@ -54,7 +54,8 @@ type Clip = {
   task?: UploadTask;
 };
 
-type Ref = { key: string; thumb: string; paths: string[]; footageId?: string };
+/** A reference: a photo / video from your phone (thumb), or a link to a post (TikTok, Instagram…). */
+type Ref = { key: string; thumb?: string; link?: string; source?: string; paths: string[]; footageId?: string };
 
 /* The clip list sheet reads the clips live (they keep uploading while it's open). */
 let clipSnap: Clip[] = [];
@@ -362,6 +363,41 @@ export default function NewProjectScreen() {
   }
 
   /* ---------- References (npRef) ---------- */
+
+  /** + Add: a post you like (paste its link) or something from Photos. */
+  function addRefSheet() {
+    openSheet(
+      <RefSheet
+        onPhotos={() => {
+          closeSheet();
+          setTimeout(npRef, 420);
+        }}
+        onLink={(url) => {
+          closeSheet();
+          addRefLink(url);
+        }}
+      />,
+    );
+  }
+
+  function addRefLink(url: string) {
+    const key = newKey('r');
+    const source = linkSourceOf(url);
+    setRefs((list) => [...list, { key, link: url, source, paths: [] }]);
+    (async () => {
+      const pid = await ensureDraft();
+      const { data, error } = await supabase
+        .from('footage')
+        .insert({ project_id: pid, title: `${source} post`, link_url: url, kind: 'reference', added_by: session?.user.id })
+        .select('id')
+        .single();
+      if (error) throw error;
+      setRefs((list) => list.map((r) => (r.key === key ? { ...r, footageId: data.id } : r)));
+    })().catch(() => {
+      setRefs((list) => list.filter((r) => r.key !== key));
+      toast("Couldn't add that link. Try again.", undefined, false);
+    });
+  }
 
   async function npRef() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, quality: 0.9, videoExportPreset: SMALLER_VIDEO });
@@ -837,13 +873,22 @@ export default function NewProjectScreen() {
             <Text style={styles.lbl}>REFERENCES</Text>
             <View style={styles.refs}>
               {refs.map((r) => (
-                <View key={r.key} style={styles.reel}>
-                  <Image source={{ uri: r.thumb }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                </View>
+                <Animated.View key={r.key} entering={clipIn} style={styles.reel}>
+                  {r.thumb ? (
+                    <Image source={{ uri: r.thumb }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  ) : (
+                    <View style={styles.refLink}>
+                      <Icon name="link" size={20} color={Color.white} />
+                      <Text style={styles.refLinkText} numberOfLines={2}>
+                        {r.source}
+                      </Text>
+                    </View>
+                  )}
+                </Animated.View>
               ))}
-              <Pressable accessibilityRole="button" onPress={npRef} style={({ pressed }) => [styles.addRef, pressed && styles.pressed]}>
+              <Pressable accessibilityRole="button" onPress={addRefSheet} style={({ pressed }) => [styles.addRef, pressed && styles.pressed]}>
                 <Icon name="plus" size={20} color={Color.text2} />
-                <Text style={styles.addRefText}>Add a link</Text>
+                <Text style={styles.addRefText}>Add</Text>
               </Pressable>
             </View>
 
@@ -1071,6 +1116,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
+  refChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   refs: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1094,6 +1140,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
+  refLink: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6, backgroundColor: Color.control },
+  refLinkText: { fontFamily: Font.semibold, fontSize: 13, lineHeight: 16, color: Color.white, textAlign: 'center' },
   addRefText: {
     fontFamily: Font.medium,
     fontSize: 14,
@@ -1134,3 +1182,52 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 });
+
+const SOCIAL = ['TikTok', 'Instagram', 'YouTube', 'Xiaohongshu', 'Pinterest', 'X', 'Any link'];
+
+/** Add a reference: paste the link to a post (any platform) or pick from Photos. */
+function RefSheet({ onPhotos, onLink }: { onPhotos: () => void; onLink: (url: string) => void }) {
+  const [text, setText] = useState('');
+  const [where, setWhere] = useState<string | null>(null);
+  const url = (() => {
+    const t = text.trim();
+    if (!t) return null;
+    const u = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+    return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(u) ? u : null;
+  })();
+  return (
+    <View>
+      <Text style={[styles.lbl, { marginTop: 4 }]}>ADD A REFERENCE</Text>
+      <Text style={[styles.meta, { marginBottom: 12 }]}>A post you like, so your editor sees the style you want.</Text>
+      <View style={styles.refChips}>
+        {SOCIAL.map((n) => (
+          <Chip key={n} icon="link" iconSize={14} label={n} height={34} on={where === n} onPress={() => setWhere(n)} />
+        ))}
+      </View>
+      <View style={styles.plink}>
+        <Icon name="link" size={18} color={Color.text2} />
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={where && where !== 'Any link' ? `Paste the ${where} link` : 'Paste a link'}
+          placeholderTextColor={Color.meta}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          selectionColor={Color.violet}
+          keyboardAppearance="dark"
+          returnKeyType="done"
+          onSubmitEditing={() => url && onLink(url)}
+          style={styles.plinkInput}
+        />
+      </View>
+      <BigButton label="Add link" disabled={!url} onPress={() => url && onLink(url)} style={{ marginTop: 12 }} />
+      <Pressable accessibilityRole="button" onPress={onPhotos} style={({ pressed }) => [styles.templateRow, { marginTop: 12 }, pressed && styles.rowPressed]}>
+        <Icon name="image" size={18} color={Color.text2} />
+        <Text style={[styles.lab, styles.flex]}>From Photos instead</Text>
+        <Icon name="chev" size={16} />
+      </Pressable>
+      <View style={{ height: 12 }} />
+    </View>
+  );
+}

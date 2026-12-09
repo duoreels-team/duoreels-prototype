@@ -24,6 +24,7 @@ import { ProjectSheet } from '@/components/home/project-sheet';
 import { useInviteEditor } from '@/components/new-project/invite-editor';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
+import { VoiceReviewSheet } from '@/components/review/voice-review-sheet';
 import { useDemo } from '@/components/review/use-demo';
 import { ProjectMissing } from '@/components/brand/project-missing';
 import { useIsDemo } from '@/lib/account';
@@ -354,14 +355,27 @@ export default function ReviewScreen() {
       setMode('voiceFail');
       return;
     }
-    let made = 0;
-    for (const seg of segments) {
-      const at = Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + seg.start));
-      const note = await addNote(id, { version_id: cur.id, time_seconds: Math.round(at * 10) / 10, body: seg.text.trim(), kind: 'voice', audio_path: path });
-      if (note) made += 1;
-    }
-    setVoiceCount(made);
-    setMode(made ? 'voiceDone' : 'voiceFail');
+    // Check before anything is pinned: fix words, drop parts, then Add.
+    const parts = segments.map((seg) => ({ at: Math.round(Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + seg.start)) * 10) / 10, text: seg.text.trim() }));
+    const vid = cur.id;
+    setMode(null);
+    openSheet(
+      <VoiceReviewSheet
+        parts={parts}
+        onDiscard={closeSheet}
+        onAdd={async (keep) => {
+          closeSheet();
+          let made = 0;
+          for (const part of keep) {
+            const note = await addNote(id, { version_id: vid, time_seconds: part.at, body: part.text.trim(), kind: 'voice', audio_path: path });
+            if (note) made += 1;
+          }
+          if (made && keep[0]) seek(keep[0].at);
+          setVoiceCount(made);
+          setMode(made ? 'voiceDone' : 'voiceFail');
+        }}
+      />,
+    );
   }
 
   function onTool(k: ToolKey) {
@@ -953,7 +967,7 @@ const styles = StyleSheet.create({
   strip: {
     marginTop: 22,
     marginBottom: 8,
-    marginHorizontal: 16,
+    marginHorizontal: 12,
   },
   loadingBar: {
     minHeight: 68,
