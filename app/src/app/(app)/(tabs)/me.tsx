@@ -152,7 +152,7 @@ export default function MeScreen() {
         <Text style={[styles.t20, { marginTop: 4, marginBottom: 12 }]}>Switch account</Text>
         <View style={styles.list}>
           <View style={styles.row}>
-            <Avatar k={me} size={36} />
+            <Avatar k={me} size={36} view={editorView ? 'editor' : 'creator'} />
             <View style={styles.flex}>
               <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(me)}</Text>
               <Text style={styles.meta}>{rl('me')} · signed in</Text>
@@ -171,7 +171,7 @@ export default function MeScreen() {
                 toast(`Now in ${otherRole} view`, undefined, false);
               }}
               style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
-              <Avatar k={other} size={36} />
+              <Avatar k={other} size={36} view={otherRole} />
               <View style={styles.flex}>
                 <Text style={[styles.rowTitle, { fontSize: 16 }]}>{nm(other)}</Text>
                 <Text style={styles.meta}>{rl('other')}</Text>

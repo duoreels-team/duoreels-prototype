@@ -34,7 +34,7 @@ export async function loadDmThreads(): Promise<DmThread[]> {
   const { data, error } = await supabase.rpc('dm_threads');
   if (error) throw error;
   const rows = (data as DmThread[] | null) ?? [];
-  for (const r of rows) rememberPerson(r.other, r.name || 'Someone', r.avatar_url);
+  for (const r of rows) rememberPerson(r.other, r.name || 'Someone', r.avatar_url, undefined, true);
   return rows;
 }
 
@@ -44,7 +44,7 @@ export async function loadDm(other: string): Promise<Message[] | null> {
   if (error) throw error;
   if (!data) return null;
   const d = data as { name: string | null; avatar_url: string | null; msgs: { id: string; from_me: boolean; body: string; created_at: string }[] };
-  rememberPerson(other, d.name || 'Someone', d.avatar_url);
+  rememberPerson(other, d.name || 'Someone', d.avatar_url, undefined, true);
   return d.msgs.map((m) => dmToMessage(m, other));
 }
 

@@ -236,11 +236,13 @@ export function Chip({
 
 /* ---------- avatar: coloured circle with the initial ---------- */
 
-export function Avatar({ k, size = 24, ring }: { k: string; size?: number; ring?: string }) {
+export function Avatar({ k, size = 24, ring, view }: { k: string; size?: number; ring?: string; view?: 'creator' | 'editor' }) {
   const { profile } = useAuth();
   const p = isMe(k) ? person('M') : person(k);
-  // Creator and editor each have their own photo (029): show the one for the view you're in.
-  const role = useViewRoleMaybe();
+  // Creator and editor each have their own photo (029): show the one for the view you're in,
+  // or the one asked for (Switch account lists both of your photos side by side).
+  const viewNow = useViewRoleMaybe();
+  const role = view ?? viewNow;
   const col = role === 'editor' && profile?.editor_avatar_url !== undefined ? 'editor_avatar_url' : 'avatar_url';
   const justPicked = usePendingPhoto(col);
   // "M" (or your own account id) is you: your photo (the one you just picked, while it

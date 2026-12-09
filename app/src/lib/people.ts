@@ -31,9 +31,12 @@ type Person = { name: string; last: string; color: string; photo?: string | null
  */
 const REAL = new Map<string, Person>();
 
-export function rememberPerson(key: string, name: string, photo?: string | null, color = '#3D8BFF') {
+export function rememberPerson(key: string, name: string, photo?: string | null, color = '#3D8BFF', keepPhoto = false) {
   const [first, ...rest] = (name || 'Someone').trim().split(/\s+/);
-  REAL.set(key, { name: first, last: rest.join(' '), color, photo: photo ?? null });
+  // keepPhoto: Messages only know the creator photo, so they never replace the editor photo
+  // a project already showed for that person (029: two photos per account).
+  const known = keepPhoto ? REAL.get(key) : undefined;
+  REAL.set(key, { name: first, last: rest.join(' '), color: known?.color ?? color, photo: known ? known.photo : (photo ?? null) });
 }
 
 /** A real person (not one of the prototype's letters). */
