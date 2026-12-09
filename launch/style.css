@@ -218,3 +218,7 @@ h2{font-size:clamp(44px,6vw,96px)}
 .qrwrap #qr img,.qrwrap #qr canvas{width:102px!important;height:102px!important}
 @media (max-width:1100px){.dl3{grid-template-columns:1fr 1fr}.dlc.main{grid-column:1/-1}}
 @media (max-width:700px){.dl3{grid-template-columns:1fr}.qrwrap{display:none}.dlc{min-height:0;padding:26px}.dlc.main .dlt{font-size:46px}.flow{gap:24px}}
+/* v6: never stretch a picture */
+img{height:auto}
+.phone{aspect-ratio:620/1342;height:auto;object-fit:cover}
+.browser img{width:100%;height:auto;aspect-ratio:1440/900;object-fit:cover}
