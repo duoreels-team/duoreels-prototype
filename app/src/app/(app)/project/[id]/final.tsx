@@ -13,7 +13,6 @@ import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, IconButton, Seg, Tag } from '@/components/brand/bits';
-import { FitBackdrop } from '@/components/brand/fit-backdrop';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
@@ -33,10 +32,9 @@ import { useProject } from '@/providers/projects-provider';
 
 function FinalVideo({ url, poster }: { url: string; poster: ImageSource | null }) {
   const player = useVideoPlayer(url, (p) => p.play());
-  // Shown whole, any shape; the blurred cover fills the sides.
+  // Shown whole, any shape, centred on the plain box (no blur), like a phone editor's canvas.
   return (
     <>
-      <FitBackdrop source={poster} />
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />
     </>
   );
@@ -106,7 +104,6 @@ export default function FinalScreen() {
       <PageTop title={p.name} sub={`v${p.current_version} approved`} right={<IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${p.name} · ${webLink(p)}` }).catch(() => {})} />} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.video}>
-          <FitBackdrop source={pic} />
           {pic && <Image source={pic} style={StyleSheet.absoluteFill} contentFit="contain" />}
           {playing && url && <FinalVideo url={url} poster={pic} />}
           <Tag label="Approved · final" tone="violet" height={24} style={styles.tag} />
