@@ -59,7 +59,7 @@ export function OverlayProvider({ children }: PropsWithChildren) {
     closeTimer.current = setTimeout(() => setSheet(null), 450);
   }, []);
 
-  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = 2800, label = 'Undo') => {
+  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = undo ? 2800 : 1800, label = 'Undo') => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastItem({ id: Date.now(), text, undo, icon, ms, label });
     toastTimer.current = setTimeout(() => setToastItem(null), ms + 360);
@@ -297,7 +297,9 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
   }, [item.ms]);
   if (out) return null;
   return (
-    <View style={[styles.toastHost, { top: insets.top + 7 }]} pointerEvents="box-none">
+    // A toast never blocks the screen: taps go straight through to what's under it (Save,
+    // the top bar…). Only a toast with Undo can be tapped, and only on its button.
+    <View style={[styles.toastHost, { top: insets.top + 7 }]} pointerEvents={item.undo ? 'box-none' : 'none'}>
       <Animated.View entering={toastIn} exiting={toastOut} style={styles.toastShadow} accessibilityLiveRegion="polite">
         {/* Tap the notice to dismiss it. */}
         <View style={styles.toast}>
