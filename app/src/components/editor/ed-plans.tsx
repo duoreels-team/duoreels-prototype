@@ -13,7 +13,7 @@ import { Icon, VipIcon } from '@/components/brand/icons';
 import { edStyles } from '@/components/editor/ed-bits';
 import { Color, Font, themed } from '@/constants/brand';
 import { EDPL, loadEd, useEd } from '@/lib/ed-state';
-import { buy, openBillingPortal, PAY_FAIL_TEXT, usePaymentsEnabled } from '@/lib/payments';
+import { buy, openBillingPortal, PAY_FAIL_TEXT, usePlansEnabled } from '@/lib/payments';
 import { useOverlay } from '@/providers/overlay-provider';
 
 export type EdPick = (typeof EDPL)[number][0];
@@ -23,7 +23,7 @@ export function EdPlansSheet({ pick = 'vip' }: { pick?: EdPick }) {
   const { closeSheet, toast } = useOverlay();
   const [k, setK] = useState<EdPick>(pick);
   const [busy, setBusy] = useState(false);
-  const payOn = usePaymentsEnabled();
+  const payOn = usePlansEnabled();
 
   const mine = k !== 'week' && ed.plan === k;
   const label = k === 'week' ? 'Boost for $9.99' : mine ? 'Manage plan' : ed.plan !== 'free' ? `Switch to ${k === 'vip' ? 'VIP' : 'SVIP'}` : 'Try 7 days free';

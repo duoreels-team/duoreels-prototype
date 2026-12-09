@@ -9,6 +9,7 @@ import { fetchProjects, PROJECT_COLUMNS, type Project } from '@/lib/projects';
 import { fetchActivity, type Activity } from '@/lib/review';
 import { humanError } from '@/lib/errors';
 import { onBackOnline } from '@/lib/net';
+import { syncApple } from '@/lib/iap';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
 
@@ -70,7 +71,7 @@ function loadError(error: { code?: string; message?: string }) {
 }
 
 export function ProjectsProvider({ children }: PropsWithChildren) {
-  const { session, profile } = useAuth();
+  const { session, profile, reloadProfile } = useAuth();
   const userId = session?.user.id;
   const isDemo = profile?.is_demo === true;
   const [status, setStatus] = useState<Status>('loading');
@@ -83,6 +84,14 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
   // Who's signed in, for "the other person on this project" everywhere (020).
   setMe(userId ?? null, isDemo);
   if (userId && profile) rememberPerson(userId, profile.name || 'You', profile.avatar_url, '#8E6CFF');
+  // iPhone: once per sign-in, let the server re-check Apple plans (restore; an ended plan
+  // goes back to Free). Nothing happens in Expo Go or on the web.
+  useEffect(() => {
+    if (!userId || isDemo) return;
+    syncApple().then((plan) => {
+      if (plan) reloadProfile();
+    });
+  }, [userId, isDemo, reloadProfile]);
   const projectsRef = useRef(projects);
   useEffect(() => {
     projectsRef.current = projects;

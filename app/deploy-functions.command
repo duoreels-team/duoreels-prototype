@@ -18,6 +18,7 @@ FUNCTIONS=(
   connect-status
   buy-plan
   billing-portal
+  verify-apple-purchase
 )
 WEBHOOKS=(
   upscale-webhook

@@ -12,9 +12,10 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { handleSessionExpired } from '@/lib/errors';
+import { buyOnApple, isAppleProduct, openAppleSubscriptions, syncApple } from '@/lib/iap';
 import { isOffline, onBackOnline } from '@/lib/net';
 import { supabase } from '@/lib/supabase';
 
@@ -68,7 +69,7 @@ export function usePaymentsEnabled() {
 
 /* ---------- calling the payment functions ---------- */
 
-export type PayFail = 'signin' | 'off' | 'setup' | 'bad' | 'free' | 'noeditor' | 'paid' | 'same' | 'none' | 'notdone' | 'failed' | 'network';
+export type PayFail = 'signin' | 'off' | 'setup' | 'bad' | 'free' | 'noeditor' | 'paid' | 'same' | 'none' | 'notdone' | 'failed' | 'network' | 'soon' | 'apple';
 
 export const PAY_FAIL_TEXT: Record<PayFail, string> = {
   signin: 'Please sign back in',
@@ -83,6 +84,8 @@ export const PAY_FAIL_TEXT: Record<PayFail, string> = {
   notdone: 'Approve the final first',
   failed: 'Stripe didn’t answer · try again',
   network: 'You’re offline · try again when you’re back',
+  soon: 'Coming soon · not open in the app yet',
+  apple: 'Apple didn’t finish that · try again',
 };
 
 async function call<T>(name: string, body: Record<string, unknown>): Promise<{ data: T | null; fail?: PayFail }> {
@@ -147,8 +150,29 @@ export async function disputeProjectPayment(projectId: string, reason?: string) 
 
 export type Product = 'vip' | 'svip' | 'ed_vip' | 'ed_svip' | 'ed_top' | 'credits_50';
 
-/** Plans (monthly) and packs (once), on Stripe Checkout. Switching plans needs no page. */
+/**
+ * Plans and AI credits can be bought on iPhone even while Stripe payments are off: they go
+ * through Apple In-App Purchase (lib/iap). Project payments keep the Stripe switch.
+ */
+export function usePlansEnabled() {
+  const on = usePaymentsEnabled();
+  return Platform.OS === 'ios' || on;
+}
+
+/**
+ * Plans (monthly) and packs (once). iPhone: Apple In-App Purchase (editor plans and Top
+ * aren't on Apple yet: "Coming soon"). Elsewhere: Stripe Checkout; switching needs no page.
+ */
 export async function buy(product: Product): Promise<PayOutcome & { switched?: boolean }> {
+  if (Platform.OS === 'ios') {
+    if (!isAppleProduct(product)) return { ok: false, fail: 'soon' };
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return { ok: false, fail: 'signin' };
+    const r = await buyOnApple(product, data.user.id);
+    if (r === 'done') return { ok: true, result: product === 'credits_50' ? 'credits' : 'plan', back: true };
+    if (r === 'cancelled') return { ok: true, result: null, back: false };
+    return { ok: false, fail: r === 'soon' ? 'soon' : 'apple' };
+  }
   const returnUrl = Linking.createURL('pay-return');
   const r = await call<{ url?: string; switched?: boolean }>('buy-plan', { product, returnUrl });
   if (r.data?.switched) return { ok: true, result: 'plan', back: true, switched: true };
@@ -156,8 +180,14 @@ export async function buy(product: Product): Promise<PayOutcome & { switched?: b
   return { ok: true, ...(await openStripe(r.data.url, returnUrl)) };
 }
 
-/** Manage plan: Stripe's Billing Portal (cancel, card, invoices). */
+/** Manage plan: Stripe's Billing Portal (cancel, card, invoices). iPhone: restore, then Apple's page. */
 export async function openBillingPortal(): Promise<PayOutcome> {
+  if (Platform.OS === 'ios') {
+    await syncApple();
+    if (await openAppleSubscriptions()) return { ok: true, result: 'plan', back: true };
+    await Linking.openURL('https://apps.apple.com/account/subscriptions').catch(() => {});
+    return { ok: true, result: 'plan', back: true };
+  }
   const returnUrl = Linking.createURL('pay-return');
   const r = await call<{ url: string }>('billing-portal', { returnUrl });
   if (!r.data?.url) return { ok: false, fail: r.fail ?? 'failed' };

@@ -5,7 +5,7 @@
  */
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BigButton } from '@/components/brand/bits';
@@ -13,7 +13,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space } from '@/constants/brand';
 import { AI_COST, AI_LABEL, planOf, PLANS } from '@/lib/me';
-import { buy, PAY_FAIL_TEXT, usePaymentsEnabled } from '@/lib/payments';
+import { buy, PAY_FAIL_TEXT, usePlansEnabled } from '@/lib/payments';
 import { inboxTime } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -36,7 +36,7 @@ export default function CreditsScreen() {
   const { profile, reloadProfile } = useAuth();
   const { projects } = useProjects();
   const { openSheet, closeSheet, toast } = useOverlay();
-  const payOn = usePaymentsEnabled();
+  const payOn = usePlansEnabled();
   const [buying, setBuying] = useState(false);
   const [uses, setUses] = useState<Use[] | null>(null);
   const plan = planOf(profile);
@@ -74,7 +74,7 @@ export default function CreditsScreen() {
             <Text style={styles.mono}>$4.99</Text>
           </View>
         </View>
-        <Text style={[styles.meta, { marginTop: 12 }]}>Pay with card, Apple Pay or Google Pay. The credits arrive a moment after you pay.</Text>
+        <Text style={[styles.meta, { marginTop: 12 }]}>{Platform.OS === 'ios' ? 'Paid with your Apple ID. The credits arrive a moment after you pay.' : 'Pay with card, Apple Pay or Google Pay. The credits arrive a moment after you pay.'}</Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           <BigButton
             label="Pay $4.99"

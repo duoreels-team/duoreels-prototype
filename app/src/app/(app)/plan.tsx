@@ -17,7 +17,7 @@ import { PageTop } from '@/components/brand/top-bar';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { downloadVersion, SaveError } from '@/lib/download';
 import { gb, planOf, PLANS, useStorage } from '@/lib/me';
-import { buy, openBillingPortal, PAY_FAIL_TEXT, usePaymentsEnabled, useMySubscriptions } from '@/lib/payments';
+import { buy, openBillingPortal, PAY_FAIL_TEXT, usePlansEnabled, useMySubscriptions } from '@/lib/payments';
 import type { Version } from '@/lib/review';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -52,7 +52,7 @@ export default function PlanScreen() {
   const storage = useStorage();
   const [saving, setSaving] = useState(false);
   const [paying, setPaying] = useState<null | 'vip' | 'svip' | 'manage'>(null);
-  const payOn = usePaymentsEnabled();
+  const payOn = usePlansEnabled();
   const subs = useMySubscriptions();
   const cur = planOf(profile);
   const P = PLANS[cur];
