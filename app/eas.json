@@ -23,6 +23,7 @@
   "submit": {
     "production": {
       "ios": {
+        "ascAppId": "6844854351",
         "appleTeamId": "ZR5U3FBUY7",
         "bundleIdentifier": "app.duoreels",
         "appName": "Duoreels",
