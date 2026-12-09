@@ -107,7 +107,6 @@ export default function MeScreen() {
     closeSheet();
     changeMyPhoto(session.user.id, async () => {
       await reloadProfile();
-      toast('Photo updated');
     }, (msg) => toast(msg), source);
   }
 
@@ -233,7 +232,6 @@ export default function MeScreen() {
     }
     changeMyPhoto(session.user.id, async () => {
       await reloadProfile();
-      toast('Photo updated');
     }, (msg) => toast(msg));
   }
 

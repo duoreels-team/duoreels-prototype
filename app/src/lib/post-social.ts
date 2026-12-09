@@ -26,12 +26,14 @@ function urlsFor(app: string, photosId: string | null) {
       return [...(photosId ? [`instagram://library?LocalIdentifier=${encodeURIComponent(photosId)}`] : []), 'instagram://camera', 'instagram://app'];
     case 'Shorts':
       return ['youtube://'];
+    case 'RED':
+      return ['xhsdiscover://post', 'xhsdiscover://'];
     default:
       return [];
   }
 }
 
-const NAMES: Record<string, string> = { TikTok: 'TikTok', Reels: 'Instagram', Shorts: 'YouTube' };
+const NAMES: Record<string, string> = { TikTok: 'TikTok', Reels: 'Instagram', Shorts: 'YouTube', RED: '小红书' };
 
 /** Open one app. False when it isn't on this phone. */
 async function openApp(app: string, photosId: string | null) {
@@ -41,6 +43,13 @@ async function openApp(app: string, photosId: string | null) {
         await Linking.openURL(url);
         return true;
       }
+    } catch {}
+  }
+  // A scheme this build doesn't list (LSApplicationQueriesSchemes) can still open: just try.
+  for (const url of urlsFor(app, photosId)) {
+    try {
+      await Linking.openURL(url);
+      return true;
     } catch {}
   }
   return false;

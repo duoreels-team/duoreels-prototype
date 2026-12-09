@@ -599,7 +599,6 @@ export function ReplySheet({ projectId, note, onDone, whoKey, whoName }: { proje
             setSending(false);
             if (err) return toast(err);
             onDone();
-            toast('Reply sent');
           }}
           style={styles.sendCircle}>
           <Icon name="up" size={22} strokeWidth={2.4} color={Color.black} />

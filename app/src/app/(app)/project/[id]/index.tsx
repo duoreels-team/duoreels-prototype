@@ -6,9 +6,8 @@
 import { Image, type ImageSource } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, IconButton, Tag } from '@/components/brand/bits';
@@ -18,12 +17,13 @@ import { DButton, DecisionBar, DrawSwatches, DrawToolBar, ToolBar, VoiceBar, typ
 import { DownloadOverlay } from '@/components/review/download-overlay';
 import { captureDrawing, DRAW_COLORS, DrawingOverlay, DrawLayer, strokesToSvg, type DrawTool, type Stroke } from '@/components/review/draw-layer';
 import { NoteSheet, type Drawing, type NoteDraft } from '@/components/review/note-sheet';
-import { NotesSheet, PinChooser } from '@/components/review/note-sheets';
+import { NotesSheet } from '@/components/review/note-sheets';
 import { ApproveSheet, DetailsSheet, EditProjectSheet, SendSheet, useAskActions, usePayProject, VersionsSheet } from '@/components/review/project-sheets';
 import { ProjectSheet } from '@/components/home/project-sheet';
 import { useInviteEditor } from '@/components/new-project/invite-editor';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
+import { VoiceReviewSheet } from '@/components/review/voice-review-sheet';
 import { useDemo } from '@/components/review/use-demo';
 import { ProjectMissing } from '@/components/brand/project-missing';
 import { useIsDemo } from '@/lib/account';
@@ -38,6 +38,8 @@ import { useSignedUrl } from '@/lib/storage';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
+
+const noop = () => {};
 
 type Mode = null | 'voice' | 'voiceWorking' | 'voiceDone' | 'voiceFail' | 'range' | 'draw';
 
@@ -81,16 +83,20 @@ export default function ReviewScreen() {
   const { askYes, askNo } = useAskActions(id);
   const voice = useVoiceRecorder();
 
-  const cur = currentVersion(data);
+  // Versions › an older one: the same screen, read-only, with that version's notes (viewNum).
+  const [viewNum, setViewNum] = useState<number | null>(null);
+  const latest = currentVersion(data);
+  const cur = (viewNum ? data.versions.find((x) => x.number === viewNum) : null) ?? latest;
+  const old = !!cur && !!latest && cur.id !== latest.id;
   const prev = data.versions.length > 1 ? data.versions[data.versions.length - 2] : null;
   const { picture, videoUrl } = useVersionMedia(cur);
   const prevMedia = useVersionMedia(prev);
 
   const v = project?.current_version ?? 0;
   const dur = Math.max(1, Number(cur?.duration_seconds) || project?.duration_seconds || 30);
-  const can = project ? canNote(project) : false;
+  const can = project ? canNote(project) && !old : false;
   const draftList = draftsOf(data);
-  const pinList = pinsOf(data);
+  const pinList = old && cur ? data.notes.filter((x) => x.version_id === cur.id && x.status === 'sent' && (x.by_key === 'M' || x.kind === 'pin')).map((x) => ({ id: x.id, t: x.time_seconds, by: x.by_key })) : pinsOf(data);
 
   const [t, setT] = useState(() => (project && (project.new_version || !project.current_version) ? (project.current_version ? 2 : 0) : 12));
   const [clock, setClock] = useState<Clock>({
@@ -108,7 +114,6 @@ export default function ReviewScreen() {
   // A note you were writing when you tapped Draw in the note sheet.
   const pendingNote = useRef<{ t: number; b?: number | null; draft?: NoteDraft; edit?: Note } | null>(null);
   const [cmp, setCmp] = useState(false);
-  const [split, setSplit] = useState(50);
   const [full, setFull] = useState(false);
   const [hideBar, setHideBar] = useState(false);
   const [, setCd] = useState(10);
@@ -121,10 +126,6 @@ export default function ReviewScreen() {
     tNow.current = t;
   }, [t]);
   const [downloading, setDownloading] = useState(download === '1');
-  const [cmpPics, setCmpPics] = useState<{
-    a: ImageSource | null;
-    b: ImageSource | null;
-  }>({ a: null, b: null });
 
   useEffect(() => {
     loadReview(id);
@@ -187,6 +188,7 @@ export default function ReviewScreen() {
     setCmp(false);
     setHideBar(false);
     setMode(null);
+    setViewNum(null);
   }, [v]);
 
   /* ---------- notes ---------- */
@@ -225,7 +227,6 @@ export default function ReviewScreen() {
         projectId={id}
         onKeep={() => {
           closeSheet();
-          toast(`Still reviewing v${project.current_version} · nothing paid`);
         }}
         onApprove={async () => {
           closeSheet();
@@ -307,30 +308,18 @@ export default function ReviewScreen() {
     if (pinTimer.current) clearTimeout(pinTimer.current);
     pinTimer.current = setTimeout(() => setActivePin(null), 1500);
   };
+  // Tap a pin: the video stops on that second and the note shows on the picture, where it
+  // was made. The list (NOTES) is for all of them; tap a note on the picture to open it there.
   const jumpToNote = (noteId: string) => {
     const n = data.notes.find((x) => x.id === noteId);
     if (!n) return;
     pause();
     seek(n.time_seconds);
     lightPin(n.id);
-    openNotes(n.status === 'draft' ? 'send' : 'all', n.id);
   };
   const onPin = (ids: string[]) => {
-    if (ids.length === 1) {
-      jumpToNote(ids[0]);
-      return;
-    }
     const list = ids.map((x) => data.notes.find((n) => n.id === x)).filter((n): n is Note => !!n);
-    pause();
-    openSheet(
-      <PinChooser
-        notes={list}
-        onPick={(n) => {
-          closeSheet();
-          setTimeout(() => jumpToNote(n.id), 420);
-        }}
-      />,
-    );
+    if (list.length) jumpToNote(list.sort((a, b) => a.time_seconds - b.time_seconds)[0].id);
   };
 
   /* ---------- tools ---------- */
@@ -361,14 +350,27 @@ export default function ReviewScreen() {
       setMode('voiceFail');
       return;
     }
-    let made = 0;
-    for (const seg of segments) {
-      const at = Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + seg.start));
-      const note = await addNote(id, { version_id: cur.id, time_seconds: Math.round(at * 10) / 10, body: seg.text.trim(), kind: 'voice', audio_path: path });
-      if (note) made += 1;
-    }
-    setVoiceCount(made);
-    setMode(made ? 'voiceDone' : 'voiceFail');
+    // Check before anything is pinned: fix words, drop parts, then Add.
+    const parts = segments.map((seg) => ({ at: Math.round(Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + seg.start)) * 10) / 10, text: seg.text.trim() }));
+    const vid = cur.id;
+    setMode(null);
+    openSheet(
+      <VoiceReviewSheet
+        parts={parts}
+        onDiscard={closeSheet}
+        onAdd={async (keep) => {
+          closeSheet();
+          let made = 0;
+          for (const part of keep) {
+            const note = await addNote(id, { version_id: vid, time_seconds: part.at, body: part.text.trim(), kind: 'voice', audio_path: path });
+            if (note) made += 1;
+          }
+          if (made && keep[0]) seek(keep[0].at);
+          setVoiceCount(made);
+          setMode(made ? 'voiceDone' : 'voiceFail');
+        }}
+      />,
+    );
   }
 
   function onTool(k: ToolKey) {
@@ -402,56 +404,20 @@ export default function ReviewScreen() {
 
   /* ---------- compare ---------- */
 
-  async function toggleCompare() {
-    if (cmp) {
-      setCmp(false);
-      return;
-    }
+  /** Compare: the version before and this one side by side, on the same second, playing together. */
+  function toggleCompare() {
     pause();
-    const shot = async (url: string | null, still: ImageSource | null) => {
-      if (!url) return still;
-      try {
-        return {
-          uri: (
-            await VideoThumbnails.getThumbnailAsync(url, {
-              time: Math.round(t * 1000),
-              quality: 0.7,
-            })
-          ).uri,
-        };
-      } catch {
-        return still;
-      }
-    };
-    const [a, b] = await Promise.all([shot(prevMedia.videoUrl, prevMedia.picture), shot(videoUrl, picture)]);
-    setCmpPics({ a, b });
-    setSplit(50);
-    setCmp(true);
-    toast(`Comparing v${v - 1} | v${v} · drag the line`, undefined, false);
+    setCmp((c) => !c);
   }
 
+  const [playerBox, setPlayerBox] = useState({ w: 0, h: 0 });
+
   const [stageW, setStageW] = useState(1);
-  const stageWRef = useRef(1);
-  useEffect(() => {
-    stageWRef.current = stageW;
-  }, [stageW]);
-  function setSplitFromX(x: number) {
-    setSplit(Math.min(95, Math.max(5, (x / stageWRef.current) * 100)));
-  }
-  // eslint-disable-next-line react-hooks/refs -- the handlers read refs only while a finger moves, never during render
-  const cmpPan = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => setSplitFromX(e.nativeEvent.locationX),
-      onPanResponderMove: (e) => setSplitFromX(e.nativeEvent.locationX),
-    }),
-  )[0];
 
   /* ---------- what's on screen ---------- */
 
   const frameNotes = useMemo(
-    () => (cur ? data.notes.filter((n) => n.version_id === cur.id && !n.done && Math.abs(n.time_seconds - t) < 1.2 && (n.status === 'draft' ? n.by_key === 'M' : true)) : []),
+    () => (cur ? data.notes.filter((n) => n.version_id === cur.id && n.kind !== 'pin' && Math.abs(n.time_seconds - t) < 1.2 && (n.status === 'draft' ? n.by_key === 'M' && !old : true)) : []),
     [data.notes, cur, t],
   );
   const stageSize = useRef({ w: 1, h: 1 });
@@ -464,6 +430,7 @@ export default function ReviewScreen() {
   if (!project) return <ProjectMissing />;
 
   const ed = editorName(project);
+  const ed0 = ed;
   const edKey = project.editor_keys[0] ?? 'L';
   const noEditor = edKey === 'E';
   const n = draftList.length;
@@ -474,7 +441,14 @@ export default function ReviewScreen() {
   /* ---------- decision bar (drawBottom) ---------- */
 
   let decide: React.ReactNode = null;
-  if (mode === 'voice') decide = <VoiceBar editorName={ed} seconds={voice.seconds} levels={voice.levels} onDone={stopVoice} />;
+  if (old && cur) {
+    const nOld = data.notes.filter((x) => x.version_id === cur.id && x.status === 'sent' && x.kind !== 'pin').length;
+    decide = (
+      <DecisionBar icon="lock" title={`v${cur.number} · read only`} sub={`${nOld} note${nOld === 1 ? '' : 's'} from that round · tap a pin to see one`}>
+        <DButton label={`Back to v${v}`} tone="control" onPress={() => setViewNum(null)} />
+      </DecisionBar>
+    );
+  } else if (mode === 'voice') decide = <VoiceBar editorName={ed} seconds={voice.seconds} levels={voice.levels} onDone={stopVoice} />;
   else if (mode === 'voiceWorking')
     decide = (
       <DecisionBar icon="mic" title="Turning your voice into notes…" sub={voiceSecs ? `${fmt(voiceSecs)} of talk` : 'One moment'}>
@@ -626,6 +600,11 @@ export default function ReviewScreen() {
                     openSheet(
                       <VersionsSheet
                         projectId={id}
+                        viewing={cur?.number}
+                        onOpen={(num) => {
+                          closeSheet();
+                          setViewNum(num === v ? null : num);
+                        }}
                         onCompare={() => {
                           closeSheet();
                           setTimeout(toggleCompare, 450);
@@ -646,7 +625,26 @@ export default function ReviewScreen() {
       )}
 
       {/* video */}
-      <View style={styles.player}>
+      <View style={styles.player} onLayout={(e) => setPlayerBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {cmp && prev && cur ? (
+          (() => {
+            const pw = Math.max(0, Math.min((playerBox.w - 24) / 2, ((playerBox.h - 8) * 9) / 16));
+            const ph = (pw * 16) / 9;
+            const pane = (label: string, media: { picture: ImageSource | null; videoUrl: string | null }, main: boolean) => (
+              <View style={{ width: pw, height: ph }}>
+                <Stage kind={media.videoUrl ? 'video' : 'image'} videoUrl={media.videoUrl} picture={media.picture} duration={dur} clock={clock} onTime={main ? onTime : noop} onEnd={main ? onEnd : noop} editorName={ed0}>
+                  <Tag label={label} tone="glass" height={24} style={{ position: 'absolute', top: 8, left: 8 }} />
+                </Stage>
+              </View>
+            );
+            return (
+              <Pressable accessibilityLabel="Play or pause both" onPress={playpause} style={styles.cmpRow}>
+                {pane(`v${prev.number}`, prevMedia, false)}
+                {pane(`v${cur.number}`, { picture, videoUrl }, true)}
+              </Pressable>
+            );
+          })()
+        ) : (
         <View
           style={styles.stageWrap}
           onLayout={(e) => {
@@ -676,42 +674,18 @@ export default function ReviewScreen() {
                 }}
               />
             )}
-            {!clock.playing && mode !== 'draw' && !cmp && frameNotes.length > 0 && <FrameNotes notes={frameNotes} hasDrawing={!!(drawingHere?.drawing_path || drawingHere?.drawing_svg)} />}
+            {!clock.playing && mode !== 'draw' && !cmp && frameNotes.length > 0 && (
+              <FrameNotes notes={frameNotes} hasDrawing={!!(drawingHere?.drawing_path || drawingHere?.drawing_svg)} onOpen={(n) => openNotes(n.status === 'draft' ? 'send' : 'all', n.id)} />
+            )}
             {v > 0 && !clock.playing && mode !== 'draw' && !cmp && (
               <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={playpause} style={styles.pbtn}>
                 <Icon name="play" size={30} />
               </Pressable>
             )}
             {mode === 'draw' && <DrawLayer tool={tool} color={drawColor} strokes={strokes} onStrokes={setStrokes} onSize={(w, h) => (drawSize.current = { w, h })} captureTarget={drawCapture} />}
-            {cmp && (
-              <View style={StyleSheet.absoluteFill} {...cmpPan.panHandlers}>
-                {cmpPics.b && <Image source={cmpPics.b} style={StyleSheet.absoluteFill} contentFit="cover" />}
-                <View style={[StyleSheet.absoluteFill, { width: `${split}%`, overflow: 'hidden' }]}>
-                  {cmpPics.a && (
-                    <Image
-                      source={cmpPics.a}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        width: stageW,
-                      }}
-                      contentFit="cover"
-                    />
-                  )}
-                </View>
-                <View style={[styles.cmpDiv, { left: `${split}%` }]}>
-                  <View style={styles.cmpKnob}>
-                    <Text style={styles.cmpKnobText}>‹ ›</Text>
-                  </View>
-                </View>
-                <Tag label={`v${v - 1}`} tone="glass" height={24} style={{ position: 'absolute', top: 10, left: 10 }} />
-                <Tag label={`v${v}`} tone="glass" height={24} style={{ position: 'absolute', top: 10, right: 10 }} />
-              </View>
-            )}
           </Stage>
         </View>
+        )}
       </View>
 
       {/* time row */}
@@ -728,6 +702,11 @@ export default function ReviewScreen() {
             openSheet(
               <VersionsSheet
                 projectId={id}
+                viewing={cur?.number}
+                onOpen={(num) => {
+                  closeSheet();
+                  setViewNum(num === v ? null : num);
+                }}
                 onCompare={() => {
                   closeSheet();
                   setTimeout(toggleCompare, 450);
@@ -737,10 +716,10 @@ export default function ReviewScreen() {
           }
           style={styles.vchip}
         >
-          <Text style={styles.vchipText}>{v ? `v${v}` : 'No video yet'}</Text>
+          <Text style={styles.vchipText}>{v ? `v${cur?.number ?? v}` : 'No video yet'}</Text>
           {v > 0 && <Icon name="down" size={14} />}
         </Pressable>
-        {v > 1 && <IconButton name="compare" size={20} label="Compare" onPress={toggleCompare} />}
+        {v > 1 && !old && <IconButton name="compare" size={20} label="Compare" onPress={toggleCompare} />}
         {v > 0 && <IconButton name="full" size={20} label="Full screen" onPress={() => setFull((f) => !f)} />}
       </View>
 
@@ -776,7 +755,7 @@ export default function ReviewScreen() {
           {mode === 'draw' ? (
             <DrawToolBar tool={tool} onTool={setTool} onUndo={() => setStrokes((s) => s.slice(0, -1))} />
           ) : (
-            <ToolBar enabled={(k) => v > 0 && (can || k === 'cover') && mode !== 'voiceWorking'} voiceOn={mode === 'voice'} notes={n} onTool={onTool} onNotes={() => openNotes('send')} />
+            <ToolBar enabled={(k) => v > 0 && !old && (can || k === 'cover') && mode !== 'voiceWorking'} voiceOn={mode === 'voice'} notes={n} onTool={onTool} onNotes={() => openNotes('send')} />
           )}
         </View>
       )}
@@ -871,6 +850,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cmpRow: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   cmpDiv: {
     position: 'absolute',
     top: 0,
@@ -941,7 +921,7 @@ const styles = StyleSheet.create({
   strip: {
     marginTop: 22,
     marginBottom: 8,
-    marginHorizontal: 16,
+    marginHorizontal: 12,
   },
   loadingBar: {
     minHeight: 68,

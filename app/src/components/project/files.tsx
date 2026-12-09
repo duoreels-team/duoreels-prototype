@@ -458,7 +458,7 @@ function VersionThumb({ v }: { v: Version }) {
   return <View style={styles.thumb}>{src && <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>;
 }
 
-export function VersionsSection({ projectId }: { projectId: string }) {
+export function VersionsSection({ projectId, onOpen, viewing }: { projectId: string; onOpen?: (n: number) => void; viewing?: number }) {
   const p = useProject(projectId);
   const data = useReviewData(projectId);
   const { toast } = useOverlay();
@@ -486,15 +486,17 @@ export function VersionsSection({ projectId }: { projectId: string }) {
           {list.map((v, i) => {
             const n = data.notes.filter((x) => x.version_id === v.id && x.status === 'sent').length;
             return (
-              <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`Watch v${v.number}`} onPress={() => watch(v)} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
+              <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`Watch v${v.number}`} onPress={() => (onOpen ? onOpen(v.number) : watch(v))} style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
                 <VersionThumb v={v} />
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle}>
                     v{v.number}
                     {v.number === cur ? ' · current' : ''}
+                    {onOpen && viewing && viewing !== cur && v.number === viewing ? ' · open now' : ''}
                   </Text>
                   <Text style={styles.meta}>
                     {shortDate(v.created_at)} · {n} note{n === 1 ? '' : 's'}
+                    {onOpen && v.number !== cur ? ' · read only' : ''}
                   </Text>
                 </View>
                 <Icon name="play" size={18} color={Color.meta} />

@@ -23,12 +23,12 @@ import { useSignedUrl } from '@/lib/storage';
 
 const BARS = [6, 11, 15, 9, 14, 7, 12, 16, 8, 11, 5, 9];
 
-function Callout({ n, x, y, dy, w, h }: { n: Note; x: number; y: number; dy: number; w: number; h: number }) {
+function Callout({ n, x, y, dy, w, h, onOpen }: { n: Note; x: number; y: number; dy: number; w: number; h: number; onOpen?: (n: Note) => void }) {
   if (!n.body) return null;
   // left: clamp(6, x − 75, width − 156)
   const left = Math.min(Math.max(6, (x / 100) * w - 75), w - 156);
   return (
-    <View style={[styles.call, { left, top: (y / 100) * h + dy }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Open note at ${fmt(n.time_seconds)}`} disabled={!onOpen} onPress={() => onOpen?.(n)} style={[styles.call, n.done && { opacity: 0.6 }, { left, top: (y / 100) * h + dy }]}>
       <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
       <Avatar k={n.by_key} size={18} />
       <View style={{ flexShrink: 1 }}>
@@ -37,7 +37,7 @@ function Callout({ n, x, y, dy, w, h }: { n: Note; x: number; y: number; dy: num
           {n.body}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -93,7 +93,8 @@ function PictureCard({ n, x, y, w, h }: { n: Note; x: number; y: number; w: numb
   );
 }
 
-export function FrameNotes({ notes, hasDrawing }: { notes: Note[]; hasDrawing: boolean }) {
+/** onOpen: tap a note's words on the picture to open it in the notes list (reply, tick, edit). */
+export function FrameNotes({ notes, hasDrawing, onOpen }: { notes: Note[]; hasDrawing: boolean; onOpen?: (n: Note) => void }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
@@ -107,19 +108,19 @@ export function FrameNotes({ notes, hasDrawing }: { notes: Note[]; hasDrawing: b
               {n.kind === 'voice' && n.audio_path ? (
                 <>
                   <VoicePill n={n} x={x} y={y} w={w} h={h} />
-                  <Callout n={n} x={x} y={y} dy={24} w={w} h={h} />
+                  <Callout n={n} x={x} y={y} dy={24} w={w} h={h} onOpen={onOpen} />
                 </>
               ) : n.image_path ? (
                 <PictureCard n={n} x={x} y={y} w={w} h={h} />
               ) : n.kind === 'draw' ? (
                 <>
                   {!hasDrawing && <View pointerEvents="none" style={[styles.ring, { left: (x / 100) * w - 46, top: (y / 100) * h - 31 }]} />}
-                  <Callout n={n} x={x} y={y} dy={38} w={w} h={h} />
+                  <Callout n={n} x={x} y={y} dy={38} w={w} h={h} onOpen={onOpen} />
                 </>
               ) : (
                 <>
                   <View pointerEvents="none" style={[styles.dot, { left: (x / 100) * w - 6, top: (y / 100) * h - 6 }]} />
-                  <Callout n={n} x={x} y={y} dy={0} w={w} h={h} />
+                  <Callout n={n} x={x} y={y} dy={0} w={w} h={h} onOpen={onOpen} />
                 </>
               )}
             </Animated.View>

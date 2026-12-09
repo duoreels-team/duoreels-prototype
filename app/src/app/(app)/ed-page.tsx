@@ -8,8 +8,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, Section, Toggle } from '@/components/brand/bits';
@@ -45,9 +47,11 @@ export default function EdPageScreen() {
   const failed = (msg: string) => toast(msg, undefined, false);
 
   // Required to be in Marketplace (what the card shows): name, headline, one package.
-  // Tapping Save with one missing: no save, a toast says what's left, the page scrolls to it
-  // and it gets a red outline until it's filled in.
+  // Each one is labelled REQUIRED (a green tick once it's filled). Save or Preview with one
+  // missing: nothing pops up. The phone buzzes, the missing rows shake and get a red outline
+  // with a line saying what to add, and the page scrolls to the first one.
   const [checked, setChecked] = useState(false);
+  const [shake, setShake] = useState(0);
   const scroll = useRef<ScrollViewInstance>(null);
   const spots = useRef<{ about: number; packages: number }>({ about: 0, packages: 0 });
   const missing = {
@@ -63,9 +67,21 @@ export default function EdPageScreen() {
     ['Reply time', P['Reply time'] || 'Add your reply time'],
   ];
 
+  const left = (['Name', 'Headline', 'Packages'] as const).filter((k) => missing[k]);
+  const ready = left.length === 0;
+  /** true when everything required is there; otherwise shows where (no pop-up). */
+  function check() {
+    if (ready) return true;
+    setChecked(true);
+    setShake((n) => n + 1);
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+    const y = left[0] === 'Packages' ? spots.current.packages : spots.current.about;
+    scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+    return false;
+  }
+
   function toggleOpen(on: boolean) {
     setEd({ open: on }, failed);
-    toast(on ? 'Open for work · creators can invite you' : 'Paused · you won’t show in search', undefined, false);
   }
 
   async function addReel() {
@@ -75,7 +91,6 @@ export default function EdPageScreen() {
       const reel = await pickReel(session.user.id);
       if (reel) {
         setEd((s) => ({ reels: [...s.reels, reel].slice(0, 6) }), failed);
-        toast('Reel added from Photos');
       }
     } catch (e) {
       // pickReel's own lines are already friendly; anything else gets the plain one.
@@ -98,34 +113,24 @@ export default function EdPageScreen() {
             accessibilityLabel="Save"
             hitSlop={8}
             onPress={async () => {
-              const left = (['Name', 'Headline', 'Packages'] as const).filter((k) => missing[k]);
-              if (left.length) {
-                setChecked(true);
-                const words = left.map((k) => (k === 'Packages' ? 'a package' : k.toLowerCase()));
-                toast(`Still needed · ${words.join(', ')}`, undefined, false, 3500);
-                const y = left[0] === 'Packages' ? spots.current.packages : spots.current.about;
-                scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
-                return;
-              }
+              if (!check()) return;
               router.back();
               // Wait for the last change to reach the server, then say where the page stands.
               const ok = await edSaved();
               if (!ok) return; // the failed change already said so
-              if (demo) return toast('Page updated');
+              if (demo) return;
               loadMarket(true);
               const s = getEd();
-              if (!s.open) toast('Saved · turn on Open for work to show in Marketplace', undefined, false, 4000);
-              else if (s.pk.length === 0) toast('Saved · add a package to show in Marketplace', undefined, false, 4000);
-              else toast('Saved · your page is in Marketplace');
+              toast(s.open ? 'Saved · your page is in Marketplace' : 'Saved · paused, not in Marketplace');
             }}
             style={({ pressed }) => [styles.save, pressed && { opacity: 0.6 }]}>
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={[styles.saveText, !ready && { color: Color.meta }]}>Save</Text>
           </Pressable>
         }
       />
       <ScrollView ref={scroll} contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <List style={{ marginTop: 4 }}>
-          <Row first title="Open for work" sub="Creators can find and invite you" right={<Toggle label="Open for work" on={ed.open} onChange={toggleOpen} />} />
+          <Row first title="Open for work" sub={ed.open ? 'Creators can find and invite you' : 'Paused · you don’t show in Marketplace'} right={<Toggle label="Open for work" on={ed.open} onChange={toggleOpen} />} />
         </List>
 
         <View style={styles.me}>
@@ -146,26 +151,56 @@ export default function EdPageScreen() {
           </View>
         </View>
 
+        {/* What Marketplace needs, at a glance: 2 of 3 ready. */}
+        {!demo && (
+          <View style={styles.need}>
+            <Text style={styles.needTitle}>{ready ? 'Ready for Marketplace' : `To show in Marketplace · ${3 - left.length} of 3`}</Text>
+            <View style={styles.needRow}>
+              {(['Name', 'Headline', 'Packages'] as const).map((k) => (
+                <View key={k} style={styles.needItem}>
+                  <Icon name={missing[k] ? 'minus' : 'check'} size={14} strokeWidth={2.2} color={missing[k] ? Color.meta : Color.green} />
+                  <Text style={[styles.needText, !missing[k] && { color: Color.white }]}>{k === 'Packages' ? 'A package' : k}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View onLayout={(e) => (spots.current.about = e.nativeEvent.layout.y)}>
           <Section title="About" />
         </View>
         <List>
           {about.map(([k, v], i) => (
-            <KvRow key={k} first={i === 0} k={k === 'Reply time' ? k : `${k} *`} v={v} error={k !== 'Reply time' && err(k)} onPress={() => openSheet(<FieldSheet k={k} value={k === 'Name' ? (demo ? name : profile?.name ?? '') : P[k]} demo={demo} />)} />
+            <Shake key={k} nonce={k !== 'Reply time' && missing[k] ? shake : 0}>
+              <KvRow
+                first={i === 0}
+                k={k}
+                req={k === 'Reply time' ? undefined : !missing[k]}
+                v={v}
+                error={k !== 'Reply time' && err(k) ? (k === 'Name' ? 'Add your name' : 'Add a headline · what you edit best') : undefined}
+                onPress={() => openSheet(<FieldSheet k={k} value={k === 'Name' ? (demo ? name : profile?.name ?? '') : P[k]} demo={demo} />)}
+              />
+            </Shake>
           ))}
         </List>
 
-        <View onLayout={(e) => (spots.current.packages = e.nativeEvent.layout.y)}>
-          <Section title="Packages *" />
+        <View onLayout={(e) => (spots.current.packages = e.nativeEvent.layout.y)} style={styles.secReq}>
+          <Text style={styles.secText}>PACKAGES</Text>
+          {!demo && <Req done={!missing.Packages} />}
         </View>
         <List>
           {ed.pk.map(([n, d, pr], i) => (
             <KvRow key={`${n}-${i}`} first={i === 0} k={`${n} · ${d}`} v={usd(pr)} onPress={() => openSheet(<PackageSheet i={i} />)} />
           ))}
-          <Pressable accessibilityRole="button" onPress={() => openSheet(<PackageSheet i={-1} />)} style={({ pressed }) => [styles.row, ed.pk.length > 0 && styles.rowLine, pressed && styles.rowPressed, err('Packages') && styles.rowError]}>
-            <Icon name="plus" size={20} color={Color.violet} />
-            <Text style={[edStyles.lab, styles.flex]}>Add a package</Text>
-          </Pressable>
+          <Shake nonce={missing.Packages ? shake : 0}>
+            <Pressable accessibilityRole="button" onPress={() => openSheet(<PackageSheet i={-1} />)} style={({ pressed }) => [styles.row, ed.pk.length > 0 && styles.rowLine, pressed && styles.rowPressed, err('Packages') && styles.rowError]}>
+              <Icon name="plus" size={20} color={Color.violet} />
+              <View style={styles.flex}>
+                <Text style={edStyles.lab}>Add a package</Text>
+                {err('Packages') && <Text style={styles.errText}>Add at least one · creators pick from these</Text>}
+              </View>
+            </Pressable>
+          </Shake>
         </List>
 
         <View style={styles.sec}>
@@ -189,19 +224,46 @@ export default function EdPageScreen() {
           )}
         </View>
 
-        <SecButton label="Preview my page" icon="user" onPress={() => router.push(demo ? '/editor/L' : '/editor/me')} style={{ marginTop: 22 }} />
+        <View style={!ready && { opacity: 0.45 }}>
+          <SecButton label="Preview my page" icon="user" onPress={() => check() && router.push(demo ? '/editor/L' : '/editor/me')} style={{ marginTop: 22 }} />
+        </View>
+        {!ready && <Text style={[edStyles.meta, { textAlign: 'center', marginTop: 8 }]}>Fill in the required parts to preview and save</Text>}
       </ScrollView>
     </View>
   );
 }
 
+/** REQUIRED in small caps; a green tick once it's filled in (like a setup checklist). */
+function Req({ done }: { done: boolean }) {
+  return done ? (
+    <Icon name="check" size={16} strokeWidth={2.2} color={Color.green} />
+  ) : (
+    <Text style={styles.req}>REQUIRED</Text>
+  );
+}
+
+/** Shakes its child sideways whenever `nonce` changes (a missed required field). */
+function Shake({ nonce, children }: { nonce: number; children: React.ReactNode }) {
+  const x = useSharedValue(0);
+  useEffect(() => {
+    if (!nonce) return;
+    x.set(withSequence(withTiming(-8, { duration: 50 }), withTiming(8, { duration: 70 }), withTiming(-6, { duration: 60 }), withTiming(6, { duration: 60 }), withTiming(0, { duration: 50 })));
+  }, [nonce, x]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  return <Animated.View style={st}>{children}</Animated.View>;
+}
+
 /** A row with the label on top (meta) and the value under it (prototype About / Packages rows). */
-function KvRow({ k, v, first, error, onPress }: { k: string; v: string; first?: boolean; error?: boolean; onPress: () => void }) {
+function KvRow({ k, v, first, req, error, onPress }: { k: string; v: string; first?: boolean; req?: boolean; error?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && styles.rowPressed, error && styles.rowError]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && styles.rowPressed, !!error && styles.rowError]}>
       <View style={styles.flex}>
-        <Text style={edStyles.meta}>{k}</Text>
+        <View style={styles.kRow}>
+          <Text style={edStyles.meta}>{k}</Text>
+          {req !== undefined && <Req done={req} />}
+        </View>
         <Text style={[edStyles.lab, { marginTop: 2 }]}>{v}</Text>
+        {!!error && <Text style={styles.errText}>{error}</Text>}
       </View>
       <Icon name="chev" size={18} />
     </Pressable>
@@ -218,14 +280,13 @@ function FieldSheet({ k, value, demo }: { k: FieldKey; value: string; demo: bool
     closeSheet();
     if (k === 'Name') {
       // Your name is your profile name (the sample editor's stays Leo Park).
-      if (demo || !t || !session) return toast(`${k} updated`);
+      if (demo || !t || !session) return;
       const { error } = await supabase.from('profiles').update({ name: t }).eq('id', session.user.id);
       if (error) return toast('Couldn’t save your name · try again', undefined, false);
       await reloadProfile();
     } else {
       setEd((s) => ({ page: { ...s.page, [k]: t } }), (m) => toast(m, undefined, false));
     }
-    toast(`${k} updated`);
   }
   return (
     <View>
@@ -249,7 +310,6 @@ function PackageSheet({ i }: { i: number }) {
     const next: Package = [name.trim() || 'Custom', detail.trim(), parseMoney(price, x[2])];
     setEd((s) => ({ pk: i >= 0 ? s.pk.map((p, j) => (j === i ? next : p)) : [...s.pk, next] }), (m) => toast(m, undefined, false));
     closeSheet();
-    toast(i >= 0 ? 'Package updated' : 'Package added');
   }
 
   function remove() {
@@ -309,7 +369,6 @@ function ReelSheet({ i }: { i: number }) {
           onPress={() => {
             setEd((s) => ({ reels: [s.reels[i], ...s.reels.filter((_, j) => j !== i)] }), (m) => toast(m, undefined, false));
             closeSheet();
-            toast('Moved to first');
           }}
         />
         <Row
@@ -356,6 +415,15 @@ const styles = themed(() =>
     rowPressed: { backgroundColor: '#26262A' },
     // A required field left empty after tapping Save (Color.danger, form errors only).
     rowError: { borderWidth: 1.5, borderTopWidth: 1.5, borderColor: Color.danger, borderTopColor: Color.danger, borderRadius: 12 },
+    secReq: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
+    kRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    req: { fontFamily: Font.mono, fontSize: 11, lineHeight: 14, letterSpacing: 1.2, color: Color.text2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, backgroundColor: '#2C2C30', overflow: 'hidden' },
+    errText: { fontFamily: Font.regular, fontSize: 13, lineHeight: 18, color: Color.danger, marginTop: 4 },
+    need: { marginTop: 18, padding: 14, borderRadius: 12, backgroundColor: Color.surface },
+    needTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
+    needRow: { flexDirection: 'row', gap: 16, marginTop: 8 },
+    needItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    needText: { fontFamily: Font.regular, fontSize: 14, lineHeight: 18, color: Color.meta },
     sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
     secText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

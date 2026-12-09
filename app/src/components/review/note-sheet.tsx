@@ -218,7 +218,6 @@ export function NoteSheet({
       if (edit) {
         await updateNotes(projectId, [edit.id], fields);
         closeSheet();
-        toast('Note saved');
         return;
       }
       const note = await addNote(projectId, { version_id: cur!.id, time_seconds: t, end_seconds: rangeEnd, ...(spot ? { spot_x: spot.x, spot_y: spot.y } : {}), ...fields });

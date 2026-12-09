@@ -112,6 +112,14 @@ export function linkSource(url: string) {
   if (/instagram/i.test(url)) return 'Instagram';
   if (/tiktok/i.test(url)) return 'TikTok';
   if (/youtu/i.test(url)) return 'YouTube';
+  if (/xiaohongshu|xhslink/i.test(url)) return 'Xiaohongshu';
+  if (/douyin/i.test(url)) return 'Douyin';
+  if (/bilibili|b23\.tv/i.test(url)) return 'Bilibili';
+  if (/pinterest|pin\.it/i.test(url)) return 'Pinterest';
+  if (/(^|\.|\/)x\.com|twitter/i.test(url)) return 'X';
+  if (/vimeo/i.test(url)) return 'Vimeo';
+  if (/facebook|fb\.watch/i.test(url)) return 'Facebook';
+  if (/threads\.net/i.test(url)) return 'Threads';
   try {
     return new URL(url).hostname.replace(/^www\./, '');
   } catch {

@@ -303,14 +303,15 @@ export function DetailsSheet({
 /* ---------- versions (versions / compareFromSheet) ---------- */
 
 /** v1…vN with picture, date and note count; tap one to watch it. */
-export function VersionsSheet({ projectId, onCompare }: { projectId: string; onCompare?: () => void }) {
+/** onOpen: open that version in the review screen (old ones read-only, with their notes). */
+export function VersionsSheet({ projectId, onCompare, onOpen, viewing }: { projectId: string; onCompare?: () => void; onOpen?: (n: number) => void; viewing?: number }) {
   const p = useProject(projectId);
   if (!p) return null;
   const cur = p.current_version;
   return (
     <View>
       <Text style={[styles.t20, { marginBottom: 10 }]}>Versions</Text>
-      <VersionsSection projectId={projectId} />
+      <VersionsSection projectId={projectId} onOpen={onOpen} viewing={viewing} />
       {cur > 1 && onCompare && (
         <View style={{ marginTop: 14 }}>
           <BigButton label={`Compare v${cur - 1} and v${cur}`} tone="control" onPress={onCompare} />

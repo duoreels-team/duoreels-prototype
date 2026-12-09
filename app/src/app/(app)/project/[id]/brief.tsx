@@ -90,7 +90,6 @@ export default function BriefScreen() {
                   toast(err);
                   return;
                 }
-                toast(`Brief saved · ${ed} sees a NEW tag`);
                 router.back();
               }}
             />

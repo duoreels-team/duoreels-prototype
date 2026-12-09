@@ -4,7 +4,7 @@
  */
 import { BlurView } from 'expo-blur';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode, type RefObject } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { BackHandler, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, Keyframe, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -59,7 +59,7 @@ export function OverlayProvider({ children }: PropsWithChildren) {
     closeTimer.current = setTimeout(() => setSheet(null), 450);
   }, []);
 
-  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = 2800, label = 'Undo') => {
+  const toast = useCallback((text: string, undo?: () => void, icon = true, ms = undo ? 2800 : 1800, label = 'Undo') => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastItem({ id: Date.now(), text, undo, icon, ms, label });
     toastTimer.current = setTimeout(() => setToastItem(null), ms + 360);
@@ -295,10 +295,26 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
     const t = setTimeout(() => setOut(true), item.ms);
     return () => clearTimeout(t);
   }, [item.ms]);
+  // Swipe it up to get rid of it right away (it follows your finger; a short flick is enough).
+  const dy = useSharedValue(0);
+  const drag = useAnimatedStyle(() => ({ transform: [{ translateY: dy.get() }] }));
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+      onPanResponderMove: (_, g) => dy.set(Math.min(8, g.dy)),
+      onPanResponderRelease: (_, g) => {
+        if (g.dy < -12 || g.vy < -0.4) setOut(true);
+        else dy.set(withSpring(0));
+      },
+      onPanResponderTerminate: () => dy.set(withSpring(0)),
+    }),
+  );
   if (out) return null;
   return (
+    // Only the notice itself catches touches (tap or swipe up to close it); around it, taps
+    // go straight through to the screen.
     <View style={[styles.toastHost, { top: insets.top + 7 }]} pointerEvents="box-none">
-      <Animated.View entering={toastIn} exiting={toastOut} style={styles.toastShadow} accessibilityLiveRegion="polite">
+      <Animated.View entering={toastIn} exiting={toastOut} style={[styles.toastShadow, drag]} accessibilityLiveRegion="polite" {...pan.panHandlers}>
         {/* Tap the notice to dismiss it. */}
         <View style={styles.toast}>
           <BlurView intensity={60} tint="dark" style={StyleSheet.absoluteFill} />
