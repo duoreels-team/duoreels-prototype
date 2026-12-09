@@ -1,0 +1,33 @@
+{
+  "cli": {
+    "version": ">= 28.2.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal"
+    },
+    "production": {
+      "autoIncrement": true,
+      "distribution": "store",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://tmdnakzbkwitdvxfjxpy.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tVe1GwgNeOrQ21Xz16XP_Q_YC1DwlPw"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleTeamId": "ZR5U3FBUY7",
+        "bundleIdentifier": "app.duoreels",
+        "appName": "Duoreels",
+        "language": "en-US"
+      }
+    }
+  }
+}
