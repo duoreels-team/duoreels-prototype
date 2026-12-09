@@ -118,3 +118,10 @@ export function themed<T extends object>(make: () => T): T {
     getOwnPropertyDescriptor: (_t, key) => Object.getOwnPropertyDescriptor(now(), key),
   });
 }
+
+/**
+ * A video (or its cover) that isn't 9:16 / 3:4 is shown whole; the empty sides are filled
+ * with the same picture, enlarged and blurred (like Instagram / TikTok), under a black dim.
+ * blur 30 = the tab bar's blur. Change these two numbers to tune it everywhere.
+ */
+export const VideoFill = { blur: 30, dim: 0.4 };

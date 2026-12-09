@@ -13,6 +13,7 @@ import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, IconButton, Seg, Tag } from '@/components/brand/bits';
+import { FitBackdrop } from '@/components/brand/fit-backdrop';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
@@ -30,9 +31,15 @@ import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject } from '@/providers/projects-provider';
 
-function FinalVideo({ url }: { url: string }) {
+function FinalVideo({ url, poster }: { url: string; poster: ImageSource | null }) {
   const player = useVideoPlayer(url, (p) => p.play());
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls />;
+  // Shown whole, any shape; the blurred cover fills the sides.
+  return (
+    <>
+      <FitBackdrop source={poster} />
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />
+    </>
+  );
 }
 
 export default function FinalScreen() {
@@ -99,8 +106,9 @@ export default function FinalScreen() {
       <PageTop title={p.name} sub={`v${p.current_version} approved`} right={<IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${p.name} · ${webLink(p)}` }).catch(() => {})} />} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.video}>
-          {pic && <Image source={pic} style={StyleSheet.absoluteFill} contentFit="cover" />}
-          {playing && url && <FinalVideo url={url} />}
+          <FitBackdrop source={pic} />
+          {pic && <Image source={pic} style={StyleSheet.absoluteFill} contentFit="contain" />}
+          {playing && url && <FinalVideo url={url} poster={pic} />}
           <Tag label="Approved · final" tone="violet" height={24} style={styles.tag} />
           {!playing && (
             <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={() => url && setPlaying(true)} style={styles.play}>

@@ -13,6 +13,7 @@ import { isMe, person } from '@/lib/people';
 import { usePendingPhoto } from '@/lib/my-photo';
 import { useAuth } from '@/providers/auth-provider';
 import { useViewRoleMaybe } from '@/providers/view-role';
+import { FitBackdrop } from '@/components/brand/fit-backdrop';
 import { useCover, mmss, type Project, type TagTone } from '@/lib/projects';
 
 /* ---------- slanted shape (clip-path: polygon(s 0, 100% 0, calc(100% - s) 100%, 0 100%)) ---------- */
@@ -299,7 +300,9 @@ export function Cover34({ project, width, radius = 8, showTime = true, small }: 
   const source = useCover(project);
   return (
     <View style={[styles.cover, { width, height: (width * 4) / 3, borderRadius: radius }]}>
-      {source && <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
+      {/* The whole frame, any shape; a blurred copy fills the rest of the 3:4 box. */}
+      <FitBackdrop source={source} />
+      {source && <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />}
       {showTime && (
         <View style={[styles.cut, small && styles.cutSm]}>
           <Text style={styles.cutText}>{mmss(project.duration_seconds)}</Text>

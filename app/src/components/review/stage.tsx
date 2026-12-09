@@ -11,6 +11,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Pattern, Rect, Svg as InnerSvg, Path } from 'react-native-svg';
 
+import { FitBackdrop } from '@/components/brand/fit-backdrop';
 import { LogoMark } from '@/components/brand/logo-mark';
 import { Color, Font, themed } from '@/constants/brand';
 
@@ -77,8 +78,9 @@ function VideoLayer({ url, poster, clock, onTime, onEnd }: { url: string; poster
 
   return (
     <>
-      {poster && <Image source={poster} style={StyleSheet.absoluteFill} contentFit="cover" />}
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+      {/* Any shape of video, shown whole; the box stays 9:16, so note spots don't move. */}
+      <FitBackdrop source={poster} />
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
     </>
   );
 }
@@ -109,7 +111,8 @@ function StillLayer({ picture, duration, clock, onTime, onEnd }: { picture: Imag
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, zoom, { transformOrigin: '50% 40%' }]}>
-      {picture && <Image source={picture} style={StyleSheet.absoluteFill} contentFit="cover" />}
+      <FitBackdrop source={picture} />
+      {picture && <Image source={picture} style={StyleSheet.absoluteFill} contentFit="contain" />}
     </Animated.View>
   );
 }
