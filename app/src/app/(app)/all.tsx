@@ -180,7 +180,7 @@ export default function AllProjectsScreen() {
         {active.length > 0 && (
           <View style={[styles.chips, { marginTop: -2, marginBottom: 14 }]}>
             {active.map((a) => (
-              <Chip key={a} label={a} height={28} accessibilityLabel={`Remove ${a}`} onPress={() => setF({ status: 'all', types: [], sort: 'Newest' })}>
+              <Chip key={a} label={a} height={28} accessibilityLabel={`Remove ${a}`} onPress={() => setF((cur) => (cur.types.includes(a) ? { ...cur, types: cur.types.filter((t) => t !== a) } : { ...cur, status: 'all' }))}>
                 <Icon name="close" size={13} strokeWidth={2} />
               </Chip>
             ))}

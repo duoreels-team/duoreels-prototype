@@ -6,7 +6,8 @@
  */
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { Fragment, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar, BigButton, Chip, Toggle } from '@/components/brand/bits';
@@ -20,7 +21,9 @@ import { edView, type EdP } from '@/lib/ed-projects';
 import { setEd } from '@/lib/ed-state';
 import { gb } from '@/lib/me';
 import { creatorKey, creatorName, isDemoMe } from '@/lib/people';
-import { parseMoney, usd } from '@/lib/review';
+import { versionFile } from '@/lib/download';
+import { parseMoney, usd, versionVideoUrl } from '@/lib/review';
+import { currentVersion, getReview, loadReview } from '@/lib/review-store';
 import { useProjectFiles } from '@/lib/project-files';
 import { useCover } from '@/lib/projects';
 import { useAuth } from '@/providers/auth-provider';
@@ -69,19 +72,49 @@ export function useAskShowReel(projectId?: string) {
 export function EdVideo({ project, tag, play }: { project: EdP['project']; tag: string; play?: boolean }) {
   const cover = useCover(project);
   const [on, setOn] = useState(false);
+  // The latest version, played right here (a real file, or the demo's bundled clip).
+  const [src, setSrc] = useState<string | number | null>(null);
+  const { toast } = useOverlay();
+  async function toggle() {
+    if (src !== null) return setOn((x) => !x);
+    if (getReview(project.id).status !== 'ready') await loadReview(project.id);
+    const v = currentVersion(getReview(project.id));
+    if (!v) return toast('No version to play yet', undefined, false);
+    const file = versionFile(v, project.name);
+    const next = file.kind === 'bundled' && file.ext === 'mp4' ? file.mod : await versionVideoUrl(v);
+    if (!next) return toast('This version is a picture · nothing to play', undefined, false);
+    setSrc(next);
+    setOn(true);
+  }
   return (
     <View style={styles.edvid}>
       {cover && <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" />}
+      {src !== null && <EdPlayer source={src} on={on} onEnd={() => setOn(false)} />}
       <View style={styles.vtag}>
         <Text style={styles.vtagText}>{tag}</Text>
       </View>
       {play && (
-        <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Pause' : 'Play'} onPress={() => setOn((x) => !x)} style={styles.pbtn}>
+        <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Pause' : 'Play'} onPress={toggle} style={styles.pbtn}>
           <Icon name={on ? 'pause' : 'play'} size={28} />
         </Pressable>
       )}
     </View>
   );
+}
+
+function EdPlayer({ source, on, onEnd }: { source: string | number; on: boolean; onEnd: () => void }) {
+  const player = useVideoPlayer(source, (pl) => {
+    pl.loop = false;
+  });
+  useEffect(() => {
+    if (on) player.play();
+    else player.pause();
+  }, [on, player]);
+  useEffect(() => {
+    const sub = player.addListener('playToEnd', onEnd);
+    return () => sub.remove();
+  }, [player, onEnd]);
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />;
 }
 
 /* ---------- path dots (prototype edPath) ---------- */

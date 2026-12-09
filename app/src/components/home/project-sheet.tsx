@@ -25,13 +25,20 @@ function today() {
 }
 
 
+/** The brief's first line (short), or a nudge to write one. */
+function briefLine(brief: string | null | undefined) {
+  const first = (brief ?? '').split('\n').map((l) => l.trim()).find(Boolean);
+  if (!first) return 'Add a brief';
+  return first.length > 48 ? `${first.slice(0, 47)}…` : first;
+}
+
 export function ProjectSheet({ project: p, actions }: { project: Project; actions: Actions }) {
   const ed = editorName(p);
   // Each row opens its own sheet or screen (closing this one first).
   const later = (fn: () => void) => () => setTimeout(fn, 380);
   const about: [IconName, string, string, () => void][] = [
     ['pen', 'Name, type & cover', `${p.name} · ${p.type}`, later(() => actions.open(<EditProjectSheet projectId={p.id} />))],
-    ['doc', 'Brief & brand', 'Calm, warm · logo at the end · 2 references', () => router.push(`/project/${p.id}/brief`)],
+    ['doc', 'Brief & brand', briefLine(p.brief), () => router.push(`/project/${p.id}/brief`)],
     ['cal', 'Deadline', p.due_date ? weekday(p.due_date) : '—', later(() => actions.open(<DeadlineSheet projectId={p.id} />))],
     ['people', 'People', `You + ${ed}`, later(() => actions.open(<PeopleSheet projectId={p.id} />))],
   ];

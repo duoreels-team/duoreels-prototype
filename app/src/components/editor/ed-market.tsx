@@ -123,6 +123,7 @@ export function EdMarket() {
                 // Real creators: you can write to the ones who saved you (019).
                 if (demo) openEdChat(k);
                 else if (d === 'Saved you') router.push(`/thread/${k}`);
+                else toast(`${name} viewed your page · you can write once they save you`, undefined, false);
               }}
             />
           ))}

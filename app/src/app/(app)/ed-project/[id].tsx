@@ -24,7 +24,9 @@ import { VersionsSheet } from '@/components/review/project-sheets';
 import { BriefSheet, FootageSheet } from '@/components/project/files';
 import { EdTodo } from '@/components/editor/ed-todo';
 import { EdMoreSheet, useCreatorName } from '@/components/editor/ed-sheets';
-import { creatorKey } from '@/lib/people';
+import { sendDm } from '@/lib/dms';
+import { newId } from '@/lib/offline-queue';
+import { creatorKey, isDemoMe, myId } from '@/lib/people';
 import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
 import { WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
@@ -635,6 +637,12 @@ export default function EditorProject() {
   function replySheet() {
     openSheet(<ReplySheet me={me} ck={ck} onSend={async (txt) => {
       closeSheet();
+      // A real account: a real message in your chat with the creator (Messages, 018).
+      if (!isDemoMe() && p && p.owner_id !== myId()) {
+        const { error } = await sendDm(p.owner_id, txt, newId());
+        if (error) return toast('Couldn’t send · check your connection and try again', undefined, false);
+        return toast(`Sent to ${me} · in Messages`);
+      }
       await supabase.from('messages').insert({ editor_key: ed, from_me: false, body: txt });
       await supabase.from('activity').insert({ project_id: id, by_key: ed, title: `${editorName(p!)} sent a message`, body: txt, action: 'thread', unread: true });
       toast(`Sent to ${me}`);

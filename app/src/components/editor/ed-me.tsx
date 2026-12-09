@@ -147,7 +147,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
             <Row title="Packages and prices" sub={ed.pk.length ? ed.pk.map((x) => `${x[0]} ${usd(x[2])}`).join(' · ') : 'Add your first package'} onPress={() => router.push('/ed-page')} />
             <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />
-            <Row title="Notifications" sub="Notes, approvals, payouts" right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
+            <Row title="Notifications" sub="Notes, approvals, payouts" onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
           </List>
 
           <Pressable accessibilityRole="button" onPress={onSignOut} style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.6 }]}>
