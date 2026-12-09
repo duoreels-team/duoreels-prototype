@@ -76,8 +76,11 @@ async function ensurePermission() {
   }
 }
 
-/** Put a local file into Photos, in the "Duoreels" album when that's allowed. */
-async function putInPhotos(localUri: string) {
+/**
+ * Put a local file into Photos, in the "Duoreels" album when that's allowed.
+ * Returns the Photos id when we have full access (Instagram can open it directly), else null.
+ */
+async function putInPhotos(localUri: string): Promise<string | null> {
   let full = false;
   try {
     full = (await MediaLibrary.getPermissionsAsync(false)).granted; // never asks
@@ -95,11 +98,12 @@ async function putInPhotos(localUri: string) {
       } catch {
         // Album not allowed here: it's already in Photos, that's enough.
       }
-      return;
+      return asset.id;
     }
   }
   try {
     await MediaLibrary.saveToLibraryAsync(localUri);
+    return null;
   } catch (e) {
     const code = saveErrorCode(e);
     throw new SaveError(code === 'connection' ? 'permission' : code);
@@ -156,7 +160,7 @@ export function versionFile(version: Pick<Version, 'video_path' | 'thumb_path' |
   return { kind: 'storage' as const, ext: version.media_kind === 'image' && ext === 'mp4' ? 'jpg' : ext };
 }
 
-export function downloadVersion(version: Version, projectName: string, onProgress: (pct: number) => void): DownloadTask {
+export function downloadVersion(version: Version, projectName: string, onProgress: (pct: number) => void, onAsset?: (photosId: string | null) => void): DownloadTask {
   let cancelled = false;
   let resumable: FileSystem.DownloadResumable | null = null;
 
@@ -195,7 +199,7 @@ export function downloadVersion(version: Version, projectName: string, onProgres
         if (res.status >= 300) throw new SaveError('connection');
       }
       if (cancelled) return 'cancelled' as const;
-      await putInPhotos(local);
+      onAsset?.(await putInPhotos(local));
       onProgress(100);
       return 'saved' as const;
     } finally {

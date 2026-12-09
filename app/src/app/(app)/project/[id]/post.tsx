@@ -20,7 +20,9 @@ import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space, themed } from '@/constants/brand';
 import { logActivity } from '@/lib/flow';
 import { AI_FAIL, aiCall } from '@/lib/ai';
+import { sendToApps } from '@/lib/post-social';
 import { useCover } from '@/lib/projects';
+import { currentVersion, getReview, loadReview } from '@/lib/review-store';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
@@ -105,11 +107,19 @@ export default function PostScreen() {
       toast(err);
       return;
     }
+    // The final + your words go to each app (Photos + clipboard, then open the app).
+    if (getReview(id).status !== 'ready') await loadReview(id);
+    const words = [title.trim(), caption.trim(), tags.trim()].filter(Boolean).join('\n\n');
+    const problem = await sendToApps({ apps, version: currentVersion(getReview(id)) ?? null, projectName: p.name, text: words, toast });
+    setSending(false);
+    if (problem) {
+      toast(problem, undefined, false, 4000);
+      return;
+    }
     await logActivity({ project_id: id, by_key: 'M', title: `You posted ${p.name}`, body: `${n} draft${n === 1 ? '' : 's'} sent · ${apps.join(', ')}`, tag: 'DONE', tag_tone: 'grey' });
     refreshProject(id);
     router.dismissAll();
     router.navigate('/');
-    setTimeout(() => toast(`${n} drafts sent · open each app to post`), 300);
   }
 
   return (
