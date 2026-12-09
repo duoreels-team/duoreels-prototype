@@ -110,9 +110,9 @@ export default function CreditsScreen() {
       <PageTop title="AI credits" sub="Tidy up, AI write, Translate, AI 4K" />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={[styles.card, styles.hero]}>
-          <Icon name="spark" size={28} color={Color.violet} />
+          <Icon name="spark" size={40} color={Color.violet} />
           <Text style={styles.big}>{unlimited ? '∞' : left}</Text>
-          <Text style={styles.meta}>{unlimited ? 'Unlimited on SVIP' : `credits left · ${PLANS[plan].credits} a month on ${PLANS[plan].name}`}</Text>
+          <Text style={styles.meta}>{unlimited ? 'Unlimited on SVIP' : `AI credits left · ${PLANS[plan].credits} a month on ${PLANS[plan].name}`}</Text>
         </View>
 
         <Text style={styles.sec}>WHAT USES CREDITS</Text>

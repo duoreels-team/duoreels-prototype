@@ -9,7 +9,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 
 import { OfflineBanner } from '@/components/brand/offline-banner';
 import { MainButton } from '@/components/brand/ui';
@@ -21,6 +21,7 @@ import { completeWebOAuth } from '@/lib/social-auth';
 import { useOnline } from '@/lib/net';
 import { captureWebOpen } from '@/lib/web-open';
 import { startOfflineQueue } from '@/lib/offline-senders';
+import { WebFrame } from '@/components/web/web-frame';
 
 // Never a red or blank screen: a crash in the root layout shows "Something went wrong" (Expo Router),
 // and so does a crash in any one screen, without taking the rest of the app down.
@@ -37,6 +38,9 @@ completeWebOAuth();
 
 SplashScreen.preventAutoHideAsync();
 
+// Web: dark, and see-through so the log-in pop-up's frosted glass shows (screens set their own black).
+const WEB_THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, background: 'transparent' } };
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts({
@@ -50,11 +54,13 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={Platform.OS === 'web' ? WEB_THEME : colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AuthProvider>
-          <AppErrorBoundary>
-            <RootNavigator ready={fontsLoaded || !!fontError} />
-          </AppErrorBoundary>
+          <WebFrame>
+            <AppErrorBoundary>
+              <RootNavigator ready={fontsLoaded || !!fontError} />
+            </AppErrorBoundary>
+          </WebFrame>
           {/* On every screen, signed in or out. */}
           <OfflineBanner />
         </AuthProvider>
@@ -65,7 +71,10 @@ export default function RootLayout() {
 
 function RootNavigator({ ready }: { ready: boolean }) {
   const { session, profile, profileStatus, isLoading, reloadProfile, signOut } = useAuth();
+  const { width } = useWindowDimensions();
   const show = ready && !isLoading;
+  // Web, signed out, wide screen: log-in sits in WebFrame's frosted pop-up, so let it show through.
+  const glassy = Platform.OS === 'web' && !session && width >= 720;
 
   useEffect(() => {
     if (show) SplashScreen.hideAsync();
@@ -87,7 +96,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Color.black } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: glassy ? 'transparent' : Color.black } }}>
         <Stack.Protected guard={!!session && setUp}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

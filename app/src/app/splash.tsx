@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop, LinearGradient as SvgLinearGradient } from 'react-native-svg';
 
@@ -26,7 +26,13 @@ const wordmarkIn = new Keyframe({
   .duration(550)
   .delay(350);
 
+/** The web skips the animated splash: WebFrame already shows the brand behind the log-in pop-up. */
 export default function SplashScreen() {
+  if (Platform.OS === 'web') return <Redirect href="/sign-in" />;
+  return <NativeSplash />;
+}
+
+function NativeSplash() {
   useEffect(() => {
     const timer = setTimeout(() => router.replace('/welcome'), SPLASH_MS);
     return () => clearTimeout(timer);

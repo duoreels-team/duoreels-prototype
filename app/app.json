@@ -9,6 +9,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "app.duoreels",
+      "supportsTablet": false,
       "buildNumber": "1",
       "usesAppleSignIn": true,
       "config": {
