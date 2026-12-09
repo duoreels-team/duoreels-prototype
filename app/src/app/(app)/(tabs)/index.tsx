@@ -109,30 +109,17 @@ function HomeScreen() {
               </View>
             )}
 
-            {/* Block 2: with your editors, then "See all". */}
-            <View style={[styles.list, { marginTop: mine.length ? 12 : 0 }]}>
-              {rest.map((p, i) => (
-                <Animated.View key={p.id} entering={slideIn(mine.length + i)}>
-                  <PRow project={p} first={i === 0} onPress={() => openProject(p.id)} onMore={() => more(p)} />
-                </Animated.View>
-              ))}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/all', params: { status: 'progress' } })}
-                style={({ pressed }) => [styles.row, styles.seeAll, rest.length > 0 && styles.rowLine, pressed && styles.rowPressed]}>
-                <Text style={styles.lab}>See all {prog.length} in progress</Text>
-                <Icon name="chev" size={16} />
-              </Pressable>
-            </View>
+            {/* Block 2: with your editors. ("See all" sits on the section title above.) */}
+            {rest.length > 0 && (
+              <View style={[styles.list, { marginTop: mine.length ? 12 : 0 }]}>
+                {rest.map((p, i) => (
+                  <Animated.View key={p.id} entering={slideIn(mine.length + i)}>
+                    <PRow project={p} first={i === 0} onPress={() => openProject(p.id)} onMore={() => more(p)} />
+                  </Animated.View>
+                ))}
+              </View>
+            )}
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.navigate('/market')}
-              style={({ pressed }) => [styles.row, styles.card, { marginTop: 16 }, pressed && styles.rowPressedCard]}>
-              <Icon name="bag" size={20} color={Color.text2} />
-              <Text style={[styles.lab, styles.flex]}>Need an editor? Find one in Marketplace</Text>
-              <Icon name="chev" size={18} />
-            </Pressable>
             </>
             )}
 
@@ -153,6 +140,18 @@ function HomeScreen() {
               ))}
             </ScrollView>
             </>
+            )}
+
+            {/* Last on the page: find an editor. */}
+            {projects.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.navigate('/market')}
+              style={({ pressed }) => [styles.row, styles.card, { marginTop: 16 }, pressed && styles.rowPressedCard]}>
+              <Icon name="bag" size={20} color={Color.text2} />
+              <Text style={[styles.lab, styles.flex]}>Need an editor? Find one in Marketplace</Text>
+              <Icon name="chev" size={18} />
+            </Pressable>
             )}
           </View>
         </ScrollView>
@@ -189,7 +188,8 @@ function PRow({ project: p, first, tag, onPress, onMore }: { project: Project; f
         </Text>
         {tag && <Tag label={label} tone={tone} height={24} style={{ marginTop: 6, alignSelf: 'flex-start' }} />}
       </View>
-      {p.editor_keys.length > 0 && <AvatarStack keys={p.editor_keys} />}
+      {/* 'E' only means "no editor yet" (Decide later): it isn't a person, so no avatar for it. */}
+      {p.editor_keys.some((k) => k !== 'E') && <AvatarStack keys={p.editor_keys.filter((k) => k !== 'E')} />}
       <IconButton name="more" label="More" size={20} color={Color.text2} width={30} onPress={onMore} style={{ marginRight: -6 }} />
     </Pressable>
   );
