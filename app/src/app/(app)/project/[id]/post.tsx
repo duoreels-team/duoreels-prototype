@@ -28,10 +28,12 @@ import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
 
 // Official brand glyphs (Font Awesome brands), in each platform's own colours.
-const APPS: { key: string; name: string; glyph: 'tiktok' | 'instagram' | 'youtube'; onTile: string; offTile: string }[] = [
+const APPS: { key: string; name: string; glyph: 'tiktok' | 'instagram' | 'youtube' | null; onTile: string; offTile: string }[] = [
   { key: 'TikTok', name: 'TikTok', glyph: 'tiktok', onTile: '#000000', offTile: '#FFFFFF' },
   { key: 'Reels', name: 'Reels', glyph: 'instagram', onTile: '#000000', offTile: '#FFFFFF' },
   { key: 'Shorts', name: 'Shorts', glyph: 'youtube', onTile: '#FF0000', offTile: '#FF0000' },
+  // Xiaohongshu has no Font Awesome glyph: its red wordmark tile.
+  { key: 'RED', name: '小红书', glyph: null, onTile: '#FF2442', offTile: '#FF2442' },
 ];
 
 export default function PostScreen() {
@@ -212,7 +214,11 @@ export default function PostScreen() {
                   style={styles.appBtn}>
                   <View style={[styles.apt, { backgroundColor: on ? Color.white : Color.control }]}>
                     <View style={{ opacity: on ? 1 : 0.45 }}>
-                      <FontAwesome6 name={a.glyph} brand size={22} color={on ? a.onTile : a.offTile} />
+                      {a.glyph ? (
+                        <FontAwesome6 name={a.glyph} brand size={22} color={on ? a.onTile : a.offTile} />
+                      ) : (
+                        <Text style={{ fontFamily: Font.bold, fontSize: 11, color: a.onTile }}>小红书</Text>
+                      )}
                     </View>
                   </View>
                   <Text style={styles.appName}>{a.name}</Text>
