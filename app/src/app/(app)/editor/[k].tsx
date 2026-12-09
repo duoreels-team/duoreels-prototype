@@ -164,7 +164,6 @@ export default function EditorProfile() {
               label={saved ? 'Unsave editor' : 'Save editor'}
               onPress={async () => {
                 const now = await toggleSaved(k);
-                toast(now ? `${person(k).name} saved` : `${person(k).name} removed from Saved`);
               }}
             />
             <IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${e.name} on Duoreels · ${e.style}\n${link}`, url: link })} />

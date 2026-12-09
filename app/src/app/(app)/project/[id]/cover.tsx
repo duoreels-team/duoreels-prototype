@@ -228,7 +228,6 @@ export default function CoverScreen() {
       return;
     }
     router.back();
-    toast('Cover saved');
   }
 
   return (

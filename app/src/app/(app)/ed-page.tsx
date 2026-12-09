@@ -118,7 +118,7 @@ export default function EdPageScreen() {
               // Wait for the last change to reach the server, then say where the page stands.
               const ok = await edSaved();
               if (!ok) return; // the failed change already said so
-              if (demo) return toast('Page updated');
+              if (demo) return;
               loadMarket(true);
               const s = getEd();
               toast(s.open ? 'Saved · your page is in Marketplace' : 'Saved · paused, not in Marketplace');

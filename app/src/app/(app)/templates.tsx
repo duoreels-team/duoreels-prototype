@@ -64,7 +64,6 @@ export default function TemplatesScreen() {
         onSaved={() => {
           closeSheet();
           load();
-          toast(t ? 'Template saved' : 'Template added');
         }}
         onDelete={t ? () => remove(t) : undefined}
       />,

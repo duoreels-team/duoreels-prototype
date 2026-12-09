@@ -570,7 +570,6 @@ export default function NewProjectScreen() {
           // Show it as a selected chip straight away; the project is saved with it ("type").
           if (!TYPES.includes(v) && !typeChips.includes(v)) setNewTypes((l) => [...l, v]);
           setType(v);
-          toast(`Added “${v}”`);
           // Keep it on your profile for next time. Never throws to the screen.
           if (!TYPES.includes(v) && !myTypes.includes(v) && session) {
             try {
@@ -597,7 +596,6 @@ export default function NewProjectScreen() {
           closeSheet();
           setBrief(tpl.brief);
           if (TYPES.includes(tpl.type)) setType(tpl.type);
-          toast(`Brief from ${tpl.title}`);
         }}
         onManage={() => {
           closeSheet();

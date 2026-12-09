@@ -6,9 +6,8 @@
 import { Image, type ImageSource } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, IconButton, Tag } from '@/components/brand/bits';
@@ -39,6 +38,8 @@ import { useSignedUrl } from '@/lib/storage';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
+
+const noop = () => {};
 
 type Mode = null | 'voice' | 'voiceWorking' | 'voiceDone' | 'voiceFail' | 'range' | 'draw';
 
@@ -113,7 +114,6 @@ export default function ReviewScreen() {
   // A note you were writing when you tapped Draw in the note sheet.
   const pendingNote = useRef<{ t: number; b?: number | null; draft?: NoteDraft; edit?: Note } | null>(null);
   const [cmp, setCmp] = useState(false);
-  const [split, setSplit] = useState(50);
   const [full, setFull] = useState(false);
   const [hideBar, setHideBar] = useState(false);
   const [, setCd] = useState(10);
@@ -126,10 +126,6 @@ export default function ReviewScreen() {
     tNow.current = t;
   }, [t]);
   const [downloading, setDownloading] = useState(download === '1');
-  const [cmpPics, setCmpPics] = useState<{
-    a: ImageSource | null;
-    b: ImageSource | null;
-  }>({ a: null, b: null });
 
   useEffect(() => {
     loadReview(id);
@@ -231,7 +227,6 @@ export default function ReviewScreen() {
         projectId={id}
         onKeep={() => {
           closeSheet();
-          toast(`Still reviewing v${project.current_version} · nothing paid`);
         }}
         onApprove={async () => {
           closeSheet();
@@ -409,51 +404,15 @@ export default function ReviewScreen() {
 
   /* ---------- compare ---------- */
 
-  async function toggleCompare() {
-    if (cmp) {
-      setCmp(false);
-      return;
-    }
+  /** Compare: the version before and this one side by side, on the same second, playing together. */
+  function toggleCompare() {
     pause();
-    const shot = async (url: string | null, still: ImageSource | null) => {
-      if (!url) return still;
-      try {
-        return {
-          uri: (
-            await VideoThumbnails.getThumbnailAsync(url, {
-              time: Math.round(t * 1000),
-              quality: 0.7,
-            })
-          ).uri,
-        };
-      } catch {
-        return still;
-      }
-    };
-    const [a, b] = await Promise.all([shot(prevMedia.videoUrl, prevMedia.picture), shot(videoUrl, picture)]);
-    setCmpPics({ a, b });
-    setSplit(50);
-    setCmp(true);
-    toast(`Comparing v${v - 1} | v${v} · drag the line`, undefined, false);
+    setCmp((c) => !c);
   }
 
+  const [playerBox, setPlayerBox] = useState({ w: 0, h: 0 });
+
   const [stageW, setStageW] = useState(1);
-  const stageWRef = useRef(1);
-  useEffect(() => {
-    stageWRef.current = stageW;
-  }, [stageW]);
-  function setSplitFromX(x: number) {
-    setSplit(Math.min(95, Math.max(5, (x / stageWRef.current) * 100)));
-  }
-  // eslint-disable-next-line react-hooks/refs -- the handlers read refs only while a finger moves, never during render
-  const cmpPan = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (e) => setSplitFromX(e.nativeEvent.locationX),
-      onPanResponderMove: (e) => setSplitFromX(e.nativeEvent.locationX),
-    }),
-  )[0];
 
   /* ---------- what's on screen ---------- */
 
@@ -471,6 +430,7 @@ export default function ReviewScreen() {
   if (!project) return <ProjectMissing />;
 
   const ed = editorName(project);
+  const ed0 = ed;
   const edKey = project.editor_keys[0] ?? 'L';
   const noEditor = edKey === 'E';
   const n = draftList.length;
@@ -665,7 +625,26 @@ export default function ReviewScreen() {
       )}
 
       {/* video */}
-      <View style={styles.player}>
+      <View style={styles.player} onLayout={(e) => setPlayerBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {cmp && prev && cur ? (
+          (() => {
+            const pw = Math.max(0, Math.min((playerBox.w - 24) / 2, ((playerBox.h - 8) * 9) / 16));
+            const ph = (pw * 16) / 9;
+            const pane = (label: string, media: { picture: ImageSource | null; videoUrl: string | null }, main: boolean) => (
+              <View style={{ width: pw, height: ph }}>
+                <Stage kind={media.videoUrl ? 'video' : 'image'} videoUrl={media.videoUrl} picture={media.picture} duration={dur} clock={clock} onTime={main ? onTime : noop} onEnd={main ? onEnd : noop} editorName={ed0}>
+                  <Tag label={label} tone="glass" height={24} style={{ position: 'absolute', top: 8, left: 8 }} />
+                </Stage>
+              </View>
+            );
+            return (
+              <Pressable accessibilityLabel="Play or pause both" onPress={playpause} style={styles.cmpRow}>
+                {pane(`v${prev.number}`, prevMedia, false)}
+                {pane(`v${cur.number}`, { picture, videoUrl }, true)}
+              </Pressable>
+            );
+          })()
+        ) : (
         <View
           style={styles.stageWrap}
           onLayout={(e) => {
@@ -704,35 +683,9 @@ export default function ReviewScreen() {
               </Pressable>
             )}
             {mode === 'draw' && <DrawLayer tool={tool} color={drawColor} strokes={strokes} onStrokes={setStrokes} onSize={(w, h) => (drawSize.current = { w, h })} captureTarget={drawCapture} />}
-            {cmp && (
-              <View style={StyleSheet.absoluteFill} {...cmpPan.panHandlers}>
-                {cmpPics.b && <Image source={cmpPics.b} style={StyleSheet.absoluteFill} contentFit="cover" />}
-                <View style={[StyleSheet.absoluteFill, { width: `${split}%`, overflow: 'hidden' }]}>
-                  {cmpPics.a && (
-                    <Image
-                      source={cmpPics.a}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: 0,
-                        width: stageW,
-                      }}
-                      contentFit="cover"
-                    />
-                  )}
-                </View>
-                <View style={[styles.cmpDiv, { left: `${split}%` }]}>
-                  <View style={styles.cmpKnob}>
-                    <Text style={styles.cmpKnobText}>‹ ›</Text>
-                  </View>
-                </View>
-                <Tag label={`v${v - 1}`} tone="glass" height={24} style={{ position: 'absolute', top: 10, left: 10 }} />
-                <Tag label={`v${v}`} tone="glass" height={24} style={{ position: 'absolute', top: 10, right: 10 }} />
-              </View>
-            )}
           </Stage>
         </View>
+        )}
       </View>
 
       {/* time row */}
@@ -897,6 +850,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cmpRow: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   cmpDiv: {
     position: 'absolute',
     top: 0,
