@@ -12,13 +12,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStack, Cover34, IconButton, Section, SlantButton, Tag } from '@/components/brand/bits';
 import { MAST, Masthead } from '@/components/brand/masthead';
-import { Icon, type IconName } from '@/components/brand/icons';
+import { Icon } from '@/components/brand/icons';
 import { MainButton } from '@/components/brand/ui';
 import { EditorHome } from '@/components/editor/editor-home';
 import { WebProjects } from '@/components/web/web-projects';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { useViewRole } from '@/providers/view-role';
 import { ProjectSheet } from '@/components/home/project-sheet';
+import { EmptyProjects } from '@/components/home/empty-projects';
 import { Color, Font, Space, Type } from '@/constants/brand';
 import { doneDate, homeOrder, metaLine, needsYou, tagFor, type Project } from '@/lib/projects';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -91,28 +92,8 @@ function HomeScreen() {
           <View style={styles.pad}>
             <SlantButton label="New project" icon="plus" onPress={() => router.push('/new-project')} />
 
-            {/* New account: no projects yet. Three plain steps instead of empty sections. */}
-            {projects.length === 0 && (
-              <>
-                <Section title="Your first project" style={{ marginTop: 24 }} />
-                <View style={styles.list}>
-                  {FIRST_STEPS.map(([icon, title, sub, go], i) => (
-                    <Pressable
-                      key={title}
-                      accessibilityRole="button"
-                      onPress={() => (go === 'market' ? router.navigate('/market') : router.push('/new-project'))}
-                      style={({ pressed }) => [styles.row, i > 0 && styles.rowLine, pressed && styles.rowPressed]}>
-                      <Icon name={icon} size={20} color={Color.white} />
-                      <View style={styles.flex}>
-                        <Text style={styles.wrowTitle}>{title}</Text>
-                        <Text style={styles.meta}>{sub}</Text>
-                      </View>
-                      <Icon name="chev" size={18} />
-                    </Pressable>
-                  ))}
-                </View>
-              </>
-            )}
+            {/* New account: just say it's empty and point at New project above. */}
+            {projects.length === 0 && <EmptyProjects next="Tap New project to start your first reel." />}
 
             {projects.length > 0 && (
             <>
@@ -228,11 +209,6 @@ function PRow({ project: p, first, tag, onPress, onMore }: { project: Project; f
 }
 
 /** Home with no projects: icon, title, line, where it goes. */
-const FIRST_STEPS: [IconName, string, string, 'new' | 'market'][] = [
-  ['plus', 'Start a project', 'Name it, add a brief and a due date', 'new'],
-  ['upload', 'Upload your footage', 'Clips from your phone, or a link', 'new'],
-  ['people', 'Invite an editor', 'Send a link, or find one in Marketplace', 'market'],
-];
 
 const styles = StyleSheet.create({
   screen: {

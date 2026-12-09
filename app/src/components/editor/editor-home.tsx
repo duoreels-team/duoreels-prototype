@@ -18,6 +18,7 @@ import { StripeHeader } from '@/components/brand/stripe-header';
 import { Icon } from '@/components/brand/icons';
 import { EdMoreSheet } from '@/components/editor/ed-sheets';
 import { usePullRefresh } from '@/components/brand/pull-refresh';
+import { EmptyProjects } from '@/components/home/empty-projects';
 import { Color, Font, Space } from '@/constants/brand';
 import { edOpen, edView, type EdP } from '@/lib/ed-projects';
 import { useLive } from '@/lib/live';
@@ -198,14 +199,13 @@ export function EditorHome() {
             </Animated.View>
           )}
 
-          <Section title={`In progress · ${a1.length + a2.length}`} action="See all ›" onAction={() => router.push('/ed-all')} style={{ marginTop: 24 }} />
+          {list.length > 0 && <Section title={`In progress · ${a1.length + a2.length}`} action="See all ›" onAction={() => router.push('/ed-all')} style={{ marginTop: 24 }}  />}
 
           {a1.length > 0 && <EdList items={a1} />}
           {a2.length > 0 && <EdList items={a2} style={{ marginTop: a1.length ? 12 : 0 }} />}
-          {a1.length + a2.length === 0 && (
-            <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>
-              {list.length === 0 ? 'No projects yet · when a creator invites you, it shows up here.' : 'Nothing needs you now.'}
-            </Text>
+          {list.length === 0 && <EmptyProjects next="When a creator invites you, the project shows up here." />}
+          {list.length > 0 && a1.length + a2.length === 0 && (
+            <Text style={[styles.meta, { textAlign: 'center', paddingVertical: 24 }]}>Nothing needs you now.</Text>
           )}
 
           {done.length > 0 && (
