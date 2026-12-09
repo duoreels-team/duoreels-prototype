@@ -263,7 +263,7 @@ export default function MeScreen() {
           const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
           if (glass.get() !== on) glass.set(on);
         }}>
-        <StripeHeader />
+        <StripeHeader soft />
         <View style={styles.pad}>
           <Animated.View entering={slide} style={styles.head}>
             <Pressable

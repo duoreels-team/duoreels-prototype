@@ -120,9 +120,15 @@ export function ProjectsProvider({ children }: PropsWithChildren) {
         for (const k of p.editor_keys ?? []) if (isRealKey(k) && k !== userId) ids.add(k);
       }
       if (ids.size) {
-        const { data: people } = await supabase.from('profiles').select('id, name, avatar_url').in('id', [...ids]);
+        // '*' so this still works before 029 adds editor_avatar_url.
+        const { data: people } = await supabase.from('profiles').select('*').in('id', [...ids]);
         const owners = new Set((data ?? []).map((p) => p.owner_id));
-        for (const x of people ?? []) rememberPerson(x.id, x.name || 'Someone', x.avatar_url, owners.has(x.id) ? '#8E6CFF' : '#3D8BFF');
+        for (const x of (people ?? []) as { id: string; name: string | null; avatar_url: string | null; editor_avatar_url?: string | null }[]) {
+          // A creator shows their creator photo; an editor their editor photo (029).
+          const ownerHere = owners.has(x.id);
+          const photo = ownerHere || x.editor_avatar_url === undefined ? x.avatar_url : x.editor_avatar_url;
+          rememberPerson(x.id, x.name || 'Someone', photo, ownerHere ? '#8E6CFF' : '#3D8BFF');
+        }
         setPeopleN((n) => n + 1);
       }
     }

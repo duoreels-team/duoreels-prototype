@@ -64,14 +64,14 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
           const on = e.nativeEvent.contentOffset.y > 6 ? 1 : 0;
           if (glass.get() !== on) glass.set(on);
         }}>
-        <StripeHeader />
+        <StripeHeader soft />
         <View style={styles.pad}>
           <Animated.View entering={slide} style={styles.head}>
             {/* Your own photo; the demo account's sample editor (Leo) only confirms. */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Change photo"
-              onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, (msg) => toast(msg, undefined, false)))}
+              onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, (msg) => toast(msg, undefined, false), 'library', 'editor_avatar_url'))}
               hitSlop={6}
               style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
               <Avatar k={demo ? 'L' : 'M'} size={64} />

@@ -12,6 +12,7 @@ import { Color, Font } from '@/constants/brand';
 import { isMe, person } from '@/lib/people';
 import { usePendingPhoto } from '@/lib/my-photo';
 import { useAuth } from '@/providers/auth-provider';
+import { useViewRoleMaybe } from '@/providers/view-role';
 import { useCover, mmss, type Project, type TagTone } from '@/lib/projects';
 
 /* ---------- slanted shape (clip-path: polygon(s 0, 100% 0, calc(100% - s) 100%, 0 100%)) ---------- */
@@ -237,12 +238,15 @@ export function Chip({
 export function Avatar({ k, size = 24, ring }: { k: string; size?: number; ring?: string }) {
   const { profile } = useAuth();
   const p = isMe(k) ? person('M') : person(k);
-  const justPicked = usePendingPhoto();
+  // Creator and editor each have their own photo (029): show the one for the view you're in.
+  const role = useViewRoleMaybe();
+  const col = role === 'editor' && profile?.editor_avatar_url !== undefined ? 'editor_avatar_url' : 'avatar_url';
+  const justPicked = usePendingPhoto(col);
   // "M" (or your own account id) is you: your photo (the one you just picked, while it
   // uploads) and your initial.
   const mine = isMe(k);
   // A real editor (their account id as the key, 017): their photo, else their initial.
-  const photo = mine ? (justPicked ?? profile?.avatar_url) : (p.photo ?? null);
+  const photo = mine ? (justPicked ?? (col === 'editor_avatar_url' ? profile?.editor_avatar_url : profile?.avatar_url) ?? null) : (p.photo ?? null);
   const letter = mine ? (profile?.name?.trim()[0] ?? 'M').toUpperCase() : k.length > 1 ? (p.name[0] ?? 'E').toUpperCase() : k;
   return (
     // No ring on its own (2c64f23); stacked avatars get a 2 pt ring in the card colour.

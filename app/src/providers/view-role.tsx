@@ -81,3 +81,8 @@ export function useViewRole() {
   if (!v) throw new Error('useViewRole must be used inside <ViewRoleProvider>');
   return v;
 }
+
+/** The view you're in, or null outside the signed-in screens (e.g. Set up your profile). */
+export function useViewRoleMaybe() {
+  return useContext(Ctx)?.role ?? null;
+}

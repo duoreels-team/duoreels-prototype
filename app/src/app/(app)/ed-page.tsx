@@ -132,7 +132,7 @@ export default function EdPageScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Change photo"
-            onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, failed))}
+            onPress={() => (demo || !session ? toast('Photo updated') : changeMyPhoto(session.user.id, reloadProfile, failed, 'library', 'editor_avatar_url'))}
             hitSlop={6}
             style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
             <Avatar k={demo ? 'L' : 'M'} size={64} />
