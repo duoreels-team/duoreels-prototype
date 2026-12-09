@@ -92,7 +92,7 @@ export function PathRow({ project: p }: { project: Project }) {
             <View style={styles.st}>
               <View style={[styles.c, st === 'ok' && styles.cOk, st === 'now' && styles.cNow, i === cur + 1 && styles.cNext]}>
                 {st === 'ok' && <Icon name="check" size={13} strokeWidth={2.4} />}
-                {st === 'now' && <Avatar k={p.turn === 'them' ? (p.editor_keys[0] ?? 'L') : 'M'} size={26} />}
+                {st === 'now' && !(p.turn === 'them' && p.editor_keys[0] === 'E') && <Avatar k={p.turn === 'them' ? (p.editor_keys[0] ?? 'L') : 'M'} size={26} />}
               </View>
               <Text style={[styles.stText, st === 'now' && styles.stNow]}>{s}</Text>
             </View>
@@ -445,7 +445,8 @@ export function PeopleSheet({ projectId }: { projectId: string }) {
       <Text style={styles.t20}>People</Text>
       <View style={styles.list}>
         <Row first lead={<Avatar k="M" size={34} />} title="You" sub="Creator" />
-        <Row lead={<Avatar k={ed} size={34} />} title={editorName(p)} sub="Editor" />
+        {/* No editor yet ('E'): not a person, so no editor row. */}
+        {ed !== 'E' && <Row lead={<Avatar k={ed} size={34} />} title={editorName(p)} sub="Editor" />}
       </View>
       <View style={{ marginTop: 14 }}>
         <BigButton label="Share link to invite" tone="control" onPress={share} />
