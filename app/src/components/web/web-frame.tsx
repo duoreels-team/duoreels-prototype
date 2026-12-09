@@ -7,7 +7,7 @@
  *  • Phones and the native app: children unchanged.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
@@ -53,6 +53,8 @@ function SignedOut({ children }: { children: ReactNode }) {
 function EditorShell({ children }: { children: ReactNode }) {
   const { profile, session, signOut } = useAuth();
   const [appOnly, setAppOnly] = useState<string | null>(null);
+  const path = usePathname();
+  const fullWidth = path === '/' || path === '';
   const name = profile?.name || session?.user?.email || 'You';
   return (
     <View style={styles.shell}>
@@ -83,7 +85,7 @@ function EditorShell({ children }: { children: ReactNode }) {
         </Pressable>
       </View>
       <View style={styles.main}>
-        <View style={styles.column}>{children}</View>
+        <View style={fullWidth ? styles.full : styles.column}>{children}</View>
       </View>
       {appOnly && (
         <Pressable style={styles.scrim} onPress={() => setAppOnly(null)}>
@@ -134,6 +136,7 @@ const styles = StyleSheet.create({
   signOut: { marginTop: 10, paddingHorizontal: 6, paddingVertical: 6 },
   signOutText: { fontFamily: Font.mono, fontSize: 12, color: Color.meta },
   main: { flex: 1, alignItems: 'center' },
+  full: { flex: 1, width: '100%' },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   appModal: { padding: 26, gap: 10 },
   mTitle: { fontFamily: Font.bold, fontSize: 20, color: Color.white, textAlign: 'center' },

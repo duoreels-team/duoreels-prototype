@@ -6,7 +6,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,6 +15,7 @@ import { MAST, Masthead } from '@/components/brand/masthead';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { MainButton } from '@/components/brand/ui';
 import { EditorHome } from '@/components/editor/editor-home';
+import { WebProjects } from '@/components/web/web-projects';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { useViewRole } from '@/providers/view-role';
 import { ProjectSheet } from '@/components/home/project-sheet';
@@ -39,6 +40,8 @@ const openProject = (id: string) => router.push(`/project/${id}`);
 
 export default function HomeTab() {
   const { role } = useViewRole();
+  const { width } = useWindowDimensions();
+  if (role === 'editor' && Platform.OS === 'web' && width >= 1000) return <WebProjects />;
   return role === 'editor' ? <EditorHome /> : <HomeScreen />;
 }
 

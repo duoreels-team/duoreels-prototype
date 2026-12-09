@@ -17,7 +17,8 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     storage: localStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // Web: Google / Apple sign-in come back with the session in the URL.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 
