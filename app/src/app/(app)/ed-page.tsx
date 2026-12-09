@@ -8,8 +8,8 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, BigButton, Section, Toggle } from '@/components/brand/bits';
@@ -44,8 +44,21 @@ export default function EdPageScreen() {
   const name = demo ? 'Leo Park' : profile?.name || 'Your name';
   const failed = (msg: string) => toast(msg, undefined, false);
 
+  // Required to be in Marketplace (what the card shows): name, headline, one package.
+  // Tapping Save with one missing: no save, a toast says what's left, the page scrolls to it
+  // and it gets a red outline until it's filled in.
+  const [checked, setChecked] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const spots = useRef<{ about: number; packages: number }>({ about: 0, packages: 0 });
+  const missing = {
+    Name: !demo && !profile?.name?.trim(),
+    Headline: !demo && !P.Headline?.trim(),
+    Packages: !demo && ed.pk.length === 0,
+  };
+  const err = (k: keyof typeof missing) => checked && missing[k];
+
   const about: [FieldKey, string][] = [
-    ['Name', name],
+    ['Name', profile?.name?.trim() || demo ? name : 'Add your name'],
     ['Headline', P.Headline || 'Add a headline'],
     ['Reply time', P['Reply time'] || 'Add your reply time'],
   ];
@@ -85,6 +98,15 @@ export default function EdPageScreen() {
             accessibilityLabel="Save"
             hitSlop={8}
             onPress={async () => {
+              const left = (['Name', 'Headline', 'Packages'] as const).filter((k) => missing[k]);
+              if (left.length) {
+                setChecked(true);
+                const words = left.map((k) => (k === 'Packages' ? 'a package' : k.toLowerCase()));
+                toast(`Still needed · ${words.join(', ')}`, undefined, false, 3500);
+                const y = left[0] === 'Packages' ? spots.current.packages : spots.current.about;
+                scroll.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+                return;
+              }
               router.back();
               // Wait for the last change to reach the server, then say where the page stands.
               const ok = await edSaved();
@@ -101,7 +123,7 @@ export default function EdPageScreen() {
           </Pressable>
         }
       />
-      <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]} keyboardShouldPersistTaps="handled">
         <List style={{ marginTop: 4 }}>
           <Row first title="Open for work" sub="Creators can find and invite you" right={<Toggle label="Open for work" on={ed.open} onChange={toggleOpen} />} />
         </List>
@@ -124,19 +146,23 @@ export default function EdPageScreen() {
           </View>
         </View>
 
-        <Section title="About" />
+        <View onLayout={(e) => (spots.current.about = e.nativeEvent.layout.y)}>
+          <Section title="About" />
+        </View>
         <List>
           {about.map(([k, v], i) => (
-            <KvRow key={k} first={i === 0} k={k} v={v} onPress={() => openSheet(<FieldSheet k={k} value={k === 'Name' ? (demo ? name : profile?.name ?? '') : P[k]} demo={demo} />)} />
+            <KvRow key={k} first={i === 0} k={k === 'Reply time' ? k : `${k} *`} v={v} error={k !== 'Reply time' && err(k)} onPress={() => openSheet(<FieldSheet k={k} value={k === 'Name' ? (demo ? name : profile?.name ?? '') : P[k]} demo={demo} />)} />
           ))}
         </List>
 
-        <Section title="Packages" />
+        <View onLayout={(e) => (spots.current.packages = e.nativeEvent.layout.y)}>
+          <Section title="Packages *" />
+        </View>
         <List>
           {ed.pk.map(([n, d, pr], i) => (
             <KvRow key={`${n}-${i}`} first={i === 0} k={`${n} · ${d}`} v={usd(pr)} onPress={() => openSheet(<PackageSheet i={i} />)} />
           ))}
-          <Pressable accessibilityRole="button" onPress={() => openSheet(<PackageSheet i={-1} />)} style={({ pressed }) => [styles.row, ed.pk.length > 0 && styles.rowLine, pressed && styles.rowPressed]}>
+          <Pressable accessibilityRole="button" onPress={() => openSheet(<PackageSheet i={-1} />)} style={({ pressed }) => [styles.row, ed.pk.length > 0 && styles.rowLine, pressed && styles.rowPressed, err('Packages') && styles.rowError]}>
             <Icon name="plus" size={20} color={Color.violet} />
             <Text style={[edStyles.lab, styles.flex]}>Add a package</Text>
           </Pressable>
@@ -170,9 +196,9 @@ export default function EdPageScreen() {
 }
 
 /** A row with the label on top (meta) and the value under it (prototype About / Packages rows). */
-function KvRow({ k, v, first, onPress }: { k: string; v: string; first?: boolean; onPress: () => void }) {
+function KvRow({ k, v, first, error, onPress }: { k: string; v: string; first?: boolean; error?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && styles.rowPressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={onPress} style={({ pressed }) => [styles.row, !first && styles.rowLine, pressed && styles.rowPressed, error && styles.rowError]}>
       <View style={styles.flex}>
         <Text style={edStyles.meta}>{k}</Text>
         <Text style={[edStyles.lab, { marginTop: 2 }]}>{v}</Text>
@@ -328,6 +354,8 @@ const styles = themed(() =>
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 52 },
     rowLine: { borderTopWidth: 1, borderTopColor: '#2A2A2E' },
     rowPressed: { backgroundColor: '#26262A' },
+    // A required field left empty after tapping Save (Color.danger, form errors only).
+    rowError: { borderWidth: 1.5, borderTopWidth: 1.5, borderColor: Color.danger, borderTopColor: Color.danger, borderRadius: 12 },
     sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
     secText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 20, letterSpacing: 1.4, color: Color.meta },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
