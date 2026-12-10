@@ -104,7 +104,7 @@ function InviteEditorSheet({ k }: { k: string }) {
 }
 
 export default function EditorProfile() {
-  const { k = 'L' } = useLocalSearchParams<{ k: string }>();
+  const { k = 'L', pick } = useLocalSearchParams<{ k: string; pick?: string }>();
   const insets = useSafeAreaInsets();
   const market = useMarket();
   const { openSheet, toast } = useOverlay();
@@ -194,7 +194,12 @@ export default function EditorProfile() {
 
         {!me && (
         <View style={styles.ctaRow}>
-          <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
+          {pick ? (
+            // From New project › Find an editor: back to the project with this editor picked.
+            <BigButton label={`Choose ${(e?.name ?? person(k).name).split(' ')[0]}`} onPress={() => router.dismissTo({ pathname: '/new-project', params: { editor: k } })} style={styles.flex} />
+          ) : (
+            <BigButton label="Invite to a project" onPress={() => openSheet(<InviteEditorSheet k={k} />)} style={styles.flex} />
+          )}
           {/* Real editors: a real chat (018); the samples answer with the demo reply. */}
           <Pressable accessibilityRole="button" accessibilityLabel="Message" onPress={() => router.push(`/thread/${k}`)} style={styles.msgBtn}>
             <Icon name="chat" size={20} />

@@ -179,6 +179,12 @@ export default function NewProjectScreen() {
     if (demo && k && /^[A-Z]$/.test(k)) return k;
     return NO_PICK;
   });
+  // Back from Find an editor › Choose: that editor is picked.
+  useEffect(() => {
+    const k = params.editor;
+    if (k && k !== session?.user.id && (isRealKey(k) || (demo && /^[A-Z]$/.test(k)))) setEditor(k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new pick comes back
+  }, [params.editor]);
   const unpicked = editor === NO_PICK;
   const typed = typedWho(editor);
   const noEditor = editor === 'E' || unpicked;
@@ -554,7 +560,7 @@ export default function NewProjectScreen() {
         }}
         onMarketplace={() => {
           closeSheet();
-          router.navigate('/market');
+          router.push('/pick-editor');
         }}
       />,
     );

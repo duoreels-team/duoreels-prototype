@@ -38,6 +38,14 @@ export function VoiceReviewSheet({ parts, onAdd, onDiscard }: { parts: VoicePart
           </View>
         ))}
       </View>
+      {list.length > 1 && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setList((l) => [{ at: l[0].at, text: l.map((x) => x.text.trim()).filter(Boolean).join(' ') }])}
+          style={({ pressed }) => [styles.merge, pressed && { opacity: 0.7 }]}>
+          <Text style={styles.mergeText}>Make it one note at {fmt(list[0].at)}</Text>
+        </Pressable>
+      )}
       <BigButton label={keep.length ? `Add ${keep.length} note${keep.length === 1 ? '' : 's'}` : 'Nothing to add'} disabled={!keep.length} onPress={() => onAdd(keep)} style={{ marginTop: 16 }} />
       <Pressable accessibilityRole="button" onPress={onDiscard} hitSlop={8} style={{ alignSelf: 'center', padding: 10 }}>
         <Text style={styles.meta}>Discard recording</Text>
@@ -53,4 +61,6 @@ const styles = StyleSheet.create({
   time: { width: 40, paddingTop: 2, fontFamily: Font.mono, fontSize: 13, lineHeight: 20, color: Color.violet },
   input: { flex: 1, minWidth: 0, padding: 0, fontFamily: Font.regular, fontSize: 15, lineHeight: 21, color: Color.white },
   x: { paddingTop: 2 },
+  merge: { alignSelf: 'flex-start', marginTop: 12, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: Color.control },
+  mergeText: { fontFamily: Font.semibold, fontSize: 14, lineHeight: 18, color: Color.white },
 });

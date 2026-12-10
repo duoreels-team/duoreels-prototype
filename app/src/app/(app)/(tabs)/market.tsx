@@ -18,6 +18,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { Icon } from '@/components/brand/icons';
 import { ErrorState } from '@/components/brand/error-state';
 import { StripeHeader } from '@/components/brand/stripe-header';
+import { PageTop } from '@/components/brand/top-bar';
 import { LinkBox } from '@/components/editor/ed-bits';
 import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
@@ -43,7 +44,9 @@ export default function MarketTab() {
   return role === 'editor' ? <EdMarket /> : <MarketplaceScreen />;
 }
 
-function MarketplaceScreen() {
+/** pick: opened from New project › Find an editor. A back bar on top; tapping an editor opens
+ * their page with "Choose for this project". */
+export function MarketplaceScreen({ pick = false }: { pick?: boolean }) {
   const insets = useSafeAreaInsets();
   const market = useMarket();
   const { profile } = useAuth();
@@ -151,8 +154,9 @@ function MarketplaceScreen() {
           ) : market.editors.length === 0 ? (
             // Nobody has put up an editor page yet.
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>No editors yet</Text>
-              <Text style={[styles.meta, { textAlign: 'center' }]}>Editors show up here once they open their page for work. Invite yours with a link from a project.</Text>
+              <Text style={styles.emptyTitle}>{pick ? 'No editors open for work right now' : 'No editors yet'}</Text>
+              <Text style={[styles.meta, { textAlign: 'center' }]}>{pick ? 'Invite your own editor by email, or decide later. You can add one any time.' : 'Editors show up here once they open their page for work. Invite yours with a link from a project.'}</Text>
+              {pick && <BigButton label="Back to New project" tone="control" onPress={() => router.back()} style={{ marginTop: 14, alignSelf: 'stretch' }} />}
             </View>
           ) : list.length === 0 ? (
             <View style={styles.empty}>
@@ -173,7 +177,7 @@ function MarketplaceScreen() {
             <View style={{ gap: 14, marginTop: 16 }}>
               {list.map((e, i) => (
                 <Animated.View key={e.key} entering={slideIn(i)}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={e.name} onPress={() => router.push(`/editor/${e.key}`)} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.99 }] }]}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={e.name} onPress={() => router.push(pick ? `/editor/${e.key}?pick=1` : `/editor/${e.key}`)} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.99 }] }]}>
                     <View style={styles.cardTop}>
                       <Avatar k={e.key} size={36} />
                       <View style={{ flex: 1 }}>
@@ -225,12 +229,19 @@ function MarketplaceScreen() {
         </View>
       </ScrollView>
 
-      <Masthead title="Marketplace" glass={glass} />
+      {pick ? (
+        <View style={[styles.pickBar, { paddingTop: insets.top }]}>
+          <PageTop title="Find an editor" sub="Pick one for your new project" onBack={() => router.back()} />
+        </View>
+      ) : (
+        <Masthead title="Marketplace" glass={glass} />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  pickBar: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: Color.black, zIndex: 10 },
   screen: { flex: 1, backgroundColor: Color.black },
   pad: { paddingHorizontal: Space.screenEdge },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
