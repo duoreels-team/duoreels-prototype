@@ -1,44 +1,77 @@
+/**
+ * Log in / Create account (like most apps): email + password, with "Email me a code" and
+ * "Forgot password?" as the other ways in. One screen, five steps:
+ *   login   → email + password · Forgot password? · Email me a code instead · Create an account
+ *   signup  → email + password (8+) · agree to the Terms · Create account
+ *   code    → email → 6-digit code (the old way in, still here)
+ *   verify  → 6-digit code from the email (a new account, or a password reset)
+ *   newpass → choose a new password after a reset code
+ * The web keeps Google / Apple on top. Signed in, the app moves on by itself (setup or Home).
+ */
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { CODE_LENGTH, CodeBoxes, type CodeBoxesHandle } from '@/components/brand/code-boxes';
-import { AgreeRow, type AgreeRowHandle } from '@/components/legal/agree-row';
+import { Icon } from '@/components/brand/icons';
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
+import { AgreeRow, type AgreeRowHandle } from '@/components/legal/agree-row';
 import { Color, Font, Space, Type, themed } from '@/constants/brand';
-import { useAgreedTick } from '@/lib/terms';
-import { useAuth } from '@/providers/auth-provider';
 import { supabase } from '@/lib/supabase';
-import Svg, { Path } from 'react-native-svg';
+import { useAgreedTick } from '@/lib/terms';
+import { friendlyAuthError, useAuth } from '@/providers/auth-provider';
 
 // Supabase only lets you ask for a new code once every 60 seconds.
 const RESEND_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 8;
+
+type Step = 'login' | 'signup' | 'code' | 'forgot' | 'verify' | 'newpass';
+type VerifyKind = 'signup' | 'recovery' | 'email';
 
 function mmss(total: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Plain words for password sign-in problems (the rest go through friendlyAuthError). */
+function passwordError(e: { message?: string; status?: number; code?: string } | null) {
+  if (!e) return null;
+  const m = (e.message ?? '').toLowerCase();
+  if (m.includes('invalid login credentials')) return 'That email and password don’t match. Try again, or use Forgot password.';
+  if (m.includes('email not confirmed')) return 'Confirm your email first: we sent you a code.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'This email already has an account. Log in, or reset your password.';
+  if (m.includes('password should be') || m.includes('weak')) return `Choose a password with at least ${MIN_PASSWORD} characters.`;
+  return friendlyAuthError(e);
+}
+
 export default function SignInWithEmailScreen() {
   const { sendCode, verifyCode } = useAuth();
+  const web = Platform.OS === 'web';
 
+  const [step, setStep] = useState<Step>('login');
   // Web: "Email me the link" from the phone brings ?email=… so it's already filled in.
-  const [email, setEmail] = useState(() => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('email') ?? '' : ''));
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [email, setEmail] = useState(() => (web && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('email') ?? '' : ''));
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [code, setCode] = useState('');
+  const [verifyKind, setVerifyKind] = useState<VerifyKind>('email');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const codeInput = useRef<CodeBoxesHandle>(null);
-  // Ticked on Welcome already? It stays ticked here.
+  // Ticked on Welcome already? It stays ticked here. Needed to create an account.
   const [agreed] = useAgreedTick();
   const agreeRow = useRef<AgreeRowHandle>(null);
   const nudge = () => agreeRow.current?.nudge();
+
   // Web: Google / Apple, when they're switched on in Supabase (Auth › Providers).
   const [providers, setProviders] = useState<{ google?: boolean; apple?: boolean }>({});
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (!web) return;
     const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
     const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     if (!url || !key) return;
@@ -46,112 +79,343 @@ export default function SignInWithEmailScreen() {
       .then((r) => r.json())
       .then((j) => setProviders({ google: !!j?.external?.google, apple: !!j?.external?.apple }))
       .catch(() => {});
-  }, []);
+  }, [web]);
 
-  async function oauth(provider: 'google' | 'apple') {
-    const name = provider === 'google' ? 'Google' : 'Apple';
-    if (!providers[provider]) {
-      setError(`${name} sign-in isn't switched on yet. Use your email for now.`);
-      return;
-    }
-    setError(null);
-    const { error: e } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: window.location.origin + window.location.pathname },
-    });
-    if (e) setError(e.message);
-  }
-
-  const emailValid = EMAIL_PATTERN.test(email.trim());
-  const codeSent = sentTo !== null && sentTo === email.trim().toLowerCase();
-  const codeComplete = code.length === CODE_LENGTH;
-  const web = Platform.OS === 'web';
-  // Phone: the "I agree" tick must be on. Web: the line under the button says what continuing means.
-  const ok = web || agreed;
-
-  // Count down to "Resend".
   useEffect(() => {
     if (secondsLeft <= 0) return;
     const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
     return () => clearTimeout(timer);
   }, [secondsLeft]);
 
-  async function send() {
-    if (!emailValid || busy) return;
-    if (!ok) return nudge();
-    setBusy('send');
+  const mail = email.trim().toLowerCase();
+  const emailValid = EMAIL_PATTERN.test(mail);
+  const pwValid = password.length >= MIN_PASSWORD;
+  const go = (s: Step) => {
+    setStep(s);
     setError(null);
-    const problem = await sendCode(email);
-    setBusy(null);
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setSentTo(email.trim().toLowerCase());
+    setInfo(null);
+    setCode('');
+  };
+
+  async function oauth(provider: 'google' | 'apple') {
+    const name = provider === 'google' ? 'Google' : 'Apple';
+    if (!providers[provider]) return setError(`${name} sign-in isn't switched on yet. Use your email for now.`);
+    setError(null);
+    const { error: e } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + window.location.pathname } });
+    if (e) setError(e.message);
+  }
+
+  /** Waits for a code by email: shows the boxes and the Resend timer. */
+  function waitForCode(kind: VerifyKind) {
+    setVerifyKind(kind);
+    setSentTo(mail);
     setCode('');
     setSecondsLeft(RESEND_SECONDS);
-    setTimeout(() => codeInput.current?.focus(), 50);
+    setStep('verify');
+    setTimeout(() => codeInput.current?.focus(), 80);
+  }
+
+  /* ---------- actions ---------- */
+
+  async function logIn() {
+    if (!emailValid || !password || busy) return;
+    setBusy(true);
+    setError(null);
+    const { error: e } = await supabase.auth.signInWithPassword({ email: mail, password });
+    setBusy(false);
+    if (e) {
+      // Signed up but never confirmed: send the code again and ask for it.
+      if ((e.message ?? '').toLowerCase().includes('email not confirmed')) {
+        await supabase.auth.resend({ type: 'signup', email: mail });
+        waitForCode('signup');
+        return;
+      }
+      setError(passwordError(e));
+    }
+    // Success: the app moves on by itself.
+  }
+
+  async function signUp() {
+    if (!emailValid || !pwValid || busy) return;
+    if (!web && !agreed) return nudge();
+    setBusy(true);
+    setError(null);
+    const { data, error: e } = await supabase.auth.signUp({ email: mail, password });
+    setBusy(false);
+    if (e) return setError(passwordError(e));
+    // An existing address comes back with no identities (Supabase hides that it exists).
+    if (data.user && (data.user.identities?.length ?? 0) === 0) return setError('This email already has an account. Log in, or reset your password.');
+    if (data.session) return; // no email check needed: signed in, on to setup.
+    waitForCode('signup');
+  }
+
+  async function sendLoginCode() {
+    if (!emailValid || busy) return;
+    if (!web && !agreed) return nudge();
+    setBusy(true);
+    setError(null);
+    const problem = await sendCode(mail);
+    setBusy(false);
+    if (problem) return setError(problem);
+    waitForCode('email');
+  }
+
+  async function sendReset() {
+    if (!emailValid || busy) return;
+    setBusy(true);
+    setError(null);
+    const { error: e } = await supabase.auth.resetPasswordForEmail(mail);
+    setBusy(false);
+    if (e) return setError(friendlyAuthError(e));
+    waitForCode('recovery');
+  }
+
+  async function resend() {
+    if (busy || !sentTo) return;
+    setBusy(true);
+    const { error: e } =
+      verifyKind === 'signup'
+        ? await supabase.auth.resend({ type: 'signup', email: sentTo })
+        : verifyKind === 'recovery'
+          ? await supabase.auth.resetPasswordForEmail(sentTo)
+          : await supabase.auth.signInWithOtp({ email: sentTo, options: { shouldCreateUser: true } });
+    setBusy(false);
+    if (e) return setError(friendlyAuthError(e));
+    setSecondsLeft(RESEND_SECONDS);
+    setInfo(`New code sent to ${sentTo}.`);
   }
 
   async function verify(value = code) {
     if (value.length !== CODE_LENGTH || busy || !sentTo) return;
-    if (!ok) return nudge();
-    setBusy('verify');
+    setBusy(true);
     setError(null);
-    const problem = await verifyCode(sentTo, value);
-    setBusy(null);
+    let problem: string | null = null;
+    if (verifyKind === 'email') problem = await verifyCode(sentTo, value);
+    else {
+      const { error: e } = await supabase.auth.verifyOtp({ email: sentTo, token: value, type: verifyKind });
+      problem = friendlyAuthError(e);
+    }
+    setBusy(false);
     if (problem) {
       setError(problem);
       setCode('');
       codeInput.current?.focus();
+      return;
     }
-    // On success the app moves on by itself: Home, or Set up your profile the first time.
+    // Reset: signed in by the code, now choose the new password.
+    if (verifyKind === 'recovery') {
+      setPassword('');
+      setStep('newpass');
+    }
+  }
+
+  async function savePassword() {
+    if (!pwValid || busy) return;
+    setBusy(true);
+    setError(null);
+    const { error: e } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (e) return setError(passwordError(e));
+    // Signed in already: the app moves on to Home.
   }
 
   function onCodeChange(digits: string) {
     setCode(digits);
     if (error) setError(null);
-    if (digits.length === CODE_LENGTH) {
-      setTimeout(() => verify(digits), 350);
-    }
+    if (digits.length === CODE_LENGTH) setTimeout(() => verify(digits), 300);
   }
 
-  const actions = web ? (
-    <View style={styles.webActions}>
-      {codeSent ? (
-        <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete} loading={busy === 'verify'} />
-      ) : (
-        <MainButton label="Send code" onPress={send} disabled={!emailValid} loading={busy === 'send'} />
-      )}
-      <Text style={styles.webTerms}>
-        By continuing you agree to the{' '}
-        <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/terms')}>Terms</Text>
-        {' '}and{' '}
-        <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/privacy')}>Privacy Policy</Text>.
-      </Text>
-    </View>
-  ) : (
-    <View style={styles.footer}>
-      <AgreeRow ref={agreeRow} />
-      {codeSent ? (
-        <MainButton label="Sign in" onPress={() => verify()} disabled={!codeComplete || !agreed} loading={busy === 'verify'} onDisabledPress={codeComplete ? nudge : undefined} />
-      ) : (
-        <MainButton label="Send code" onPress={send} disabled={!emailValid || !agreed} loading={busy === 'send'} onDisabledPress={emailValid ? nudge : undefined} />
-      )}
-    </View>
+  /* ---------- what's on screen ---------- */
+
+  const title = {
+    login: web ? 'Log in to Duoreels' : 'Welcome back',
+    signup: 'Create your account',
+    code: 'Log in with a code',
+    forgot: 'Reset your password',
+    verify: verifyKind === 'recovery' ? 'Reset your password' : verifyKind === 'signup' ? 'Confirm your email' : 'Enter your code',
+    newpass: 'Choose a new password',
+  }[step];
+  const sub = {
+    login: 'Same account on the phone and the web.',
+    signup: 'Creators and editors use the same app. Free to start.',
+    code: 'We’ll email you a 6-digit code. No password needed.',
+    forgot: 'We’ll email you a 6-digit code, then you choose a new password.',
+    verify: `We sent a 6-digit code to ${sentTo ?? mail}.`,
+    newpass: `At least ${MIN_PASSWORD} characters. You’ll use it to log in from now on.`,
+  }[step];
+
+  const emailField = (
+    <>
+      <FieldLabel>Email</FieldLabel>
+      <TextField
+        value={email}
+        onChangeText={(t) => {
+          setEmail(t);
+          if (error) setError(null);
+        }}
+        placeholder="you@example.com"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        keyboardType="email-address"
+        textContentType={step === 'signup' ? 'username' : 'emailAddress'}
+        returnKeyType="next"
+        autoFocus={!email}
+        accessibilityLabel="Email"
+      />
+    </>
   );
+
+  const passwordField = (label: string, isNew: boolean, onSubmit: () => void) => (
+    <>
+      <View style={styles.labelRow}>
+        <FieldLabel>{label}</FieldLabel>
+      </View>
+      <View>
+        <TextField
+          value={password}
+          onChangeText={(t) => {
+            setPassword(t);
+            if (error) setError(null);
+          }}
+          placeholder={isNew ? `At least ${MIN_PASSWORD} characters` : 'Your password'}
+          secureTextEntry={!show}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete={isNew ? 'new-password' : 'current-password'}
+          textContentType={isNew ? 'newPassword' : 'password'}
+          returnKeyType="go"
+          onSubmitEditing={onSubmit}
+          accessibilityLabel={label}
+          style={{ paddingRight: 52 }}
+        />
+        <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow((s) => !s)} hitSlop={8} style={styles.eye}>
+          <Text style={styles.eyeText}>{show ? 'Hide' : 'Show'}</Text>
+        </Pressable>
+      </View>
+      {isNew && password.length > 0 && (
+        <View style={styles.hintRow}>
+          <Icon name={pwValid ? 'check' : 'minus'} size={14} strokeWidth={2.2} color={pwValid ? Color.green : Color.meta} />
+          <Text style={[styles.hint, pwValid && { color: Color.text2 }]}>At least {MIN_PASSWORD} characters</Text>
+        </View>
+      )}
+    </>
+  );
+
+  let body: React.ReactNode = null;
+  let primary: { label: string; onPress: () => void; disabled: boolean; needsAgree?: boolean } | null = null;
+  let below: React.ReactNode = null;
+
+  if (step === 'login') {
+    body = (
+      <>
+        {emailField}
+        {passwordField('Password', false, logIn)}
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => go('forgot')} style={styles.forgotWrap}>
+          <Text style={styles.link}>Forgot password?</Text>
+        </Pressable>
+      </>
+    );
+    primary = { label: 'Log in', onPress: logIn, disabled: !emailValid || !password };
+    below = (
+      <>
+        <Pressable accessibilityRole="button" onPress={() => go('code')} hitSlop={8} style={styles.altRow}>
+          <Text style={styles.alt}>Email me a code instead</Text>
+        </Pressable>
+        <Text style={styles.switchLine}>
+          New to Duoreels?{' '}
+          <Text style={styles.switchLink} onPress={() => go('signup')}>
+            Create an account
+          </Text>
+        </Text>
+      </>
+    );
+  } else if (step === 'signup') {
+    body = (
+      <>
+        {emailField}
+        {passwordField('Password', true, signUp)}
+      </>
+    );
+    primary = { label: 'Create account', onPress: signUp, disabled: !emailValid || !pwValid, needsAgree: true };
+    below = (
+      <Text style={styles.switchLine}>
+        Already have an account?{' '}
+        <Text style={styles.switchLink} onPress={() => go('login')}>
+          Log in
+        </Text>
+      </Text>
+    );
+  } else if (step === 'code') {
+    body = emailField;
+    primary = { label: 'Email me a code', onPress: sendLoginCode, disabled: !emailValid, needsAgree: true };
+    below = (
+      <Pressable accessibilityRole="button" onPress={() => go('login')} hitSlop={8} style={styles.altRow}>
+        <Text style={styles.alt}>Log in with a password</Text>
+      </Pressable>
+    );
+  } else if (step === 'forgot') {
+    body = emailField;
+    primary = { label: 'Send reset code', onPress: sendReset, disabled: !emailValid };
+    below = (
+      <Pressable accessibilityRole="button" onPress={() => go('login')} hitSlop={8} style={styles.altRow}>
+        <Text style={styles.alt}>Back to log in</Text>
+      </Pressable>
+    );
+  } else if (step === 'verify') {
+    body = (
+      <>
+        <CodeBoxes ref={codeInput} value={code} onChange={onCodeChange} />
+        <View style={styles.resendRow}>
+          {secondsLeft > 0 ? (
+            <Text style={styles.meta}>
+              Resend in <Text style={styles.mono}>{mmss(secondsLeft)}</Text>
+            </Text>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={resend} hitSlop={12} disabled={busy}>
+              <Text style={styles.link}>{busy ? 'Sending…' : 'Resend code'}</Text>
+            </Pressable>
+          )}
+        </View>
+        <Text style={[styles.meta, { marginTop: 10 }]}>Not there? Check spam, or the Promotions tab.</Text>
+      </>
+    );
+    primary = { label: verifyKind === 'recovery' ? 'Continue' : 'Confirm', onPress: () => verify(), disabled: code.length !== CODE_LENGTH };
+    below = (
+      <Pressable accessibilityRole="button" onPress={() => go(verifyKind === 'signup' ? 'signup' : 'login')} hitSlop={8} style={styles.altRow}>
+        <Text style={styles.alt}>Use a different email</Text>
+      </Pressable>
+    );
+  } else {
+    body = passwordField('New password', true, savePassword);
+    primary = { label: 'Save password', onPress: savePassword, disabled: !pwValid };
+  }
+
+  const needsAgree = !web && !!primary?.needsAgree;
+  const action = primary && (
+    <MainButton
+      label={primary.label}
+      onPress={primary.onPress}
+      disabled={primary.disabled || (needsAgree && !agreed)}
+      loading={busy}
+      onDisabledPress={needsAgree && !primary.disabled ? nudge : undefined}
+    />
+  );
+
+  const back = step === 'login' ? undefined : () => go(step === 'newpass' ? 'login' : step === 'verify' ? (verifyKind === 'signup' ? 'signup' : 'login') : 'login');
 
   return (
     <View style={[styles.container, web && styles.webContainer]}>
       <StatusBar style="light" />
       <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          {Platform.OS === 'web' ? <View style={styles.webTop} /> : <TopBar />}
+          {web ? <View style={styles.webTop} /> : <TopBar onBack={back} />}
           <ScrollView style={styles.flex} contentContainerStyle={web ? [styles.pad, styles.webPad] : styles.pad} keyboardShouldPersistTaps="handled">
-            <ScreenTitle>{Platform.OS === 'web' ? 'Log in to Duoreels' : 'Sign in with email'}</ScreenTitle>
-            {Platform.OS === 'web' && (
+            <ScreenTitle>{title}</ScreenTitle>
+            <Text style={styles.sub}>{sub}</Text>
+
+            {web && (step === 'login' || step === 'signup') && (
               <>
-                <Text style={styles.webIntro}>Same account as your Duoreels app.</Text>
                 <Pressable accessibilityRole="button" onPress={() => oauth('google')} style={({ hovered }: { hovered?: boolean }) => [styles.oauth, hovered && styles.oauthHover]}>
                   <GoogleMark />
                   <Text style={styles.oauthText}>Continue with Google</Text>
@@ -162,127 +426,100 @@ export default function SignInWithEmailScreen() {
                 </Pressable>
                 <View style={styles.orRow}>
                   <View style={styles.orLine} />
-                  <Text style={styles.orText}>or use email</Text>
+                  <Text style={styles.orText}>or with email</Text>
                   <View style={styles.orLine} />
                 </View>
               </>
             )}
 
-            <FieldLabel>Email</FieldLabel>
-            <TextField
-              value={email}
-              onChangeText={(text) => {
-                setEmail(text);
-                if (error) setError(null);
-              }}
-              placeholder="you@example.com"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={send}
-              autoFocus
-              accessibilityLabel="Email"
-            />
+            {body}
 
-            {codeSent && (
-              <>
-                <FieldLabel>Code</FieldLabel>
-                <Text style={styles.sentLine}>We sent a 6-digit code to {sentTo}.</Text>
-
-                <CodeBoxes ref={codeInput} value={code} onChange={onCodeChange} />
-
-                <View style={styles.resendRow}>
-                  {secondsLeft > 0 ? (
-                    <Text style={styles.meta}>
-                      Resend in <Text style={styles.mono}>{mmss(secondsLeft)}</Text>
-                    </Text>
-                  ) : (
-                    <Pressable accessibilityRole="button" onPress={send} hitSlop={12} disabled={busy !== null}>
-                      <Text style={styles.resend}>{busy === 'send' ? 'Sending…' : 'Resend code'}</Text>
-                    </Pressable>
-                  )}
-                </View>
-              </>
+            {info && !error && (
+              <View style={styles.errorRow}>
+                <Notice>{info}</Notice>
+              </View>
             )}
-
             {error && (
               <View style={styles.errorRow}>
                 <Notice tone="warn">{error}</Notice>
               </View>
             )}
-            {web && actions}
+
+            {web && (
+              <View style={styles.webActions}>
+                {action}
+                {below}
+                {primary?.needsAgree && (
+                  <Text style={styles.webTerms}>
+                    By continuing you agree to the{' '}
+                    <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/terms')}>
+                      Terms
+                    </Text>{' '}
+                    and{' '}
+                    <Text style={styles.webLink} onPress={() => Linking.openURL('https://duoreels.app/privacy')}>
+                      Privacy Policy
+                    </Text>
+                    .
+                  </Text>
+                )}
+              </View>
+            )}
           </ScrollView>
 
-          {!web && actions}
+          {!web && (
+            <View style={styles.footer}>
+              {needsAgree && <AgreeRow ref={agreeRow} />}
+              {action}
+              {below}
+            </View>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
 }
 
-const styles = themed(() => StyleSheet.create({
-  webTop: { height: 8 },
-  webIntro: { ...Type.body, color: Color.text2, marginTop: 8, marginBottom: 20 },
-  oauth: { height: 46, borderRadius: 12, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 10 },
-  oauthHover: { backgroundColor: Color.controlPressed },
-  oauthG: { fontFamily: Font.bold, fontSize: 16, color: Color.white, width: 18, textAlign: 'center' },
-  oauthText: { fontFamily: Font.semibold, fontSize: 15, color: Color.white },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 4 },
-  orLine: { flex: 1, height: 1, backgroundColor: '#2C2C30' },
-  orText: { fontFamily: Font.regular, fontSize: 13, color: Color.meta },
-  webPad: { paddingTop: 28 },
-  webContainer: { backgroundColor: 'transparent' },
-  webActions: { marginTop: 24 },
-  webTerms: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 14 },
-  webLink: { color: Color.white, textDecorationLine: 'underline' },
-  container: {
-    flex: 1,
-    backgroundColor: Color.black,
-  },
-  flex: {
-    flex: 1,
-  },
-  pad: {
-    paddingHorizontal: Space.screenEdge,
-    paddingBottom: Space.groups,
-  },
-  sentLine: {
-    ...Type.label,
-    fontFamily: Font.regular,
-    color: Color.meta,
-    marginTop: -2,
-    marginBottom: 10,
-  },
-  resendRow: {
-    marginTop: 12,
-    minHeight: 20,
-  },
-  meta: {
-    ...Type.label,
-    fontFamily: Font.regular,
-    color: Color.meta,
-  },
-  mono: {
-    ...Type.mono,
-    color: Color.meta,
-  },
-  resend: {
-    ...Type.label,
-    color: Color.violet,
-  },
-  errorRow: {
-    marginTop: 16,
-  },
-  footer: {
-    gap: Space.base,
-    paddingHorizontal: Space.screenEdge,
-    paddingTop: Space.base,
-    paddingBottom: Space.screenEdge,
-  },
-}));
+const styles = themed(() =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: Color.black },
+    flex: { flex: 1 },
+    pad: { paddingHorizontal: Space.screenEdge, paddingBottom: Space.groups },
+    sub: { ...Type.body, color: Color.text2, marginTop: 6, marginBottom: 18 },
+    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    eye: { position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 10 },
+    eyeText: { fontFamily: Font.semibold, fontSize: 14, color: Color.text2 },
+    hintRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+    hint: { fontFamily: Font.regular, fontSize: 13, lineHeight: 18, color: Color.meta },
+    forgotWrap: { alignSelf: 'flex-end', marginTop: 12 },
+    link: { ...Type.label, color: Color.violet },
+    altRow: { alignSelf: 'center', paddingVertical: 6 },
+    alt: { ...Type.label, color: Color.white },
+    switchLine: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 4 },
+    switchLink: { fontFamily: Font.semibold, color: Color.violet },
+    choiceRow: { marginTop: 14 },
+    choice: { padding: 14, borderRadius: 12, backgroundColor: Color.surface },
+    choicePressed: { backgroundColor: Color.control },
+    choiceTitle: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.white },
+    choiceSub: { fontFamily: Font.regular, fontSize: 13, lineHeight: 18, color: Color.meta, marginTop: 2 },
+    resendRow: { marginTop: 12, minHeight: 20 },
+    meta: { ...Type.label, fontFamily: Font.regular, color: Color.meta },
+    mono: { ...Type.mono, color: Color.meta },
+    errorRow: { marginTop: 16 },
+    footer: { gap: Space.base, paddingHorizontal: Space.screenEdge, paddingTop: Space.base, paddingBottom: Space.screenEdge },
+    webTop: { height: 8 },
+    webPad: { paddingTop: 28 },
+    webContainer: { backgroundColor: 'transparent' },
+    webActions: { marginTop: 24, gap: 12 },
+    webTerms: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 2 },
+    webLink: { color: Color.white, textDecorationLine: 'underline' },
+    oauth: { height: 46, borderRadius: 12, backgroundColor: Color.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 10 },
+    oauthHover: { backgroundColor: Color.controlPressed },
+    oauthText: { fontFamily: Font.semibold, fontSize: 15, color: Color.white },
+    orRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 4 },
+    orLine: { flex: 1, height: 1, backgroundColor: '#2C2C30' },
+    orText: { fontFamily: Font.regular, fontSize: 13, color: Color.meta },
+  }),
+);
 
 function GoogleMark() {
   return (

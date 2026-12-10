@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { shareDuoreels } from '@/lib/share-app';
+import { PasswordSheet } from '@/components/account/password-sheet';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
 import { EdMe } from '@/components/editor/ed-me';
@@ -336,6 +337,7 @@ export default function MeScreen() {
             {!editorView && <Row title="Brief templates" sub={templates === null ? '…' : templates === 0 ? 'None yet' : `${templates} saved`} onPress={() => router.push('/templates')} />}
             <Row title="Notifications" sub={quietLabel(profile?.quiet_start, profile?.quiet_end)} onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={profile?.notify_on ?? true} onChange={toggleNotify} />} />
             {!editorView && <Row title="Saved editors" sub={`${market.saved.length} saved`} onPress={() => router.push('/saved')} />}
+            <Row title="Password" sub="Log in with email and password" onPress={() => openSheet(<PasswordSheet onDone={closeSheet} />)} />
             <Row title="Invite friends" sub={editorView ? 'Bring creators you work with · they join free' : 'Bring your editor or creator friends · they join free'} onPress={() => shareDuoreels(editorView ? 'creator' : 'friend')} />
             {/* Sample projects belong to the demo account only (the server checks too). */}
             {!editorView && demo && (

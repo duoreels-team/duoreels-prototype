@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { shareDuoreels } from '@/lib/share-app';
+import { PasswordSheet } from '@/components/account/password-sheet';
 import { Icon, VipIcon } from '@/components/brand/icons';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -49,7 +50,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
   const earned = (rows ?? []).filter((p) => p.editor_id === myId());
   const sentCents = earned.filter((p) => p.status === 'released').reduce((s, p) => s + p.amount_cents, 0);
   const heldCents = earned.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount_cents, 0);
-  const { openSheet, toast } = useOverlay();
+  const { openSheet, closeSheet, toast } = useOverlay();
   const first = demo ? 'Leo' : (profile?.name ?? '').split(' ')[0] || 'You';
   const city = demo ? 'Los Angeles' : profile?.city;
   const vip = ed.plan !== 'free';
@@ -148,6 +149,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
             <Row title="Packages and prices" sub={ed.pk.length ? ed.pk.map((x) => `${x[0]} ${usd(x[2])}`).join(' · ') : 'Add your first package'} onPress={() => router.push('/ed-page')} />
             <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />
+            <Row title="Password" sub="Log in with email and password" onPress={() => openSheet(<PasswordSheet onDone={closeSheet} />)} />
             <Row title="Invite creators" sub="Share Duoreels with creators you work with" onPress={() => shareDuoreels('creator')} />
             <Row title="Notifications" sub="Notes, approvals, payouts" onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
           </List>
