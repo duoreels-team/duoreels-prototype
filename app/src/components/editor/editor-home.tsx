@@ -197,7 +197,7 @@ export function EditorHome() {
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle}>{inviter} invited you</Text>
                   <Text style={styles.meta}>
-                    {inviteProject.name} · {usd(inviteProject.price ?? 75)} · {inviteProject.rounds} rounds
+                    {inviteProject.name} · {usd(inviteProject.price ?? 75)} · {inviteProject.rounds} versions
                   </Text>
                 </View>
                 <Icon name="chev" size={18} />

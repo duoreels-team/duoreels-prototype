@@ -558,7 +558,7 @@ export default function ReviewScreen() {
       <DecisionBar
         who="M"
         title={`Send ${n} note${n > 1 ? 's' : ''} to ${ed}`}
-        sub={`${ed} makes v${v + 1} · ${Math.max(0, project.rounds - Math.max(project.round, 1))} round${project.rounds - Math.max(project.round, 1) === 1 ? '' : 's'} left`}
+        sub={`${ed} makes v${v + 1} · ${Math.max(0, project.rounds - Math.max(project.round, 1))} version${project.rounds - Math.max(project.round, 1) === 1 ? '' : 's'} left`}
         onText={openSend}
         onHide={() => setHideBar(true)}>
         <DButton label="Send" onPress={openSend} />

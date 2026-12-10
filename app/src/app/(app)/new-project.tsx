@@ -914,8 +914,8 @@ export default function NewProjectScreen() {
                 <NumStepper kind="money" step={5} value={price} onChange={setPrice} lessLabel="Lower the price" moreLabel="Raise the price" valueLabel="Price" />
               </View>
               <View style={[styles.row, styles.rowLine]}>
-                <Text style={[styles.rowText, styles.flex]}>Rounds</Text>
-                <NumStepper kind="count" step={1} value={rounds} onChange={setRounds} lessLabel="Fewer rounds" moreLabel="More rounds" valueLabel="Rounds" />
+                <Text style={[styles.rowText, styles.flex]}>Versions</Text>
+                <NumStepper kind="count" step={1} value={rounds} onChange={setRounds} lessLabel="Fewer versions" moreLabel="More versions" valueLabel="Versions" />
               </View>
               <Pressable accessibilityRole="button" onPress={openFirstCut} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.rowPressed]}>
                 <Text style={[styles.rowText, styles.flex]}>First cut</Text>

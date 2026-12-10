@@ -67,7 +67,7 @@ export function ProjectSheet({ project: p, actions }: { project: Project; action
             {p.name}
           </Text>
           <Text style={styles.meta}>
-            With {ed} · {p.status === 'done' ? finishedLabel(p) : `round ${Math.max(p.round, 1)} of ${p.rounds} · due ${weekday(p.due_date)}`}
+            With {ed} · {p.status === 'done' ? finishedLabel(p) : `version ${Math.max(p.round, 1)} of ${p.rounds} · due ${weekday(p.due_date)}`}
           </Text>
         </View>
       </View>

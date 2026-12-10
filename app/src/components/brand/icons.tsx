@@ -76,14 +76,17 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 
+let aiN = 0;
 function xmlFor(name: IconName, strokeWidth: number) {
   const body = PATHS[name];
   const stroke = `stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"`;
   if (name !== 'spark') {
     return `<svg viewBox="0 0 24 24" fill="none" ${stroke}>${body}</svg>`;
   }
-  // AI features and credits: just the letters "AI", solid, so it reads at 14 pt.
-  return `<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M1.6 20 7.3 4h4.4l5.7 16h-4.1l-1.1-3.3H6.8L5.7 20Z M7.9 13.4h3.2L9.5 8.4Z M18.6 4h3.8v16h-3.8Z"/></svg>`;
+  // AI features and credits: the slanted AI tag (same shape as the app's tags), in the VIP
+  // violet gradient with dark "AI" letters. Always these colours, at any size.
+  const id = `ai${aiN++ % 1000}`;
+  return `<svg viewBox="0 0 24 24"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9DFFF"/><stop offset="0.5" stop-color="#A98BFF"/><stop offset="1" stop-color="#7650F0"/></linearGradient></defs><path d="M5 4H24l-5 16H0Z" fill="url(#${id})"/><g transform="translate(4.56 4.56) scale(0.62)"><path fill="#2A1A5E" fill-rule="evenodd" d="M1.6 20 7.3 4h4.4l5.7 16h-4.1l-1.1-3.3H6.8L5.7 20Z M7.9 13.4h3.2L9.5 8.4Z M18.6 4h3.8v16h-3.8Z"/></g></svg>`;
 }
 
 export function Icon({

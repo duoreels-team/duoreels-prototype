@@ -62,7 +62,7 @@ export default function EdProj() {
       <StatusBar style="light" />
       <PageTop
         title={p.t}
-        sub={`with ${me} · round ${p.round} of ${p.rounds}`}
+        sub={`with ${me} · version ${p.round} of ${p.rounds}`}
         right={
           <>
             <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p.project} />)} />
@@ -80,7 +80,7 @@ export default function EdProj() {
           </View>
         </View>
         <List style={{ marginTop: 12 }}>
-          <Row first icon="doc" title="Brief and terms" sub={`${usd(p.price)} · ${p.rounds} rounds`} onPress={() => router.push(`/ed-brief/${id}`)} />
+          <Row first icon="doc" title="Brief and terms" sub={`${usd(p.price)} · ${p.rounds} versions`} onPress={() => router.push(`/ed-brief/${id}`)} />
           <Row icon="footage" title="Footage" sub={foot.label || (footIn ? 'See the clips' : 'Not in yet')} onPress={() => openSheet(<FootageSheet projectId={id} />)} />
           <Row icon="compare" title="Versions" sub={p.v ? `v${p.v} latest` : 'None yet'} onPress={() => openSheet(<VersionsSheet projectId={id} />)} />
           <Row icon="chat" title={`Message ${me}`} onPress={() => router.push(`/thread/${creatorKey(p.project)}`)} />
