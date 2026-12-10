@@ -46,7 +46,7 @@ import { usd } from '@/lib/me';
 import { SMALLER_VIDEO } from '@/lib/project-files';
 import { dotDate, editorName, weekday, type Project } from '@/lib/projects';
 import { centsUsd, statusLabel, useProjectPayment } from '@/lib/payments';
-import { addDays, fmt, money, shortDate, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
+import { addDays, fmt, money, shortDate, showsAt, versionPicture, versionVideoUrl, type Note, type Version } from '@/lib/review';
 import { currentVersion, loadReview, setNoteDone, updateNotes, useReviewData, versionNumber, useWatchReview } from '@/lib/review-store';
 import { normaliseLink } from '@/components/review/attachments';
 import { ProjectMissing } from '@/components/brand/project-missing';
@@ -524,8 +524,8 @@ export default function EditorProject() {
     [notes, cur, old],
   );
   // The creator's notes at this moment, drawn on the picture while paused (same as their screen).
-  const frameNotes = useMemo(() => (cur ? notes.filter((n) => (n.version_id === cur.id || (!old && !n.done)) && Math.abs(n.time_seconds - t) < 1.2) : []), [notes, cur, old, t]);
-  const drawingHere = useMemo(() => (cur ? (notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && Math.abs(n.time_seconds - t) < 2) ?? null) : null), [notes, cur, t]);
+  const frameNotes = useMemo(() => (cur ? notes.filter((n) => (n.version_id === cur.id || (!old && !n.done)) && showsAt(n, t)) : []), [notes, cur, old, t]);
+  const drawingHere = useMemo(() => (cur ? (notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && showsAt(n, t)) ?? null) : null), [notes, cur, t]);
   const [activePin, setActivePin] = useState<string | null>(null);
   const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onTime = useCallback((x: number) => setT(x), []);

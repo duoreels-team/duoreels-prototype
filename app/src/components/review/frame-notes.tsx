@@ -23,22 +23,54 @@ import { useSignedUrl } from '@/lib/storage';
 
 const BARS = [6, 11, 15, 9, 14, 7, 12, 16, 8, 11, 5, 9];
 
-function Callout({ n, x, y, dy, w, h, onOpen }: { n: Note; x: number; y: number; dy: number; w: number; h: number; onOpen?: (n: Note) => void }) {
+function Callout({ n, x, y, dy, w, h, more = 0, onOpen }: { n: Note; x: number; y: number; dy: number; w: number; h: number; more?: number; onOpen?: (n: Note) => void }) {
   if (!n.body) return null;
   // left: clamp(6, x − 75, width − 156)
   const left = Math.min(Math.max(6, (x / 100) * w - 75), w - 156);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Open note at ${fmt(n.time_seconds)}`} disabled={!onOpen} onPress={() => onOpen?.(n)} style={[styles.call, n.done && { opacity: 0.6 }, { left, top: (y / 100) * h + dy }]}>
-      <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
-      <Avatar k={n.by_key} size={18} />
-      <View style={{ flexShrink: 1 }}>
-        <Text style={styles.callTime}>{fmtRange(n)}</Text>
-        <Text style={styles.callText} numberOfLines={4}>
-          {n.body}
-        </Text>
-      </View>
-    </Pressable>
+    <View pointerEvents="box-none" style={[styles.callWrap, { left, top: (y / 100) * h + dy }]}>
+      {/* More notes here: cards stacked behind this one, and how many in all. */}
+      {more > 1 && <View pointerEvents="none" style={[styles.ghost, { transform: [{ translateX: 8 }, { translateY: 8 }] }]} />}
+      {more > 0 && <View pointerEvents="none" style={[styles.ghost, { transform: [{ translateX: 4 }, { translateY: 4 }] }]} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={more ? `Open ${more + 1} notes at ${fmt(n.time_seconds)}` : `Open note at ${fmt(n.time_seconds)}`}
+        disabled={!onOpen}
+        onPress={() => onOpen?.(n)}
+        style={[styles.call, n.done && !more && { opacity: 0.6 }]}>
+        <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />
+        <Avatar k={n.by_key} size={18} />
+        <View style={{ flexShrink: 1 }}>
+          <Text style={styles.callTime}>{fmtRange(n)}</Text>
+          <Text style={styles.callText} numberOfLines={4}>
+            {n.body}
+          </Text>
+        </View>
+      </Pressable>
+      {more > 0 && <Count n={more + 1} style={{ position: 'absolute', top: -8, right: -8 }} />}
+    </View>
   );
+}
+
+function Count({ n, style }: { n: number; style: object }) {
+  return (
+    <View pointerEvents="none" style={[styles.count, style]}>
+      <Text style={styles.countText}>{n}</Text>
+    </View>
+  );
+}
+
+/** Notes whose spots nearly touch become one group: the newest shows, the rest stack behind it. */
+function groupBySpot(notes: Note[]) {
+  const groups: Note[][] = [];
+  for (const n of notes) {
+    const x = n.spot_x ?? 50;
+    const y = n.spot_y ?? 28;
+    const g = groups.find((g) => Math.abs((g[0].spot_x ?? 50) - x) < 22 && Math.abs((g[0].spot_y ?? 28) - y) < 16);
+    if (g) g.push(n);
+    else groups.push([n]);
+  }
+  return groups.map((g) => [...g].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
 }
 
 function VoicePill({ n, x, y, w, h }: { n: Note; x: number; y: number; w: number; h: number }) {
@@ -99,7 +131,9 @@ export function FrameNotes({ notes, hasDrawing, onOpen }: { notes: Note[]; hasDr
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {size.w > 0 &&
-        notes.map((n) => {
+        groupBySpot(notes).map((group) => {
+          const n = group[0];
+          const more = group.length - 1;
           const x = n.spot_x ?? 50;
           const y = n.spot_y ?? 28;
           const { w, h } = size;
@@ -108,19 +142,22 @@ export function FrameNotes({ notes, hasDrawing, onOpen }: { notes: Note[]; hasDr
               {n.kind === 'voice' && n.audio_path ? (
                 <>
                   <VoicePill n={n} x={x} y={y} w={w} h={h} />
-                  <Callout n={n} x={x} y={y} dy={24} w={w} h={h} onOpen={onOpen} />
+                  {n.body ? <Callout n={n} x={x} y={y} dy={24} w={w} h={h} more={more} onOpen={onOpen} /> : more > 0 && <Count n={more + 1} style={[styles.atSpot, { left: (x / 100) * w + 4, top: (y / 100) * h - 30 }]} />}
                 </>
               ) : n.image_path ? (
-                <PictureCard n={n} x={x} y={y} w={w} h={h} />
+                <>
+                  <PictureCard n={n} x={x} y={y} w={w} h={h} />
+                  {more > 0 && <Count n={more + 1} style={[styles.atSpot, { left: (x / 100) * w + 34, top: (y / 100) * h - 72 }]} />}
+                </>
               ) : n.kind === 'draw' ? (
                 <>
                   {!hasDrawing && <View pointerEvents="none" style={[styles.ring, { left: (x / 100) * w - 46, top: (y / 100) * h - 31 }]} />}
-                  <Callout n={n} x={x} y={y} dy={38} w={w} h={h} onOpen={onOpen} />
+                  <Callout n={n} x={x} y={y} dy={38} w={w} h={h} more={more} onOpen={onOpen} />
                 </>
               ) : (
                 <>
                   <View pointerEvents="none" style={[styles.dot, { left: (x / 100) * w - 6, top: (y / 100) * h - 6 }]} />
-                  <Callout n={n} x={x} y={y} dy={0} w={w} h={h} onOpen={onOpen} />
+                  <Callout n={n} x={x} y={y} dy={0} w={w} h={h} more={more} onOpen={onOpen} />
                 </>
               )}
             </Animated.View>
@@ -133,8 +170,12 @@ export function FrameNotes({ notes, hasDrawing, onOpen }: { notes: Note[]; hasDr
 const styles = themed(() => StyleSheet.create({
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: Color.violet, borderWidth: 2, borderColor: Color.white },
   ring: { position: 'absolute', width: 92, height: 62, borderRadius: 46, borderWidth: 2.5, borderColor: Color.violet, transform: [{ rotate: '-8deg' }] },
+  callWrap: { position: 'absolute', maxWidth: 150 },
+  ghost: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 12, backgroundColor: 'rgba(18,18,20,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: Color.violet, borderWidth: 2, borderColor: Color.black, alignItems: 'center', justifyContent: 'center' },
+  countText: { fontFamily: Font.mono, fontSize: 13, lineHeight: 16, color: Color.white },
+  atSpot: { position: 'absolute' },
   call: {
-    position: 'absolute',
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,

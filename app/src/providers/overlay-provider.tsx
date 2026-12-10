@@ -156,6 +156,9 @@ function SheetHost({
   const anchor = useSharedValue<number | null>(null);
   const scrollY = useSharedValue(0);
   const [canScroll, setCanScroll] = useState(true);
+  // iOS rubber-band at the bottom of a long list (like Mail or Notes). Off while the list is at
+  // its top, so pulling down there still moves the sheet instead of stretching the list.
+  const [bouncy, setBouncy] = useState(false);
   const halfH = win.height * HALF;
   const fullH = win.height - insets.top - 12;
 
@@ -260,14 +263,17 @@ function SheetHost({
             simultaneousWith={pan}
             scrollEnabled={canScroll}
             onScroll={(e) => {
-              scrollY.set(e.nativeEvent.contentOffset.y);
-              onOffset(e.nativeEvent.contentOffset.y);
+              const y = e.nativeEvent.contentOffset.y;
+              scrollY.set(y);
+              onOffset(y);
+              if (y > 2 !== bouncy) setBouncy(y > 2);
             }}
             onContentSizeChange={(_w, ch) => onContent(ch)}
             scrollEventThrottle={16}
             style={styles.sbody}
             contentContainerStyle={styles.sbodyContent}
-            bounces={false}
+            bounces={bouncy}
+            alwaysBounceVertical={false}
             keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>

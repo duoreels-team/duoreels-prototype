@@ -32,7 +32,7 @@ import { approve as saveApprove } from '@/lib/flow';
 import { centsUsd, releaseProjectPayment, usePaymentsEnabled, useProjectPayment } from '@/lib/payments';
 import { isRealKey } from '@/lib/people';
 import { dotDate, editorName } from '@/lib/projects';
-import { addDays, canNote, fmt, money, reviewSubtitle, usd, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
+import { addDays, canNote, fmt, money, reviewSubtitle, showsAt, usd, versionPicture, versionVideoUrl, whoKey, type Note, type Version } from '@/lib/review';
 import { addNote, currentVersion, drafts as draftsOf, loadReview, pins as pinsOf, useReviewData, useWatchReview } from '@/lib/review-store';
 import { useSignedUrl } from '@/lib/storage';
 import { transcribeClip, useVoiceRecorder } from '@/lib/voice';
@@ -427,13 +427,13 @@ export default function ReviewScreen() {
   /* ---------- what's on screen ---------- */
 
   const frameNotes = useMemo(
-    () => (cur ? data.notes.filter((n) => n.version_id === cur.id && n.kind !== 'pin' && Math.abs(n.time_seconds - t) < 1.2 && (n.status === 'draft' ? n.by_key === 'M' && !old : true)) : []),
+    () => (cur ? data.notes.filter((n) => n.version_id === cur.id && n.kind !== 'pin' && showsAt(n, t) && (n.status === 'draft' ? n.by_key === 'M' && !old : true)) : []),
     [data.notes, cur, t],
   );
   const stageSize = useRef({ w: 1, h: 1 });
   const drawingHere = useMemo(() => {
     if (mode === 'draw' || !cur) return null;
-    return data.notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && Math.abs(n.time_seconds - t) < 2) ?? null;
+    return data.notes.find((n) => n.version_id === cur.id && (n.drawing_path || n.drawing_svg) && showsAt(n, t)) ?? null;
   }, [mode, cur, data.notes, t]);
   const rangeBars = draftList.filter((d) => d.end_seconds).map((d) => ({ t: d.time_seconds, b: d.end_seconds! }));
 

@@ -129,6 +129,16 @@ export function fmt(t: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/**
+ * Is this note on the picture at time t? A note left at one moment shows only on that second
+ * (half a second either side, so a tap on its pin lands on it); a range note shows the whole
+ * stretch it covers.
+ */
+export function showsAt(n: Pick<Note, 'time_seconds' | 'end_seconds'>, t: number) {
+  if (n.end_seconds && n.end_seconds > n.time_seconds) return t >= n.time_seconds - 0.25 && t <= n.end_seconds + 0.25;
+  return Math.abs(n.time_seconds - t) < 0.5;
+}
+
 export function fmtRange(n: Pick<Note, 'time_seconds' | 'end_seconds'>) {
   return n.end_seconds ? `${fmt(n.time_seconds)}–${fmt(n.end_seconds)}` : fmt(n.time_seconds);
 }
