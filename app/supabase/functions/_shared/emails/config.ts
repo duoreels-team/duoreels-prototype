@@ -6,11 +6,11 @@
 export const EMAIL_FROM = 'Duoreels <onboarding@resend.dev>';
 
 /** The real web version of the app (GitHub Pages). Links open a screen with ?open=<route>. */
-export const WEB_BASE = 'https://duoreels-team.github.io/duoreels-prototype/app-web';
+export const WEB_BASE = 'https://duoreels.app/app';
 export const webOpen = (route: string) => `${WEB_BASE}/?open=${route}`;
 
 /** Logo, stripes and the sample-project photos, hosted on GitHub Pages. */
-export const ASSET_BASE = 'https://duoreels-team.github.io/duoreels-prototype';
+export const ASSET_BASE = 'https://duoreels.app';
 
 /** Dates in emails ("12.4") are shown in this time zone. */
 export const TIME_ZONE = 'America/Los_Angeles';

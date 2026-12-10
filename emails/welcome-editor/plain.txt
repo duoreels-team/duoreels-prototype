@@ -13,10 +13,10 @@ Footage: 6 clips · 2.4 GB
 
 Who sees what: Maya owns the footage and the final video. You see them while you work on the project.
 
-Open Street food tour: https://duoreels-team.github.io/duoreels-prototype/app-web/
+Open Street food tour: https://duoreels.app/app/
 
 —
 Duoreels · Make the video together.
 You’re getting this because you joined Street food tour on Duoreels.
-Notification settings: https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications
+Notification settings: https://duoreels.app/app/?open=notifications
 hello@duoreels.com

@@ -15,7 +15,7 @@ readable as plain text, no tracking pixels, no exclamation points in subjects.
 import html, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = os.environ.get('EMAIL_ASSET_BASE', 'https://duoreels-team.github.io/duoreels-prototype')
+BASE = os.environ.get('EMAIL_ASSET_BASE', 'https://duoreels.app')
 
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"

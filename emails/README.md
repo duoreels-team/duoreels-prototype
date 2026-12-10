@@ -1,7 +1,7 @@
 # Duoreels · product emails
 
 The six emails Duoreels sends to do its job. Not marketing.
-Preview them all: https://duoreels-team.github.io/duoreels-prototype/emails/
+Preview them all: https://duoreels.app/emails/
 
 | Email | Sent when | To | Subject (sample) |
 |---|---|---|---|

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duoreels</title>
 <script>
-  // The web app (app-web/) is one page: send deep paths to it as "?open=<path>".
+  // The web app moved to duoreels.app/app: send old deep app-web paths there as "?open=<path>".
   var base = '/duoreels-prototype/app-web/';
   var p = location.pathname;
   if (p.indexOf(base) === 0 && p.length > base.length) {
-    location.replace(base + '?open=' + encodeURIComponent(p.slice(base.length).replace(/\/$/, '')));
+    location.replace('https://duoreels.app/app/?open=' + encodeURIComponent(p.slice(base.length).replace(/\/$/, '')));
   }
 </script>
 <style>body{background:#000;color:#B0B0B8;font:15px/1.4 -apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}a{color:#8E6CFF}</style>

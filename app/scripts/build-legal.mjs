@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(APP, '..');
-const SITE = 'https://duoreels-team.github.io/duoreels-prototype';
+const SITE = 'https://duoreels.app';
 
 const DOCS = [
   { key: 'privacy', title: 'Privacy Policy' },
@@ -220,7 +220,9 @@ function page(doc, blocks) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duoreels · ${doc.title}</title>
 <meta name="description" content="Duoreels ${doc.title}">
-<link rel="canonical" href="${SITE}/${doc.key}/">
+<link rel="canonical" href="${SITE}/${doc.key}.html">
+<meta http-equiv="refresh" content="0; url=${SITE}/${doc.key}.html">
+<script>location.replace("${SITE}/${doc.key}.html"+location.hash)</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=Geist:wght@400;600;700&display=swap" rel="stylesheet">

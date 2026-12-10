@@ -4,7 +4,7 @@
   python3 scripts/email-art.py      (needs Pillow)
 
 Writes, at 2x, into the repo root's emails/assets/sign-in/ (served by GitHub Pages at
-https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in/…):
+https://duoreels.app/emails/assets/sign-in/…):
   header-600.png   600×250 stripe header, desktop (stripes + fade to black, no text)
   header-351.png   351×220 stripe header, phone
   header-600-blue.png, header-351-blue.png   the same in blue, for emails to editors

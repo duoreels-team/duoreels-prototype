@@ -2,12 +2,12 @@ Two minutes for Morning routine
 
 Leo sent v3 yesterday. Leave your notes by 11.25 and v4 still lands on 11.27.
 
-Review v3: https://duoreels-team.github.io/duoreels-prototype/app-web/
+Review v3: https://duoreels.app/app/
 
 This is the only reminder for v3.
 
 —
 Duoreels · Make the video together.
 You’re getting this because you’re on Morning routine. Turn reminders off in Me › Notifications.
-Notification settings: https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications
+Notification settings: https://duoreels.app/app/?open=notifications
 hello@duoreels.com

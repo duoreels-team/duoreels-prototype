@@ -69,6 +69,6 @@ If we ever ship to the App Store, VIP/SVIP and AI credits must move to Apple In-
 
 ## Privacy Policy and Terms of Service
 
-One source: `legal/privacy.md` and `legal/terms.md`. After changing either, run `npm run build:legal`. It writes `src/legal/content.ts` (the in-app pages `/legal/privacy` and `/legal/terms`) and the website pages `../privacy/index.html` and `../terms/index.html` (https://duoreels-team.github.io/duoreels-prototype/privacy/ and …/terms/). Commit all of them.
+One source: `legal/privacy.md` and `legal/terms.md`. After changing either, run `npm run build:legal`. It writes `src/legal/content.ts` (the in-app pages `/legal/privacy` and `/legal/terms`) and the website pages `../privacy/index.html` and `../terms/index.html` (https://duoreels.app/privacy.html and …/terms/). Commit all of them.
 
 Sign-up needs the "I agree" tick. Who agreed to which version is saved on `profiles.agreed_terms_version` / `agreed_at` (`supabase/024_terms_agreement.sql`). When the texts change materially: set the new date in `CURRENT_TERMS_VERSION` (`src/lib/terms.ts`) and in Supabase → Table Editor → `app_config` → `current_terms_version` (a JSON string, e.g. `"2027-03-01"`). Everyone signed in then sees "We updated our terms" once.

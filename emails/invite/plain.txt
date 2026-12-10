@@ -8,12 +8,12 @@ Rounds: 3
 First cut: due 12.4
 Paid: 25% to start · 25% at first cut · 50% on approval
 
-Open the project: https://duoreels-team.github.io/duoreels-prototype/app-web/
+Open the project: https://duoreels.app/app/
 
 The link signs you in and opens the project. Nothing to fill in.
 
 —
 Duoreels · Make the video together.
 You’re getting this because Maya Chen added leo@parkcuts.com to a project on Duoreels.
-Notification settings: https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications
+Notification settings: https://duoreels.app/app/?open=notifications
 hello@duoreels.com

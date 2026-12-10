@@ -18,7 +18,7 @@ import html, json, os, re
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(APP, 'supabase', 'functions', '_shared', 'emails')
-ASSETS = 'https://duoreels-team.github.io/duoreels-prototype'  # logo + stripes (emails/assets) and sample photos (img/)
+ASSETS = 'https://duoreels.app'  # logo + stripes (emails/assets) and sample photos (img/)
 
 VIOLET, BLUE = '#8E6CFF', '#3D8BFF'
 FOOT_TAIL = 'hello@duoreels.com'
@@ -129,8 +129,8 @@ SAMPLE = {
  'first_name': 'Maya', 'project_name': 'Street food tour', 'price': '$85', 'rounds': '3', 'due': '12.4',
  'brief': 'Reels, 30–45 s. Fast cuts, warm grade, captions on. Start on the sizzle.',
  'pay_split': '25% to start · 25% at first cut · 50% on approval',
- 'project_url': 'https://duoreels-team.github.io/duoreels-prototype/app-web/', 'email': 'leo@parkcuts.com',
- 'settings_url': 'https://duoreels-team.github.io/duoreels-prototype/app-web/?open=notifications',
+ 'project_url': 'https://duoreels.app/app/', 'email': 'leo@parkcuts.com',
+ 'settings_url': 'https://duoreels.app/app/?open=notifications',
  'footage': '6 clips · 2.4 GB', 'version': '3', 'next_version': '4', 'sent': 'yesterday',
  'notes_by': '11.25', 'thumb_url': ASSETS + '/img/mr.jpg', 'note_count': '3 notes', 'note_tag': '3 new notes', 'fixed_part': ' · 2 already fixed',
  'code': '482913',
@@ -151,7 +151,7 @@ e = lambda s: html.escape(s, quote=True)
 # ── The dark design (Figma "Step 1 · Product emails · FINAL", 10352:18691) ──────────────
 # Desktop 600 and phone 375 (≤480 px media query). Stripe header + chip ends are images in the repo
 # root's emails/assets/sign-in/ (scripts/email-art.py, GitHub Pages); all words are real text.
-ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
+ART = 'https://duoreels.app/emails/assets/sign-in'
 DSP = "'Big Shoulders Display',Impact,'Arial Narrow Bold','Arial Narrow',sans-serif"
 TXT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 MONO_D = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
@@ -380,7 +380,7 @@ def fill(s, data, accent, is_html):
 # ── Sign-in code: its own dark design (Figma 10352:19324 "Email · Sign-in code") ──────
 # Desktop 600 (10352:19346) and phone 375 (10352:19401, used at ≤480 px). Images come from
 # scripts/email-art.py → repo root emails/assets/sign-in/ (GitHub Pages). Text stays real text.
-SIGNIN_ART = 'https://duoreels-team.github.io/duoreels-prototype/emails/assets/sign-in'
+SIGNIN_ART = 'https://duoreels.app/emails/assets/sign-in'
 S_DISP = "'Big Shoulders Display',Impact,'Arial Narrow Bold','Arial Narrow',sans-serif"
 S_FONT = "Geist,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif"
 S_PAGE, S_CARD, S_BOX, S_BODY, S_LINE, S_FOOT, S_META = '#0B0B0D', '#1C1C1E', '#2C2C30', '#E4E4EA', '#2C2C30', '#5A5A62', '#8A8A92'

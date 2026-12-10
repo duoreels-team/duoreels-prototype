@@ -73,7 +73,7 @@
     "sync-videos": "node scripts/sync-sample-videos.mjs",
     "build:emails": "python3 scripts/build-emails.py",
     "build:legal": "node scripts/build-legal.mjs",
-    "build:web": "EXPO_WEB_BASE_URL=/duoreels-prototype/app-web expo export -p web --output-dir ../app-web --clear && touch ../.nojekyll"
+    "build:web": "EXPO_WEB_BASE_URL=/app expo export -p web --output-dir ../../duoreels-site/app --clear"
   },
   "private": true
 }
