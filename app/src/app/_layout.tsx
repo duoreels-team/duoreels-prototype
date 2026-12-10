@@ -80,15 +80,34 @@ function RootNavigator({ ready }: { ready: boolean }) {
     if (show) SplashScreen.hideAsync();
   }, [show]);
 
-  // Signed in but not set up yet: always land on "Set up your profile". Without this, a new
-  // account could land on the Terms page after sign-in, and its Back led nowhere.
+  // Where a signed-in person lands. Left to itself, the router could drop someone who just
+  // entered their code on the Terms page (it's open to everyone), so we choose for it:
+  //  • just signed in, or opened the app signed in: from a signed-out screen or a legal page,
+  //    go to "Set up your profile" (new) or home. A link (an invite) is left alone.
+  //  • after that, someone not set up yet always goes back to setup, except legal pages they open.
   const pathname = usePathname();
-  const needsSetUp = show && !!session && profileStatus !== 'loading' && profileStatus !== 'error' && !profile?.onboarded_at;
+  const userId = session?.user.id ?? null;
+  const profileKnown = show && !!session && profileStatus !== 'loading' && profileStatus !== 'error';
+  const setUpNow = !!profile?.onboarded_at;
+  const landedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!needsSetUp) return;
+    if (!userId) {
+      landedFor.current = null;
+      return;
+    }
+    if (!profileKnown) return;
+    const home = setUpNow ? '/' : '/setup-profile';
+    if (landedFor.current !== userId) {
+      const signedOutPage = ['/', '/splash', '/welcome', '/sign-in'].includes(pathname) || pathname.startsWith('/legal');
+      // Keep steering until the router is actually there (a replace sent mid-switch can be lost).
+      if (signedOutPage && pathname !== home) return router.replace(home);
+      landedFor.current = userId;
+      return;
+    }
+    if (setUpNow) return;
     if (pathname === '/setup-profile' || pathname === '/auth-callback' || pathname.startsWith('/legal')) return;
     router.replace('/setup-profile');
-  }, [needsSetUp, pathname]);
+  }, [userId, profileKnown, setUpNow, pathname]);
 
   if (!show) {
     return null;
