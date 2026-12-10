@@ -5,7 +5,7 @@ import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
 import { GeistMono_500Medium } from '@expo-google-fonts/geist-mono/500Medium';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -79,6 +79,16 @@ function RootNavigator({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (show) SplashScreen.hideAsync();
   }, [show]);
+
+  // Signed in but not set up yet: always land on "Set up your profile". Without this, a new
+  // account could land on the Terms page after sign-in, and its Back led nowhere.
+  const pathname = usePathname();
+  const needsSetUp = show && !!session && profileStatus !== 'loading' && profileStatus !== 'error' && !profile?.onboarded_at;
+  useEffect(() => {
+    if (!needsSetUp) return;
+    if (pathname === '/setup-profile' || pathname === '/auth-callback' || pathname.startsWith('/legal')) return;
+    router.replace('/setup-profile');
+  }, [needsSetUp, pathname]);
 
   if (!show) {
     return null;
