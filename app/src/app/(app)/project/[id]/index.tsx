@@ -700,11 +700,14 @@ export default function ReviewScreen() {
 
       {/* time row */}
       <View style={styles.timerow}>
-        <Text style={styles.time}>
-          {fmt(t)} / {fmt(dur)}
-        </Text>
-        <View style={styles.flex} />
+        {/* time on the left, play in the middle, versions and tools on the right (like CapCut) */}
+        <View style={styles.rowSide}>
+          <Text style={styles.time}>
+            {fmt(t)} / {fmt(dur)}
+          </Text>
+        </View>
         <IconButton name={clock.playing ? 'pause' : 'play'} label="Play" onPress={() => v && playpause()} style={!v && { opacity: 0.3 }} />
+        <View style={[styles.rowSide, styles.rowRight]}>
         <Pressable
           accessibilityRole="button"
           onPress={() =>
@@ -731,6 +734,7 @@ export default function ReviewScreen() {
         </Pressable>
         {v > 1 && !old && <IconButton name="compare" size={20} label="Compare" onPress={toggleCompare} />}
         {v > 0 && <IconButton name="full" size={20} label="Full screen" onPress={() => setFull((f) => !f)} />}
+        </View>
       </View>
 
       {!full && (
@@ -788,6 +792,16 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
     minWidth: 0,
+  },
+  rowSide: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowRight: {
+    justifyContent: 'flex-end',
   },
   meta: {
     fontFamily: Font.regular,

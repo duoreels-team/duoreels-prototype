@@ -6,7 +6,7 @@
  */
 import { Image, type ImageSource } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Pattern, Rect, Svg as InnerSvg, Path } from 'react-native-svg';
@@ -34,23 +34,47 @@ type Props = {
 };
 
 export function Stage({ kind, videoUrl, picture, duration, clock, onTime, onEnd, editorName, children }: Props) {
+  // Like CapCut: the stage takes all the room it's given, and the video (any shape: 9:16, 1:1,
+  // 4:3, 16:9...) is drawn as big as fits, centred. Notes, drawings and the play button sit on
+  // the video itself, so a spot means the same place on the picture whatever the screen.
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const media = kind === 'video' ? videoUrl : kind === 'image' ? picture : null;
+  const [shape, setShape] = useState<{ of: unknown; ratio: number } | null>(null);
+  const ratio = shape && shape.of === media ? shape.ratio : 9 / 16;
+  const onShape = (w: number, h: number) => {
+    if (w > 0 && h > 0) setShape({ of: media, ratio: w / h });
+  };
+  const fit =
+    box.w && box.h
+      ? box.w / box.h > ratio
+        ? { width: box.h * ratio, height: box.h }
+        : { width: box.w, height: box.w / ratio }
+      : null;
+
   return (
-    <View style={styles.vid}>
-      {kind === 'empty' ? (
-        <EmptyField editorName={editorName} />
-      ) : kind === 'video' && videoUrl ? (
-        <VideoLayer url={videoUrl} poster={picture} clock={clock} onTime={onTime} onEnd={onEnd} />
-      ) : (
-        <StillLayer picture={picture} duration={duration} clock={clock} onTime={onTime} onEnd={onEnd} />
-      )}
-      {children}
+    <View style={styles.vid} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {kind === 'empty' && <EmptyField editorName={editorName} />}
+      <View
+        style={
+          fit
+            ? { position: 'absolute', width: fit.width, height: fit.height, left: (box.w - fit.width) / 2, top: (box.h - fit.height) / 2, overflow: 'hidden' }
+            : StyleSheet.absoluteFill
+        }
+      >
+        {kind === 'video' && videoUrl ? (
+          <VideoLayer url={videoUrl} clock={clock} onTime={onTime} onEnd={onEnd} onShape={onShape} />
+        ) : kind !== 'empty' ? (
+          <StillLayer picture={picture} duration={duration} clock={clock} onTime={onTime} onEnd={onEnd} onShape={onShape} />
+        ) : null}
+        {children}
+      </View>
     </View>
   );
 }
 
 /* ---------- real video ---------- */
 
-function VideoLayer({ url, poster, clock, onTime, onEnd }: { url: string; poster: ImageSource | null; clock: Clock; onTime: (t: number) => void; onEnd: () => void }) {
+function VideoLayer({ url, clock, onTime, onEnd, onShape }: { url: string; clock: Clock; onTime: (t: number) => void; onEnd: () => void; onShape: (w: number, h: number) => void }) {
   const player = useVideoPlayer(url, (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 0.1;
@@ -65,6 +89,28 @@ function VideoLayer({ url, poster, clock, onTime, onEnd }: { url: string; poster
     };
   }, [player, onTime, onEnd]);
 
+  // The video's real shape. iPhone clips store their turn separately (a tall clip reports
+  // wide), so ask for a tiny first frame, which comes the right way up; else the track size.
+  const shapeCb = useRef(onShape);
+  useEffect(() => {
+    shapeCb.current = onShape;
+  });
+  useEffect(() => {
+    let live = true;
+    const sub = player.addListener('sourceLoad', async (e) => {
+      try {
+        const [thumb] = await player.generateThumbnailsAsync(0, { maxWidth: 120, maxHeight: 120 });
+        if (live && thumb?.width && thumb?.height) return shapeCb.current(thumb.width, thumb.height);
+      } catch {}
+      const size = e.availableVideoTracks?.[0]?.size;
+      if (live && size) shapeCb.current(size.width, size.height);
+    });
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, [player]);
+
   useEffect(() => {
     if (clock.playing) player.play();
     else player.pause();
@@ -77,9 +123,6 @@ function VideoLayer({ url, poster, clock, onTime, onEnd }: { url: string; poster
 
   return (
     <>
-      {/* Any shape of video, shown whole and centred on the black stage (like a phone
-          editor's canvas): tall fills the height, wide fills the width. The box stays 9:16,
-          so note spots don't move. */}
       <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
     </>
   );
@@ -87,7 +130,7 @@ function VideoLayer({ url, poster, clock, onTime, onEnd }: { url: string; poster
 
 /* ---------- still frame with the prototype's running clock + slow zoom ---------- */
 
-function StillLayer({ picture, duration, clock, onTime, onEnd }: { picture: ImageSource | null; duration: number; clock: Clock; onTime: (t: number) => void; onEnd: () => void }) {
+function StillLayer({ picture, duration, clock, onTime, onEnd, onShape }: { picture: ImageSource | null; duration: number; clock: Clock; onTime: (t: number) => void; onEnd: () => void; onShape: (w: number, h: number) => void }) {
   const t = useRef(clock.seekTo);
   const scale = useSharedValue(1);
 
@@ -111,7 +154,7 @@ function StillLayer({ picture, duration, clock, onTime, onEnd }: { picture: Imag
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, zoom, { transformOrigin: '50% 40%' }]}>
-      {picture && <Image source={picture} style={StyleSheet.absoluteFill} contentFit="contain" />}
+      {picture && <Image source={picture} style={StyleSheet.absoluteFill} contentFit="contain" onLoad={(e) => onShape(e.source.width, e.source.height)} />}
     </Animated.View>
   );
 }
@@ -153,9 +196,8 @@ function EmptyField({ editorName }: { editorName: string }) {
 
 const styles = themed(() => StyleSheet.create({
   vid: {
+    width: '100%',
     height: '100%',
-    aspectRatio: 9 / 16,
-    maxWidth: '100%',
     overflow: 'hidden',
     backgroundColor: Color.black,
   },

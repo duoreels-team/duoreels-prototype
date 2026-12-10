@@ -762,16 +762,19 @@ export default function EditorProject() {
       </View>
 
       <View style={styles.timerow}>
-        <Text style={styles.time}>
-          {fmt(t)} / {fmt(dur)}
-        </Text>
-        <View style={styles.flex} />
+        <View style={styles.rowSide}>
+          <Text style={styles.time}>
+            {fmt(t)} / {fmt(dur)}
+          </Text>
+        </View>
         <IconButton name={clock.playing ? 'pause' : 'play'} label="Play" onPress={() => setClock((c) => ({ ...c, playing: !c.playing }))} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Versions" disabled={!v} onPress={versionsSheet} style={({ pressed }) => [styles.vchip, pressed && { opacity: 0.7 }]}>
+        <View style={[styles.rowSide, styles.rowRight]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Versions" disabled={!v} onPress={versionsSheet} style={({ pressed }) => [styles.vchip, pressed && { opacity: 0.7 }]}>
           <Text style={styles.lab}>v{cur?.number ?? Math.max(v, 1)}</Text>
           {v > 0 && <Icon name="down" size={14} />}
         </Pressable>
         {v > 1 && !old && <IconButton name="compare" size={20} label="Versions" onPress={versionsSheet} />}
+        </View>
       </View>
 
       <Strip
@@ -849,6 +852,8 @@ const styles = themed(() => StyleSheet.create({
   player: { flex: 1, minHeight: 0, paddingVertical: 4, alignItems: 'center' },
   pbtn: { position: 'absolute', left: '50%', top: '50%', width: 56, height: 56, marginLeft: -28, marginTop: -28, borderRadius: 28, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   timerow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 6, paddingLeft: 16, paddingRight: 12 },
+  rowSide: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowRight: { justifyContent: 'flex-end' },
   time: { width: 96, fontFamily: Font.mono, fontSize: 13, lineHeight: 18, color: Color.white },
   vchip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: 8, backgroundColor: Color.control },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 8, paddingLeft: 10, paddingRight: 16 },
