@@ -5,8 +5,8 @@
  */
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar, BigButton, Chip, Seg } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
@@ -82,13 +82,14 @@ export function PathRow({ project: p }: { project: Project }) {
       : p.current_version === 0
         ? 1
         : Math.min(p.current_version, p.rounds) + (p.turn === 'them' && p.current_version > 0 && p.current_version < p.rounds ? 1 : 0);
-  return (
-    <View style={styles.path}>
-      {steps.map((s, i) => {
+  // Many versions: the steps keep their size and the row scrolls sideways, starting at "now".
+  const pathScroll = useRef<ScrollViewInstance>(null);
+  const many = steps.length > 6;
+  const items = steps.map((s, i) => {
         const st = i < cur ? 'ok' : i === cur ? 'now' : 'next';
         return (
-          <View key={s} style={styles.pathItem}>
-            {i > 0 && <View style={[styles.ln, i <= cur && { backgroundColor: Color.meta }]} />}
+          <View key={s} style={[styles.pathItem, many && { flex: 0 }]}>
+            {i > 0 && <View style={[styles.ln, many && styles.lnFixed, i <= cur && { backgroundColor: Color.meta }]} />}
             <View style={styles.st}>
               <View style={[styles.c, st === 'ok' && styles.cOk, st === 'now' && styles.cNow, i === cur + 1 && styles.cNext]}>
                 {st === 'ok' && <Icon name="check" size={13} strokeWidth={2.4} />}
@@ -98,8 +99,18 @@ export function PathRow({ project: p }: { project: Project }) {
             </View>
           </View>
         );
-      })}
-    </View>
+      });
+  if (!many) return <View style={styles.path}>{items}</View>;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginTop: 12, marginBottom: 4, marginHorizontal: -16 }}
+      contentContainerStyle={[styles.path, { marginTop: 0, marginBottom: 0, paddingHorizontal: 16 }]}
+      ref={pathScroll}
+      onContentSizeChange={() => pathScroll.current?.scrollTo({ x: Math.max(0, cur * 68 - 140), animated: false })}>
+      {items}
+    </ScrollView>
   );
 }
 
@@ -222,7 +233,7 @@ export function SendSheet({ projectId, count, onSend }: { projectId: string; cou
         Send {count} note{count > 1 ? 's' : ''} to {ed}?
       </Text>
       <Text style={styles.facts}>
-        {ed} starts v{p.current_version + 1}, due {dotDate(p.due_date)} · {left} round{left === 1 ? '' : 's'} left after this · <Text style={styles.factsBold}>nothing to pay now</Text>. Notes can’t be edited after sending.
+        {ed} starts v{p.current_version + 1}, due {dotDate(p.due_date)} · {left} version{left === 1 ? '' : 's'} left after this · <Text style={styles.factsBold}>nothing to pay now</Text>. Notes can’t be edited after sending.
       </Text>
       <View style={styles.pair}>
         <BigButton label="Send notes" onPress={onSend} style={styles.flex} />
@@ -273,7 +284,7 @@ export function DetailsSheet({
     <View>
       <Text style={[styles.t20, { marginBottom: 4 }]}>{p.name}</Text>
       <Text style={styles.meta}>
-        Round {round} of {p.rounds} · {p.rounds - round} left
+        Version {round} of {p.rounds} · {p.rounds - round} left
       </Text>
       <PathRow project={p} />
       <View style={{ gap: 10, marginTop: 12 }}>
@@ -667,6 +678,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
+  lnFixed: { flex: 0, width: 24 },
   ln: {
     flex: 1,
     height: 1.5,

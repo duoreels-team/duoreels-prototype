@@ -13,6 +13,7 @@ import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
+import { shareDuoreels } from '@/lib/share-app';
 import { Icon, VipIcon } from '@/components/brand/icons';
 import { MAST, Masthead } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -147,6 +148,7 @@ export function EdMe({ onSwitchAccount, onSignOut, notifyOn, onNotify }: { onSwi
             <Row title="My page" sub={`${ed.open ? 'Open for work' : 'Paused'} · ${pct}% done`} onPress={() => router.push('/ed-page')} />
             <Row title="Packages and prices" sub={ed.pk.length ? ed.pk.map((x) => `${x[0]} ${usd(x[2])}`).join(' · ') : 'Add your first package'} onPress={() => router.push('/ed-page')} />
             <Row title="Work on a computer" sub="Projects on the web" onPress={() => openSheet(<WebSheet />)} />
+            <Row title="Invite creators" sub="Share Duoreels with creators you work with" onPress={() => shareDuoreels('creator')} />
             <Row title="Notifications" sub="Notes, approvals, payouts" onPress={() => router.push('/notifications')} right={<Toggle label="Notifications" on={notifyOn} onChange={onNotify} />} />
           </List>
 

@@ -115,7 +115,7 @@ export default function JoinScreen() {
   const up = p.upfront_percent;
   const terms: [string, string, string?][] = [
     ['Price', usd(p.price ?? 75)],
-    ['Rounds', String(p.rounds)],
+    ['Versions', String(p.rounds)],
     ['First cut due', p.first_cut_at ? firstCutLabel(new Date(p.first_cut_at)) : weekday(p.due_date)],
     payOn ? ['You get paid', 'The full price', 'held by Duoreels · sent on approval'] : ['You get paid', `${up}% · ${100 - up}%`, 'when you start · on approval'],
   ];

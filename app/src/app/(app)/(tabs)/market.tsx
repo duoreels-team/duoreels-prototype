@@ -23,7 +23,7 @@ import { LinkBox } from '@/components/editor/ed-bits';
 import { EdMarket } from '@/components/editor/ed-market';
 import { MarketFilterSheet, ReelTile } from '@/components/market/bits';
 import { Color, Font, Space } from '@/constants/brand';
-import { shortLink, WEB_BASE } from '@/lib/links';
+import { SITE } from '@/lib/share-app';
 import { filterEditors, loadMarket, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
@@ -65,19 +65,19 @@ export function MarketplaceScreen({ pick = false }: { pick?: boolean }) {
   // Prototype mkInviteOwn: a sheet with the link, a copy button and Share link.
   function inviteOwn() {
     async function copy() {
-      await Clipboard.setStringAsync(WEB_BASE);
+      await Clipboard.setStringAsync(SITE);
       toast('Link copied');
     }
     openSheet(
       <View>
         <Text style={[styles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your own editor</Text>
         <Text style={[styles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Already work with someone? Send them a link. They join free and see only your projects.</Text>
-        <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+        <LinkBox text="duoreels.app" onCopy={copy} />
         <BigButton
           label="Share link"
           onPress={() => {
             closeSheet();
-            Share.share({ message: `Edit with me on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+            Share.share({ message: `Edit with me on Duoreels, notes land on the exact second. Join free: ${SITE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
           }}
           style={{ marginTop: 14 }}
         />

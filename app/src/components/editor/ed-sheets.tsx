@@ -177,7 +177,7 @@ export function EdMoreSheet({ id }: { id: string }) {
         ['doc', 'Brief and terms', `${usd(p.price)} · ${p.v} versions`, () => go(`/ed-brief/${id}`)],
       ]
     : [
-        ['doc', 'Brief and terms', `${usd(p.price)} · round ${p.round} of ${p.rounds}`, () => go(`/ed-brief/${id}`)],
+        ['doc', 'Brief and terms', `${usd(p.price)} · version ${p.round} of ${p.rounds}`, () => go(`/ed-brief/${id}`)],
         ['footage', 'Footage', foot.in ? 'Save to Files' : 'Not in yet', () => openSheet(<FootageSheet projectId={id} />)],
         ['chat', `Message ${me}`, '', () => go(`/thread/${creatorKey(p.project)}`)],
         ...(p.st === 'wait' ? [] : ([['clock', 'Ask for more time', `v${p.v + 1} due ${p.due}`, () => openSheet(<MoreTimeSheet id={id} />)]] as [IconName, string, string, () => void][])),
@@ -193,7 +193,7 @@ export function EdMoreSheet({ id }: { id: string }) {
             {p.t}
           </Text>
           <Text style={edStyles.meta}>
-            With {me} · {done ? `${p.price === 0 ? 'done' : 'paid'} ${p.paid}` : `round ${p.round} of ${p.rounds} · ${p.st === 'wait' ? 'reviewing' : `due ${p.due}`}`}
+            With {me} · {done ? `${p.price === 0 ? 'done' : 'paid'} ${p.paid}` : `version ${p.round} of ${p.rounds} · ${p.st === 'wait' ? 'reviewing' : `due ${p.due}`}`}
           </Text>
         </View>
       </View>
@@ -272,7 +272,7 @@ export function ExtraRoundSheet({ id }: { id: string }) {
     <View>
       <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Price an extra round</Text>
       <Text style={[edStyles.meta, { marginBottom: 14 }]}>
-        {p.t} has {left} round{left === 1 ? '' : 's'} left. Offer one more in case {me} wants it.
+        {p.t} has {left} version{left === 1 ? '' : 's'} left. Offer one more in case {me} wants it.
       </Text>
       <View style={[styles.field, styles.money]}>
         <Text style={edStyles.meta}>$</Text>
@@ -311,7 +311,7 @@ export function UploadFirstSheet({ id, onPhone }: { id: string; onPhone: () => v
     <View>
       <Text style={[edStyles.t20, { marginTop: 2, marginBottom: 4 }]}>Upload v{p.v + 1}</Text>
       <Text style={[edStyles.meta, { marginBottom: 14 }]}>
-        {p.t} · round {p.round} of {p.rounds} · {me} gets it right away
+        {p.t} · version {p.round} of {p.rounds} · {me} gets it right away
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Choose from your phone" onPress={onPhone} style={({ pressed }) => [styles.drop, pressed && { backgroundColor: Color.control }]}>
         <Icon name="upload" size={28} strokeWidth={1.6} />

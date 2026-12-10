@@ -299,7 +299,7 @@ function EdUploadSheet({ project, me, open, onPick, onLink }: { project: Project
     <View>
       <Text style={styles.t20}>Upload v{v}</Text>
       <Text style={[styles.meta, { marginBottom: 14 }]}>
-        {project.name} · round {v} of {Math.max(project.rounds, v)} · {me} gets it right away
+        {project.name} · version {v} of {Math.max(project.rounds, v)} · {me} gets it right away
       </Text>
       <Pressable accessibilityRole="button" onPress={onPick} style={({ pressed }) => [styles.drop, pressed && { backgroundColor: Color.surface }]}>
         <Icon name="upload" size={28} strokeWidth={1.6} />

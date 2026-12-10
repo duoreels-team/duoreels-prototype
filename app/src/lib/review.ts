@@ -216,9 +216,9 @@ export function reviewSubtitle(p: Project) {
   if (p.status === 'done') return `Done · v${p.current_version} is final`;
   if (p.editor_keys[0] === 'E') return 'No editor yet · invite one';
   if (!p.current_version) return `Waiting for v1 · round 1 of ${p.rounds}`;
-  if (canNote(p)) return `Your turn · v${p.current_version} · round ${p.round} of ${p.rounds}`;
+  if (canNote(p)) return `Your turn · v${p.current_version} · version ${p.round} of ${p.rounds}`;
   if (p.asks_extra_day) return `${ed} wants until ${dotDate(addDays(p.due_date, 1))} · v${p.current_version}`;
-  return `Waiting on ${ed} · v${p.current_version} · round ${p.round} of ${p.rounds}`;
+  return `Waiting on ${ed} · v${p.current_version} · version ${p.round} of ${p.rounds}`;
 }
 
 export function whoKey(p: Project) {

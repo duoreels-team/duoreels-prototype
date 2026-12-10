@@ -54,7 +54,7 @@ export default function EdBrief() {
   const payOn = paymentsOn;
   const terms: [string, string][] = [
     ['Price', usd(p.price)],
-    ['Rounds', `${p.round} of ${p.rounds} · ${Math.max(0, p.rounds - p.round)} left`],
+    ['Versions', `${p.round} of ${p.rounds} · ${Math.max(0, p.rounds - p.round)} left`],
     [`v${p.v + 1} due`, p.due || '—'],
     ['Payment', payOn ? 'All of it when the final is approved' : `${up}% paid · ${100 - up}% on approval`],
   ];
