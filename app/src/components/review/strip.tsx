@@ -13,13 +13,13 @@
 import { Image, type ImageSource } from 'expo-image';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { Avatar } from '@/components/brand/bits';
-import { Color, themed } from '@/constants/brand';
+import { Color, Font, themed } from '@/constants/brand';
 import { person } from '@/lib/people';
 
 export type Pin = { id: string; t: number; by: string };
@@ -169,7 +169,8 @@ export function Strip({ duration, t, frames, pins, ranges, range, onSeek, onRang
   const pos = (time: number) => `${Math.min(100, Math.max(0, (time / (duration || 1)) * 100))}%` as const;
 
   const flat = StyleSheet.flatten(style) ?? {};
-  const groups = w > 0 && onPin ? clusterPins(pins, w, duration || 1) : [];
+  // Notes on (almost) the same frame are one pin: the first person's face and a count.
+  const groups = w > 0 ? clusterPins(pins, w, duration || 1) : [];
 
   return (
     // The wrapper reaches up over the pin avatars (same place on screen), so they can be tapped.
@@ -182,14 +183,23 @@ export function Strip({ duration, t, frames, pins, ranges, range, onSeek, onRang
             width.set(e.nativeEvent.layout.width);
           }}>
           <Frames frames={frames} duration={duration} />
-          {pins.map((p, i) => (
-            <View key={`${p.id}-${i}`} pointerEvents="none" style={[styles.pin, { left: pos(p.t) }, activePin === p.id && styles.pinOn]}>
-              <View style={[styles.pinRing, activePin === p.id && { borderColor: Color.white }]}>
-                <Avatar k={p.by} size={22} />
+          {groups.map((g) => {
+            const p = g.pins[0];
+            const on = g.pins.some((x) => x.id === activePin);
+            return (
+              <View key={g.pins.map((x) => x.id).join('-')} pointerEvents="none" style={[styles.pin, { left: g.x }, on && styles.pinOn]}>
+                <View style={[styles.pinRing, on && { borderColor: Color.white }]}>
+                  <Avatar k={p.by} size={22} />
+                  {g.pins.length > 1 && (
+                    <View style={styles.pinCount}>
+                      <Text style={styles.pinCountText}>{g.pins.length}</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={[styles.pinLine, { backgroundColor: person(p.by).color }]} />
               </View>
-              <View style={[styles.pinLine, { backgroundColor: person(p.by).color }]} />
-            </View>
-          ))}
+            );
+          })}
           {ranges.map((r, i) => (
             <View key={`r${i}`} pointerEvents="none" style={[styles.rbar, { left: pos(r.t), width: pos(r.b - r.t) }]} />
           ))}
@@ -216,7 +226,7 @@ export function Strip({ duration, t, frames, pins, ranges, range, onSeek, onRang
         </Animated.View>
       </GestureDetector>
       {/* Tap targets for the pins, on top of everything (44 × 44, centred on the avatar). */}
-      {groups.map((g) => (
+      {onPin && groups.map((g) => (
         <Pressable
           key={g.pins.map((p) => p.id).join('-')}
           accessibilityRole="button"
@@ -280,6 +290,8 @@ const styles = themed(() => StyleSheet.create({
   frames: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 2, borderRadius: 6, overflow: 'hidden' },
   frame: { flex: 1, opacity: 0.85, overflow: 'hidden', backgroundColor: Color.surface },
   pin: { position: 'absolute', top: -24, marginLeft: -11, alignItems: 'center' },
+  pinCount: { position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: Color.white, alignItems: 'center', justifyContent: 'center' },
+  pinCountText: { fontFamily: Font.bold, fontSize: 11, lineHeight: 14, color: Color.black },
   pinOn: { zIndex: 5 },
   pinRing: { borderRadius: 14, borderWidth: 2, borderColor: 'transparent', margin: -2 },
   // Avatar centre is 13 pt above the strip; the 44 pt target starts at the wrapper's top.

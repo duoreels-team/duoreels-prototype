@@ -351,7 +351,17 @@ export default function ReviewScreen() {
       return;
     }
     // Check before anything is pinned: fix words, drop parts, then Add.
-    const parts = segments.map((seg) => ({ at: Math.round(Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + seg.start)) * 10) / 10, text: seg.text.trim() }));
+    // Sentences said in one go are one note on one frame: a new note starts only after a
+    // real pause (≥ 2 s of silence). The note sits where you started talking.
+    const groups: { start: number; end: number; text: string }[] = [];
+    for (const seg of segments) {
+      const last = groups[groups.length - 1];
+      if (last && seg.start - last.end < 2) {
+        last.end = seg.end;
+        last.text = `${last.text} ${seg.text.trim()}`.trim();
+      } else groups.push({ start: seg.start, end: seg.end, text: seg.text.trim() });
+    }
+    const parts = groups.map((g) => ({ at: Math.round(Math.min(Math.max(0, dur - 0.5), Math.max(0, voiceStartT.current + g.start)) * 10) / 10, text: g.text }));
     const vid = cur.id;
     setMode(null);
     openSheet(
