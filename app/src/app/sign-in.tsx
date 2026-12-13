@@ -1,12 +1,13 @@
 /**
  * Log in / Create account (like most apps): email + password, with "Email me a code" and
  * "Forgot password?" as the other ways in. One screen, five steps:
- *   login   → email + password · Forgot password? · Email me a code instead · Create an account
+ *   login   → [Password | Email code] email + password · Forgot password? · Create an account
  *   signup  → email + password (8+) · agree to the Terms · Create account
- *   code    → email → 6-digit code (the old way in, still here)
+ *   code    → [Password | Email code] email → 6-digit code, no password needed
  *   verify  → 6-digit code from the email (a new account, or a password reset)
  *   newpass → choose a new password after a reset code
- * The web keeps Google / Apple on top. Signed in, the app moves on by itself (setup or Home).
+ * Google / Apple on the web only show once they're set up for the web (EXPO_PUBLIC_WEB_OAUTH,
+ * e.g. "google,apple"); the iPhone has Apple on Welcome. Signed in, the app moves on by itself.
  */
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { CODE_LENGTH, CodeBoxes, type CodeBoxesHandle } from '@/components/brand/code-boxes';
 import { Icon } from '@/components/brand/icons';
+import { Chip } from '@/components/brand/bits';
 import { FieldLabel, MainButton, Notice, ScreenTitle, TextField, TopBar } from '@/components/brand/ui';
 import { AgreeRow, type AgreeRowHandle } from '@/components/legal/agree-row';
 import { Color, Font, Space, Type, themed } from '@/constants/brand';
@@ -27,6 +29,8 @@ import { friendlyAuthError, useAuth } from '@/providers/auth-provider';
 const RESEND_SECONDS = 60;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
+/** Google / Apple on the web need their own web setup (Google client, Apple Services ID); listed here once done. */
+const WEB_OAUTH = (process.env.EXPO_PUBLIC_WEB_OAUTH ?? '').split(',').map((x) => x.trim());
 
 type Step = 'login' | 'signup' | 'code' | 'forgot' | 'verify' | 'newpass';
 type VerifyKind = 'signup' | 'recovery' | 'email';
@@ -39,9 +43,9 @@ function mmss(total: number) {
 function passwordError(e: { message?: string; status?: number; code?: string } | null) {
   if (!e) return null;
   const m = (e.message ?? '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'That email and password don’t match. Try again, or use Forgot password.';
+  if (m.includes('invalid login credentials')) return 'That email and password don’t match. Joined with an email code before? That account has no password yet: log in with a code, then set one in Me › Password.';
   if (m.includes('email not confirmed')) return 'Confirm your email first: we sent you a code.';
-  if (m.includes('already registered') || m.includes('already been registered')) return 'This email already has an account. Log in, or reset your password.';
+  if (m.includes('already registered') || m.includes('already been registered')) return 'This email already has a Duoreels account. Log in instead.';
   if (m.includes('password should be') || m.includes('weak')) return `Choose a password with at least ${MIN_PASSWORD} characters.`;
   return friendlyAuthError(e);
 }
@@ -62,6 +66,8 @@ export default function SignInWithEmailScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // After a failed sign-up / log-in: quick ways out (Log in · Email me a code · Reset password).
+  const [ways, setWays] = useState<('login' | 'code' | 'reset')[]>([]);
   const codeInput = useRef<CodeBoxesHandle>(null);
   // Ticked on Welcome already? It stays ticked here. Needed to create an account.
   const [agreed] = useAgreedTick();
@@ -77,7 +83,7 @@ export default function SignInWithEmailScreen() {
     if (!url || !key) return;
     fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
       .then((r) => r.json())
-      .then((j) => setProviders({ google: !!j?.external?.google, apple: !!j?.external?.apple }))
+      .then((j) => setProviders({ google: !!j?.external?.google && WEB_OAUTH.includes('google'), apple: !!j?.external?.apple && WEB_OAUTH.includes('apple') }))
       .catch(() => {});
   }, [web]);
 
@@ -94,6 +100,7 @@ export default function SignInWithEmailScreen() {
     setStep(s);
     setError(null);
     setInfo(null);
+    setWays([]);
     setCode('');
   };
 
@@ -131,6 +138,7 @@ export default function SignInWithEmailScreen() {
         return;
       }
       setError(passwordError(e));
+      if ((e.message ?? '').toLowerCase().includes('invalid login credentials')) setWays(['code', 'reset']);
     }
     // Success: the app moves on by itself.
   }
@@ -144,7 +152,11 @@ export default function SignInWithEmailScreen() {
     setBusy(false);
     if (e) return setError(passwordError(e));
     // An existing address comes back with no identities (Supabase hides that it exists).
-    if (data.user && (data.user.identities?.length ?? 0) === 0) return setError('This email already has an account. Log in, or reset your password.');
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      setError('This email already has a Duoreels account. Log in instead: with your password, or with a code if you never set one.');
+      setWays(['login', 'code']);
+      return;
+    }
     if (data.session) return; // no email check needed: signed in, on to setup.
     waitForCode('signup');
   }
@@ -230,7 +242,7 @@ export default function SignInWithEmailScreen() {
   const title = {
     login: web ? 'Log in to Duoreels' : 'Welcome back',
     signup: 'Create your account',
-    code: 'Log in with a code',
+    code: web ? 'Log in to Duoreels' : 'Welcome back',
     forgot: 'Reset your password',
     verify: verifyKind === 'recovery' ? 'Reset your password' : verifyKind === 'signup' ? 'Confirm your email' : 'Enter your code',
     newpass: 'Choose a new password',
@@ -238,7 +250,7 @@ export default function SignInWithEmailScreen() {
   const sub = {
     login: 'Same account on the phone and the web.',
     signup: 'Creators and editors use the same app. Free to start.',
-    code: 'We’ll email you a 6-digit code. No password needed.',
+    code: 'Same account on the phone and the web.',
     forgot: 'We’ll email you a 6-digit code, then you choose a new password.',
     verify: `We sent a 6-digit code to ${sentTo ?? mail}.`,
     newpass: `At least ${MIN_PASSWORD} characters. You’ll use it to log in from now on.`,
@@ -306,9 +318,18 @@ export default function SignInWithEmailScreen() {
   let primary: { label: string; onPress: () => void; disabled: boolean; needsAgree?: boolean } | null = null;
   let below: React.ReactNode = null;
 
+  // Two clear ways to log in, side by side (like most apps): a password, or a code by email.
+  const methods = (
+    <View style={styles.methods}>
+      <Chip label="Password" on={step === 'login'} onPress={() => go('login')} height={40} style={{ flex: 1 }} />
+      <Chip label="Email code" on={step === 'code'} onPress={() => go('code')} height={40} style={{ flex: 1 }} />
+    </View>
+  );
+
   if (step === 'login') {
     body = (
       <>
+        {methods}
         {emailField}
         {passwordField('Password', false, logIn)}
         <Pressable accessibilityRole="button" hitSlop={10} onPress={() => go('forgot')} style={styles.forgotWrap}>
@@ -318,17 +339,12 @@ export default function SignInWithEmailScreen() {
     );
     primary = { label: 'Log in', onPress: logIn, disabled: !emailValid || !password };
     below = (
-      <>
-        <Pressable accessibilityRole="button" onPress={() => go('code')} hitSlop={8} style={styles.altRow}>
-          <Text style={styles.alt}>Email me a code instead</Text>
-        </Pressable>
-        <Text style={styles.switchLine}>
-          New to Duoreels?{' '}
-          <Text style={styles.switchLink} onPress={() => go('signup')}>
-            Create an account
-          </Text>
+      <Text style={styles.switchLine}>
+        New to Duoreels?{' '}
+        <Text style={styles.switchLink} onPress={() => go('signup')}>
+          Create an account
         </Text>
-      </>
+      </Text>
     );
   } else if (step === 'signup') {
     body = (
@@ -347,12 +363,21 @@ export default function SignInWithEmailScreen() {
       </Text>
     );
   } else if (step === 'code') {
-    body = emailField;
+    body = (
+      <>
+        {methods}
+        {emailField}
+        <Text style={[styles.meta, { marginTop: 10 }]}>No password needed. New here? The code makes your account too.</Text>
+      </>
+    );
     primary = { label: 'Email me a code', onPress: sendLoginCode, disabled: !emailValid, needsAgree: true };
     below = (
-      <Pressable accessibilityRole="button" onPress={() => go('login')} hitSlop={8} style={styles.altRow}>
-        <Text style={styles.alt}>Log in with a password</Text>
-      </Pressable>
+      <Text style={styles.switchLine}>
+        New to Duoreels?{' '}
+        <Text style={styles.switchLink} onPress={() => go('signup')}>
+          Create an account
+        </Text>
+      </Text>
     );
   } else if (step === 'forgot') {
     body = emailField;
@@ -444,6 +469,13 @@ export default function SignInWithEmailScreen() {
                 <Notice tone="warn">{error}</Notice>
               </View>
             )}
+            {ways.length > 0 && (
+              <View style={styles.ways}>
+                {ways.includes('login') && <Chip label="Log in" onPress={() => go('login')} height={36} />}
+                {ways.includes('code') && <Chip label="Email me a code" onPress={() => { go('code'); setTimeout(sendLoginCode, 0); }} height={36} />}
+                {ways.includes('reset') && <Chip label="Reset password" onPress={() => go('forgot')} height={36} />}
+              </View>
+            )}
 
             {web && (
               <View style={styles.webActions}>
@@ -496,6 +528,8 @@ const styles = themed(() =>
     alt: { ...Type.label, color: Color.white },
     switchLine: { ...Type.label, fontFamily: Font.regular, color: Color.meta, textAlign: 'center', marginTop: 4 },
     switchLink: { fontFamily: Font.semibold, color: Color.violet },
+    methods: { flexDirection: 'row', gap: 10, marginBottom: 18 },
+    ways: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
     choiceRow: { marginTop: 14 },
     choice: { padding: 14, borderRadius: 12, backgroundColor: Color.surface },
     choicePressed: { backgroundColor: Color.control },

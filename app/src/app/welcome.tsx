@@ -57,12 +57,18 @@ function NativeWelcome() {
 
   const { reloadProfile } = useAuth();
   const [apple, setApple] = useState(false);
+  // Google shows only once it's switched on in Supabase (Auth › Providers), so no dead button.
+  const [google, setGoogle] = useState(false);
   const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
   // Every way in stays off until "I agree to the Terms… and Privacy Policy" is ticked.
   const [agreed] = useAgreedTick();
   const agreeRow = useRef<AgreeRowHandle>(null);
   useEffect(() => {
     appleAvailable().then(setApple);
+    fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '' } })
+      .then((r) => r.json())
+      .then((j) => setGoogle(j?.external?.google === true))
+      .catch(() => {});
   }, []);
 
   function say(message: string) {
@@ -140,9 +146,11 @@ function NativeWelcome() {
               <AuthButton icon={<AppleIcon />} label="Continue with Apple" busy={busy === 'apple'} off={!agreed} onPress={() => continueWith('apple')} />
             </Animated.View>
           )}
-          <Animated.View entering={slideIn(1)}>
-            <AuthButton icon={<GoogleIcon />} label="Continue with Google" busy={busy === 'google'} off={!agreed} onPress={() => continueWith('google')} />
-          </Animated.View>
+          {google && (
+            <Animated.View entering={slideIn(1)}>
+              <AuthButton icon={<GoogleIcon />} label="Continue with Google" busy={busy === 'google'} off={!agreed} onPress={() => continueWith('google')} />
+            </Animated.View>
+          )}
           <Animated.View entering={slideIn(2)}>
             <AuthButton icon={<MailIcon />} label="Continue with email" off={!agreed} onPress={() => (agreed ? router.push('/sign-in') : agreeRow.current?.nudge())} />
           </Animated.View>

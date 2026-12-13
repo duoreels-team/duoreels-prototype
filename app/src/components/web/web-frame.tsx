@@ -61,7 +61,7 @@ function SignedOut({ children }: { children: ReactNode }) {
         </Pressable>
       </View>
       <View style={styles.centre}>
-        <View style={[styles.modal, glass, { height: Math.min(500, height - 140) }]}>{children}</View>
+        <View style={[styles.modal, glass, { height: Math.min(660, height - 120) }]}>{children}</View>
       </View>
     </View>
   );
