@@ -655,7 +655,7 @@ export default function EditorProject() {
 
   // Same Footage / Brief and references sections as the creator's project details.
   const footageSheet = () => openSheet(<FootageSheet projectId={id} />);
-  const briefSheet = () => openSheet(<BriefSheet projectId={id} />);
+  const briefSheet = () => openSheet(<BriefSheet projectId={id} readOnly />);
 
   function replySheet() {
     openSheet(<ReplySheet me={me} ck={ck} onSend={async (txt) => {
@@ -724,7 +724,8 @@ export default function EditorProject() {
     ['upload', 'Upload', upload, waiting || p.status === 'done' || old],
     ['footage', 'Footage', footageSheet, false],
     ['list', 'Brief', briefSheet, false],
-    ['chat', 'Reply', replySheet, false],
+    // The whole chat with the creator (history too); the demo account keeps its one-line reply.
+    ['chat', 'Message', () => (isDemoMe() || p.owner_id === myId() ? replySheet() : router.push(`/thread/${creatorKey(p)}`)), false],
   ];
 
   return (

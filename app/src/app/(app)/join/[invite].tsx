@@ -179,7 +179,7 @@ export default function JoinScreen() {
         {!real && (
           <>
             <Text style={styles.lbl}>REFERENCES</Text>
-            <ReferencesSection projectId={p.id} />
+            <ReferencesSection projectId={p.id} readOnly />
 
             <Text style={styles.lbl}>FOOTAGE</Text>
             <FootageSection projectId={p.id} />

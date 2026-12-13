@@ -54,7 +54,8 @@ export default function SignInWithEmailScreen() {
   const { sendCode, verifyCode } = useAuth();
   const web = Platform.OS === 'web';
 
-  const [step, setStep] = useState<Step>('login');
+  // Web, from "Email me the link" on the phone (?email=…): that email has a code, so start there.
+  const [step, setStep] = useState<Step>(() => (web && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('email') ? 'code' : 'login'));
   // Web: "Email me the link" from the phone brings ?email=… so it's already filled in.
   const [email, setEmail] = useState(() => (web && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('email') ?? '' : ''));
   const [password, setPassword] = useState('');

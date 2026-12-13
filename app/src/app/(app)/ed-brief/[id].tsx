@@ -12,6 +12,7 @@ import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, SecButton } from '@/components/editor/ed-bits';
 import { ExtraRoundSheet, MoreTimeSheet, RefSheet, useCreatorName, useEdP } from '@/components/editor/ed-sheets';
+import { ReferencesSection } from '@/components/project/files';
 import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space } from '@/constants/brand';
 import { usePaymentsEnabled } from '@/lib/payments';
@@ -70,8 +71,8 @@ export default function EdBrief() {
         </View>
 
         <Text style={styles.lbl}>REFERENCES</Text>
+        {!sample && <ReferencesSection projectId={id} readOnly />}
         <View style={styles.grid}>
-          {refs.length === 0 && <Text style={edStyles.meta}>No references yet · the creator’s pictures and links show up here</Text>}
           {refs.map((r, i) => (
             <Pressable key={`${r}${i}`} accessibilityRole="button" accessibilityLabel={`Reference ${i + 1}`} onPress={() => openSheet(<RefSheet source={SAMPLE_IMAGES[r]} projectId={id} />)} style={({ pressed }) => [styles.reel, pressed && { opacity: 0.85 }]}>
               <Image source={SAMPLE_IMAGES[r]} style={StyleSheet.absoluteFill} contentFit="cover" />

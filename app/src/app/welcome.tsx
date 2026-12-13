@@ -133,10 +133,10 @@ function NativeWelcome() {
             <LogoMark size={54} />
           </Animated.View>
           <Animated.Text entering={slideIn(1)} style={styles.headline} accessibilityRole="header">
-            {'YOUR POCKET\nSTUDIO.'}
+            {'IT TAKES\nTWO.'}
           </Animated.Text>
           <Animated.Text entering={slideIn(2)} style={styles.introLine}>
-            Invite your editors, share footage and review every new version from anywhere.
+            Creator and editor on the same frame. Leave the note right on the video, and nobody has to ask “which part?”
           </Animated.Text>
         </View>
 

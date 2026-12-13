@@ -375,7 +375,8 @@ const SAMPLE_REFS = [
   ['mk6', '2:04', '@calmcoffee', 'colour'],
 ] as const;
 
-export function ReferencesSection({ projectId }: { projectId: string }) {
+/** readOnly: the editor's view: open and look, nothing to add (the creator sets the brief and references). */
+export function ReferencesSection({ projectId, readOnly }: { projectId: string; readOnly?: boolean }) {
   const p = useProject(projectId);
   const files = useProjectFiles(projectId);
   const { session } = useAuth();
@@ -409,7 +410,7 @@ export function ReferencesSection({ projectId }: { projectId: string }) {
               key={r.id}
               r={r}
               first={i === 0}
-              canRemove={!!session && r.added_by === session.user.id}
+              canRemove={!readOnly && !!session && r.added_by === session.user.id}
               onOpen={() => open(r)}
               onRemove={async () => {
                 const err = await removeFile(projectId, r);
@@ -425,25 +426,36 @@ export function ReferencesSection({ projectId }: { projectId: string }) {
         files.status === 'error' ? (
           <InlineError text="Couldn’t load references" onRetry={() => loadFiles(projectId)} style={{ paddingHorizontal: 0 }} />
         ) : (
-          <Text style={styles.meta}>{files.status === 'loading' ? 'Loading…' : 'No references yet · pictures and links for your editor show up here'}</Text>
+          <Text style={styles.meta}>
+            {files.status === 'loading' ? 'Loading…' : readOnly ? 'No references yet · the creator’s pictures and links show up here' : 'No references yet · pictures and links for your editor show up here'}
+          </Text>
         )
       )}
-      <AddRow projectId={projectId} kind="reference" />
+      {!readOnly && <AddRow projectId={projectId} kind="reference" />}
       {viewer}
     </View>
   );
 }
 
-export function BriefSheet({ projectId }: { projectId: string }) {
+/** readOnly (editor view): the creator's brief and references to read; only the creator edits them. */
+export function BriefSheet({ projectId, readOnly }: { projectId: string; readOnly?: boolean }) {
   const p = useProject(projectId);
   if (!p) return null;
+  const brief = p.brief?.trim();
   return (
     <View>
       <Text style={[styles.t20, { marginBottom: 4 }]}>Brief and references</Text>
+      {readOnly && <Text style={styles.meta}>From the creator · ask them in Messages if something’s unclear</Text>}
       <Text style={styles.lbl}>THE BRIEF</Text>
-      <BriefEditor projectId={projectId} />
+      {readOnly ? (
+        <View style={styles.briefCard}>
+          <Text style={[styles.briefText, !brief && { color: Color.meta }]}>{brief || 'No brief yet.'}</Text>
+        </View>
+      ) : (
+        <BriefEditor projectId={projectId} />
+      )}
       <Text style={styles.lbl}>REFERENCES</Text>
-      <ReferencesSection projectId={projectId} />
+      <ReferencesSection projectId={projectId} readOnly={readOnly} />
     </View>
   );
 }
@@ -535,6 +547,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   linkRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   field: { flex: 1, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Color.control, fontFamily: Font.regular, fontSize: 15, color: Color.white },
+  briefCard: { borderRadius: 12, padding: 14, backgroundColor: Color.control },
+  briefText: { fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.white },
   area: { minHeight: 110, borderRadius: 12, padding: 14, backgroundColor: Color.control, fontFamily: Font.regular, fontSize: 15, lineHeight: 22, color: Color.white, textAlignVertical: 'top' },
   addBtn: { height: 48, paddingHorizontal: 18, borderRadius: 24, backgroundColor: Color.white, alignItems: 'center', justifyContent: 'center' },
   addText: { fontFamily: Font.semibold, fontSize: 15, lineHeight: 20, color: Color.black },
