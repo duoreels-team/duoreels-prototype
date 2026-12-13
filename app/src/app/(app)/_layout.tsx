@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { WebShell } from '@/components/web/web-frame';
 import { PushSetup } from '@/components/push/push-setup';
 import { Color } from '@/constants/brand';
 import { useLive } from '@/lib/live';
@@ -17,7 +18,9 @@ export default function SignedInLayout() {
     <ProjectsProvider>
       <ViewRoleProvider>
       <OverlayProvider>
-        <Screens />
+        <WebShell>
+          <Screens />
+        </WebShell>
         <LiveToasts />
         <PushSetup />
       </OverlayProvider>

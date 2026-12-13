@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,7 @@ import { SITE } from '@/lib/share-app';
 import { filterEditors, loadMarket, reviewsOf, useMarket, type Sort } from '@/lib/market';
 import { usd } from '@/lib/review';
 import { useOverlay } from '@/providers/overlay-provider';
+import { AppOnlyPage } from '@/components/web/web-frame';
 import { useViewRole } from '@/providers/view-role';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
@@ -41,6 +42,7 @@ const slideIn = (i: number) =>
 /** Editor view: your own marketplace page (prototype edMarket); the creator tab is unchanged. */
 export default function MarketTab() {
   const { role } = useViewRole();
+  if (Platform.OS === 'web') return <AppOnlyPage what="Marketplace" />;
   return role === 'editor' ? <EdMarket /> : <MarketplaceScreen />;
 }
 

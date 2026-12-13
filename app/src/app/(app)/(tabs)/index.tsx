@@ -41,8 +41,7 @@ const openProject = (id: string) => router.push(`/project/${id}`);
 
 export default function HomeTab() {
   const { role } = useViewRole();
-  const { width } = useWindowDimensions();
-  if (role === 'editor' && Platform.OS === 'web' && width >= 1000) return <WebProjects />;
+  if (Platform.OS === 'web') return <WebProjects role={role} />;
   return role === 'editor' ? <EditorHome /> : <HomeScreen />;
 }
 

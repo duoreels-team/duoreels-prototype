@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { BlurView } from 'expo-blur';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/brand/icons';
@@ -17,6 +17,8 @@ export const TAB_BAR_HEIGHT = 84;
 
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  // The web has Projects only (WebShell has the sidebar / top bar).
+  if (Platform.OS === 'web') return null;
   return (
     <View style={[styles.bar, { height: Math.max(TAB_BAR_HEIGHT, 50 + insets.bottom) }]}>
       <BlurView intensity={50} tint="dark" style={StyleSheet.absoluteFill} />

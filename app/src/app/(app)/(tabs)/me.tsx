@@ -9,12 +9,13 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Chip, Toggle } from '@/components/brand/bits';
 import { shareDuoreels } from '@/lib/share-app';
+import { AppOnlyPage } from '@/components/web/web-frame';
 import { PasswordSheet } from '@/components/account/password-sheet';
 import { Masthead, MAST } from '@/components/brand/masthead';
 import { StripeHeader } from '@/components/brand/stripe-header';
@@ -63,7 +64,12 @@ function Row({ icon, iconColor, title, sub, onPress, right, first }: { icon?: Ic
   );
 }
 
-export default function MeScreen() {
+export default function MeTab() {
+  if (Platform.OS === 'web') return <AppOnlyPage what="Me" />;
+  return <MeScreen />;
+}
+
+function MeScreen() {
   const insets = useSafeAreaInsets();
   const { profile, session, signOut, reloadProfile } = useAuth();
   const demo = useIsDemo();
