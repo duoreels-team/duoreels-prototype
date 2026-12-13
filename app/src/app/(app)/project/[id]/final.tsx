@@ -7,6 +7,7 @@ import { BlurView } from 'expo-blur';
 import { Image, type ImageSource } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { cachedVideo } from '@/lib/storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -31,7 +32,7 @@ import { useOverlay } from '@/providers/overlay-provider';
 import { useProject } from '@/providers/projects-provider';
 
 function FinalVideo({ url, poster }: { url: string; poster: ImageSource | null }) {
-  const player = useVideoPlayer(url, (p) => p.play());
+  const player = useVideoPlayer(cachedVideo(url), (p) => p.play());
   // Shown whole, any shape, centred on the plain box (no blur), like a phone editor's canvas.
   return (
     <>

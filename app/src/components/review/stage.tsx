@@ -5,6 +5,7 @@
  *  • the empty "v1 isn't here yet" field before the first cut
  */
 import { Image, type ImageSource } from 'expo-image';
+import { cachedVideo } from '@/lib/storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -75,7 +76,7 @@ export function Stage({ kind, videoUrl, picture, duration, clock, onTime, onEnd,
 /* ---------- real video ---------- */
 
 function VideoLayer({ url, clock, onTime, onEnd, onShape }: { url: string; clock: Clock; onTime: (t: number) => void; onEnd: () => void; onShape: (w: number, h: number) => void }) {
-  const player = useVideoPlayer(url, (p) => {
+  const player = useVideoPlayer(cachedVideo(url), (p) => {
     p.loop = false;
     p.timeUpdateEventInterval = 0.1;
   });

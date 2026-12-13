@@ -253,19 +253,58 @@ export async function removeFiles(paths: (string | null | undefined)[]) {
 
 /* ---------- show a private file: short-lived signed link, cached ---------- */
 
+// Kept on the phone for a week, so the same link comes back after a restart: the video player
+// and the image cache key on the link, and a fresh link would download the whole file again.
+const SIGNED_KEY = 'duoreels.signed.v1';
+const SIGNED_SECONDS = 7 * 24 * 3600;
 const signed = new Map<string, { url: string; until: number }>();
-onUserChange(() => signed.clear());
+let signedLoaded = false;
+function loadSigned() {
+  if (signedLoaded) return;
+  signedLoaded = true;
+  try {
+    const raw = globalThis.localStorage?.getItem(SIGNED_KEY);
+    if (!raw) return;
+    const now = Date.now();
+    for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, { url: string; until: number }>)) if (v.until > now) signed.set(k, v);
+  } catch {}
+}
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function saveSigned() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      globalThis.localStorage?.setItem(SIGNED_KEY, JSON.stringify(Object.fromEntries(signed)));
+    } catch {}
+  }, 500);
+}
+onUserChange(() => {
+  signed.clear();
+  try {
+    globalThis.localStorage?.removeItem(SIGNED_KEY);
+  } catch {}
+});
 
 export async function signedUrl(path: string) {
+  loadSigned();
   const hit = signed.get(path);
   if (hit && hit.until > Date.now()) return hit.url;
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_SECONDS);
   if (error || !data) return null;
-  signed.set(path, { url: data.signedUrl, until: Date.now() + 55 * 60 * 1000 });
+  // Used until a day before it runs out.
+  signed.set(path, { url: data.signedUrl, until: Date.now() + (SIGNED_SECONDS - 24 * 3600) * 1000 });
+  saveSigned();
   return data.signedUrl;
 }
 
+/** A video from the web plays from the phone's cache after the first time (saves data and our bandwidth). */
+export function cachedVideo<T extends string | number | null | undefined>(src: T) {
+  return typeof src === 'string' && /^https?:/.test(src) ? { uri: src, useCaching: true } : src;
+}
+
 function cachedUrl(path: string | null | undefined) {
+  loadSigned();
   const hit = path ? signed.get(path) : undefined;
   return hit && hit.until > Date.now() ? hit.url : null;
 }

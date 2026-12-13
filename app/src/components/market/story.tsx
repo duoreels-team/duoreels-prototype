@@ -6,6 +6,7 @@
  */
 import { Image } from 'expo-image';
 import { useEvent } from 'expo';
+import { cachedVideo } from '@/lib/storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -48,7 +49,7 @@ const durMs = (d?: string) => {
 
 /** One reel playing full screen; onEnd when it finishes. */
 function ReelVideo({ uri, onEnd }: { uri: string; onEnd: () => void }) {
-  const player = useVideoPlayer(uri, (p) => {
+  const player = useVideoPlayer(cachedVideo(uri), (p) => {
     p.loop = false;
     p.play();
   });

@@ -23,7 +23,7 @@ import { editorName } from '@/lib/projects';
 import { fmt, shortDate, versionPicture, versionVideoUrl, type Version } from '@/lib/review';
 import { loadReview, useReviewData } from '@/lib/review-store';
 import { SAMPLE_IMAGES } from '@/lib/sample-images';
-import { signedUrl, useSignedUrl } from '@/lib/storage';
+import { signedUrl, useSignedUrl, cachedVideo } from '@/lib/storage';
 import { useAuth } from '@/providers/auth-provider';
 import { useOverlay } from '@/providers/overlay-provider';
 import { useProject, useProjects } from '@/providers/projects-provider';
@@ -33,7 +33,7 @@ import { useProject, useProjects } from '@/providers/projects-provider';
 type Media = { kind: 'video'; url: string } | { kind: 'image'; source: ImageSource };
 
 function VideoFull({ url }: { url: string }) {
-  const player = useVideoPlayer(url, (p) => p.play());
+  const player = useVideoPlayer(cachedVideo(url), (p) => p.play());
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }
 

@@ -6,6 +6,7 @@
  */
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
+import { cachedVideo } from '@/lib/storage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Fragment, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -103,7 +104,7 @@ export function EdVideo({ project, tag, play }: { project: EdP['project']; tag: 
 }
 
 function EdPlayer({ source, on, onEnd }: { source: string | number; on: boolean; onEnd: () => void }) {
-  const player = useVideoPlayer(source, (pl) => {
+  const player = useVideoPlayer(cachedVideo(source), (pl) => {
     pl.loop = false;
   });
   useEffect(() => {
