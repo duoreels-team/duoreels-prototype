@@ -174,7 +174,7 @@ export function Strip({ duration, t, frames, pins, ranges, range, onSeek, onRang
 
   return (
     // The wrapper reaches up over the pin avatars (same place on screen), so they can be tapped.
-    <View style={[flat, { marginTop: Number(flat.marginTop ?? 0) - PIN_BAND, paddingTop: PIN_BAND }]} pointerEvents="box-none">
+    <View style={[flat, { marginTop: Number(flat.marginTop ?? 0) - PIN_BAND, paddingTop: PIN_BAND, flexShrink: 0 }]} pointerEvents="box-none">
       <GestureDetector gesture={scrub}>
         <Animated.View
           style={styles.strip}

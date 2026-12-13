@@ -90,6 +90,17 @@ export class AppErrorBoundary extends Component<PropsWithChildren, { error: Erro
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.warn('[crash]', error?.message, info.componentStack?.split('\n').slice(0, 4).join(' '));
+    // Web: a page left open (or cached) from before a new version can't find its old files.
+    // Reload once to get the new version instead of showing this screen.
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && /loading (css )?chunk|dynamically imported module|importing a module script|failed to fetch|unable to resolve module|requiring unknown module/i.test(String(error?.message ?? ''))) {
+      try {
+        const k = 'duoreels.reloadedFor';
+        if (sessionStorage.getItem(k) !== String(error.message)) {
+          sessionStorage.setItem(k, String(error.message));
+          window.location.reload();
+        }
+      } catch {}
+    }
   }
 
   render() {
