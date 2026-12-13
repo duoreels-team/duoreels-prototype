@@ -25,7 +25,7 @@ import { useIsDemo } from '@/lib/account';
 import { edPct, useEd } from '@/lib/ed-state';
 import { seenWhen, useEditorStats } from '@/lib/editor-stats';
 import { useAuth } from '@/providers/auth-provider';
-import { shortLink, WEB_BASE } from '@/lib/links';
+import { SITE } from '@/lib/share-app';
 import { useOverlay } from '@/providers/overlay-provider';
 
 const slide = new Keyframe({
@@ -58,19 +58,19 @@ const SPARK_H = 64 - 6; // .edhero.big .spark7: 64 high, 6 padding at the bottom
 export function InviteClientsSheet() {
   const { closeSheet, toast } = useOverlay();
   async function copy() {
-    await Clipboard.setStringAsync(WEB_BASE);
+    await Clipboard.setStringAsync(SITE);
     toast('Link copied');
   }
   return (
     <View>
       <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite your clients</Text>
       <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>Creators who join from your link work with you on Duoreels with no fee, ever.</Text>
-      <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+      <LinkBox text="duoreels.app" onCopy={copy} />
       <BigButton
         label="Share link"
         onPress={() => {
           closeSheet();
-          Share.share({ message: `Let's work on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+          Share.share({ message: `Let's work on Duoreels: leave notes right on the second of the video, I fix them. Get the app: ${SITE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
         }}
         style={{ marginTop: 14 }}
       />
@@ -145,19 +145,19 @@ export function EdMarket() {
 
   function inviteFriends() {
     async function copy() {
-      await Clipboard.setStringAsync(WEB_BASE);
+      await Clipboard.setStringAsync(SITE);
       toast('Link copied');
     }
     openSheet(
       <View>
         <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 4 }]}>Invite editor friends</Text>
         <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 14 }]}>When they finish their first project, you both get a month of Editor VIP.</Text>
-        <LinkBox text={shortLink(WEB_BASE)} onCopy={copy} />
+        <LinkBox text="duoreels.app" onCopy={copy} />
         <BigButton
           label="Share link"
           onPress={() => {
             closeSheet();
-            Share.share({ message: `Join me on Duoreels: ${WEB_BASE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
+            Share.share({ message: `Join me on Duoreels, the app where creators leave notes right on the video: ${SITE}` }).catch(() => toast("Couldn't open sharing", undefined, false));
           }}
           style={{ marginTop: 14 }}
         />

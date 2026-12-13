@@ -19,7 +19,6 @@ import { PageTop } from '@/components/brand/top-bar';
 import { DownloadOverlay } from '@/components/review/download-overlay';
 import { ProjectMissing } from '@/components/brand/project-missing';
 import { Color, Font, Space } from '@/constants/brand';
-import { webLink } from '@/lib/links';
 import { planOf } from '@/lib/me';
 import { editorName } from '@/lib/projects';
 import { useIsDemo } from '@/lib/account';
@@ -102,7 +101,7 @@ export default function FinalScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar style="light" />
-      <PageTop title={p.name} sub={`v${p.current_version} approved`} right={<IconButton name="share" size={22} label="Share" onPress={() => Share.share({ message: `${p.name} · ${webLink(p)}` }).catch(() => {})} />} />
+      <PageTop title={p.name} sub={`v${p.current_version} approved`} right={<IconButton name="share" size={22} label="Share" onPress={() => Share.share(url && /^https?:/.test(url) ? { message: `${p.name} · watch the final: ${url}`, url } : { message: `${p.name} · made on Duoreels: https://duoreels.app` }).catch(() => {})} />} />
       <ScrollView contentContainerStyle={[styles.pad, { paddingBottom: 40 + insets.bottom }]}>
         <View style={styles.video}>
           {pic && <Image source={pic} style={StyleSheet.absoluteFill} contentFit="contain" />}

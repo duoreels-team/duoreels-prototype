@@ -147,7 +147,8 @@ export default function EditorProfile() {
   }
 
   const reviews = reviewsOf(k);
-  const link = `https://duoreels.app/e/${e.name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+  // duoreels.app/e/<key> → the site sends it to this page (web app, ?open=editor/<key>).
+  const link = `https://duoreels.app/e/${encodeURIComponent(e.key)}`;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
