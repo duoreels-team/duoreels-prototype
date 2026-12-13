@@ -326,7 +326,7 @@ function ToastView({ item, onUndo }: { item: Toast; onUndo: () => void }) {
   return (
     // Only the notice itself catches touches (tap or swipe up to close it); around it, taps
     // go straight through to the screen.
-    <View style={[styles.toastHost, { top: insets.top + 7 }]} pointerEvents="box-none">
+    <View style={[styles.toastHost, { top: insets.top + BAR_CLEAR }]} pointerEvents="box-none">
       <Animated.View entering={toastIn} exiting={toastOut} style={[styles.toastShadow, drag]} accessibilityLiveRegion="polite" {...pan.panHandlers}>
         {/* Tap the notice to dismiss it. */}
         <View style={styles.toast}>
@@ -364,7 +364,7 @@ const bannerOut = new Keyframe({
 function BannerView({ children, onTap }: PropsWithChildren<{ onTap: () => void }>) {
   const insets = useSafeAreaInsets();
   return (
-    <Animated.View entering={bannerIn} exiting={bannerOut} style={[styles.bannerHost, { top: insets.top + 3 }]}>
+    <Animated.View entering={bannerIn} exiting={bannerOut} style={[styles.bannerHost, { top: insets.top + BAR_CLEAR }]}>
       <Pressable accessibilityRole="button" onPress={onTap} style={styles.banner}>
         <BlurView intensity={50} tint="dark" style={StyleSheet.absoluteFill} />
         {children}
@@ -375,6 +375,10 @@ function BannerView({ children, onTap }: PropsWithChildren<{ onTap: () => void }
 
 /** A plain fade for content that appears inside a sheet. */
 export const sheetFade = FadeIn.duration(200);
+
+// Notices sit just below the screen's top bar (back, title, actions), like Uber's, so they
+// never cover the buttons you're about to tap. Still near the top, where the eye looks.
+const BAR_CLEAR = 62;
 
 const styles = themed(() => StyleSheet.create({
   backdrop: {
