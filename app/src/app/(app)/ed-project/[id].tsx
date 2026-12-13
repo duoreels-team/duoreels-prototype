@@ -32,7 +32,7 @@ import { sendDm } from '@/lib/dms';
 import { newId } from '@/lib/offline-queue';
 import { creatorKey, isDemoMe, myId } from '@/lib/people';
 import { SaveNotesButton, SaveNotesSheet } from '@/components/review/save-notes-sheet';
-import { WebSheet } from '@/components/editor/web-sheet';
+import { PhoneSheet, WebSheet } from '@/components/editor/web-sheet';
 import { Stage, type Clock } from '@/components/review/stage';
 import { Strip } from '@/components/review/strip';
 import { Color, Font, themed } from '@/constants/brand';
@@ -744,7 +744,11 @@ export default function EditorProject() {
             </Text>
           </View>
         </View>
-        <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p} />)} />
+        {Platform.OS === 'web' ? (
+          <IconButton name="phone" size={22} label="Open on your iPhone" onPress={() => openSheet(<PhoneSheet />)} />
+        ) : (
+          <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p} />)} />
+        )}
         <IconButton name="dl" size={22} label="Download footage" onPress={saveFootage} />
         <IconButton name="more" label="Project details" onPress={() => openSheet(<EdMoreSheet id={id} />)} />
       </View>

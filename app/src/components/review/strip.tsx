@@ -286,7 +286,8 @@ function Frames({ frames, duration }: { frames: Props['frames']; duration: numbe
 }
 
 const styles = themed(() => StyleSheet.create({
-  strip: { height: 56, borderRadius: 6 },
+  // Never squeezed by the bars below it (the web lays out a column with less room).
+  strip: { height: 56, borderRadius: 6, flexShrink: 0 },
   frames: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 2, borderRadius: 6, overflow: 'hidden' },
   frame: { flex: 1, opacity: 0.85, overflow: 'hidden', backgroundColor: Color.surface },
   pin: { position: 'absolute', top: -24, marginLeft: -11, alignItems: 'center' },

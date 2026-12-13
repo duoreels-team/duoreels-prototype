@@ -6,14 +6,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { creatorKey } from '@/lib/people';
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/brand/bits';
 import { PageTop } from '@/components/brand/top-bar';
 import { CrownCircle, edStyles, List, Row } from '@/components/editor/ed-bits';
 import { EdMoreSheet, EdVideo, UploadFirstSheet, useCreatorName, useEdP, useFootage } from '@/components/editor/ed-sheets';
-import { WebSheet } from '@/components/editor/web-sheet';
+import { PhoneSheet, WebSheet } from '@/components/editor/web-sheet';
 import { FootageSheet } from '@/components/project/files';
 import { DButton, DecisionBar } from '@/components/review/bars';
 import { VersionsSheet } from '@/components/review/project-sheets';
@@ -65,7 +65,11 @@ export default function EdProj() {
         sub={`with ${me} · version ${p.round} of ${p.rounds}`}
         right={
           <>
-            <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p.project} />)} />
+            {Platform.OS === 'web' ? (
+          <IconButton name="phone" size={22} label="Open on your iPhone" onPress={() => openSheet(<PhoneSheet />)} />
+        ) : (
+          <IconButton name="laptop" size={22} label="Open on a computer" onPress={() => openSheet(<WebSheet project={p.project} />)} />
+        )}
             <IconButton name="more" label="More" onPress={() => openSheet(<EdMoreSheet id={id} />)} />
           </>
         }

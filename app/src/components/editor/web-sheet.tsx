@@ -77,3 +77,26 @@ const styles = StyleSheet.create({
   addr: { height: 56, borderRadius: 14, backgroundColor: Color.control, alignItems: 'center', justifyContent: 'center' },
   addrText: { fontFamily: Font.semibold, fontSize: 22, color: Color.white, letterSpacing: 0.3 },
 });
+
+/** On the web: the way back to the phone (the laptop button becomes a phone button there). */
+export function PhoneSheet() {
+  const { closeSheet } = useOverlay();
+  const { session } = useAuth();
+  const email = session?.user.email;
+  return (
+    <View>
+      <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 6 }]}>Open on your iPhone</Text>
+      <Text style={[edStyles.meta, { fontSize: 15, lineHeight: 21, marginBottom: 16 }]}>
+        Same account in the Duoreels app{email ? ` (${email})` : ''}: notes, versions and uploads are already there. Messages, Marketplace and Me live in the app.
+      </Text>
+      <BigButton
+        label="Get the iPhone app"
+        onPress={() => {
+          closeSheet();
+          if (typeof window !== 'undefined') window.open('https://duoreels.app/#download', '_blank');
+        }}
+      />
+      <View style={{ height: 12 }} />
+    </View>
+  );
+}

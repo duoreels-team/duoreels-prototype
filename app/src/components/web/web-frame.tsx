@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60 },
   modal: { width: 440, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(36,36,40,0.82)', borderWidth: 0.5, borderColor: 'rgba(255,255,255,0.12)' },
   centreCol: { flex: 1, alignItems: 'center', backgroundColor: Color.black },
-  column: { flex: 1, width: '100%', maxWidth: 520, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#1E1E22' },
+  column: { flex: 1, width: '100%', maxWidth: 720, borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#1E1E22' },
   shell: { flex: 1, flexDirection: 'row', backgroundColor: Color.black },
   side: { width: 232, borderRightWidth: 1, borderRightColor: '#1E1E22', backgroundColor: '#050506', paddingTop: 22, paddingHorizontal: 14, paddingBottom: 16 },
   sideLogo: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 22 },

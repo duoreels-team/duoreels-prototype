@@ -66,6 +66,7 @@ const PATHS = {
   "starf": "<path d=\"m12 3.75 2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.55l-5 2.65.95-5.6L3.9 9.65l5.6-.8z\" fill=\"currentColor\"/>",
   "bolt": "<path d=\"M13 3 5 13.5h6l-1 7.5 8-10.5h-6z\"/>",
   "laptop": "<rect x=\"4.5\" y=\"5\" width=\"15\" height=\"10.5\" rx=\"1.5\"/><path d=\"M2.5 19h19\"/>",
+  "phone": "<rect x=\"6.5\" y=\"2.5\" width=\"11\" height=\"19\" rx=\"2.5\"/><path d=\"M10.5 18.5h3\"/>",
   "mail": "<rect x=\"3.5\" y=\"5.5\" width=\"17\" height=\"13\" rx=\"2\"/><path d=\"m4 7 8 6 8-6\"/>",
   "crown": "<path d=\"m4 8 4 4 4-6 4 6 4-4-1.5 10h-13z\"/>",
   "lock": "<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/>",
