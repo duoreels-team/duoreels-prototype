@@ -5,7 +5,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
 
@@ -13,6 +13,9 @@ import { Avatar } from '@/components/brand/bits';
 import { Icon, type IconName } from '@/components/brand/icons';
 import { Color, Font, themed } from '@/constants/brand';
 import { LiveWave } from '@/lib/voice';
+
+// Web: Reanimated's entering animation leaves the bar position:absolute, so it covered the timeline.
+const WEB = Platform.OS === 'web';
 
 const ease = Easing.bezier(0.2, 0.8, 0.2, 1);
 export const barIn = FadeInDown.duration(250).easing(ease).withInitialValues({ opacity: 0, transform: [{ translateY: 20 }] });
@@ -38,7 +41,7 @@ export function DecisionBar({
   onText?: () => void;
 }) {
   return (
-    <Animated.View entering={barIn} style={styles.dbar}>
+    <Animated.View entering={WEB ? undefined : barIn} style={styles.dbar}>
       {who ? (
         <Avatar k={who} size={32} />
       ) : icon ? (
@@ -93,7 +96,7 @@ export function VoiceBar({ editorName, seconds, levels, onDone }: { editorName: 
   const ring = useAnimatedStyle(() => ({ shadowRadius: 1 + pulse.value * 8, shadowOpacity: 0.18 + pulse.value * 0.2 }));
   const m = Math.floor(seconds / 60);
   return (
-    <Animated.View entering={barIn} style={styles.voicebar}>
+    <Animated.View entering={WEB ? undefined : barIn} style={styles.voicebar}>
       <LinearGradient colors={['rgba(142,108,255,0.35)', 'rgba(61,139,255,0.35)']} start={{ x: 0, y: 0.4 }} end={{ x: 1, y: 0.6 }} style={StyleSheet.absoluteFill} />
       <Animated.View style={[styles.vmic, ring]}>
         <Icon name="mic" size={20} color={Color.black} />
