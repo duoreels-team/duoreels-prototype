@@ -63,10 +63,18 @@ export async function agreeTerms(version: string): Promise<boolean> {
 }
 
 /** Signed in with a tick still waiting on this phone: save it. True if something was saved. */
-export async function sendPendingAgreement(): Promise<boolean> {
-  const version = readPending();
-  if (!version) return false;
-  const ok = await agreeTerms(version);
+export async function sendPendingAgreement(current?: string | null): Promise<boolean> {
+  const pending = readPending();
+  if (!pending && !ticked) return false;
+  // They ticked "I agree" to the texts this build shows: record it as the server's current version,
+  // so a brand-new account never gets the Terms sheet again right after signing in.
+  const version = current || pending || CURRENT_TERMS_VERSION;
+  let ok = await agreeTerms(version);
+  // A brand-new account's profile can take a moment to exist (Apple / Google): try once more.
+  if (!ok) {
+    await new Promise((r) => setTimeout(r, 1500));
+    ok = await agreeTerms(version);
+  }
   if (ok) {
     try {
       globalThis.localStorage?.removeItem(PENDING_KEY);

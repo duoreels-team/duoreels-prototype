@@ -4,7 +4,7 @@
  */
 import { BlurView } from 'expo-blur';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode, type RefObject } from 'react';
-import { BackHandler, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { BackHandler, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from 'react-native';
 import { GestureDetector, ScrollView, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeIn, Keyframe, useAnimatedKeyboard, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -256,7 +256,14 @@ function SheetHost({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.sheet, { paddingBottom: padBottom }, panel]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            { paddingBottom: padBottom },
+            // Web on a big screen: a centred panel, not a strip across the whole window.
+            Platform.OS === 'web' && win.width >= 720 && { left: (win.width - 600) / 2, right: (win.width - 600) / 2 },
+            panel,
+          ]}>
           <View style={styles.grab} />
           <ScrollView
             ref={scrollRef}

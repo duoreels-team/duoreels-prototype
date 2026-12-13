@@ -209,7 +209,7 @@ export default function EditorProfile() {
         )}
 
         <View style={styles.prices}>
-          {(me ? ed.pk.slice(0, 2) : real ? real.packages.slice(0, 2) : ([['Short', '≤ 60 s · 2 rounds', e.price], ['Long', '1–5 min · 3 rounds', e.price + 80]] as const)).map(([n, d, pr]) => (
+          {(me ? ed.pk.slice(0, 2) : real ? real.packages.slice(0, 2) : ([['Short', 'Up to 60 s · 2 versions', e.price], ['Long', 'Up to 3 min · 3 versions', e.price + 80]] as const)).map(([n, d, pr]) => (
             <View key={`${n}-${pr}`} style={styles.pricecard}>
               <Text style={styles.meta}>{n}</Text>
               <Text style={styles.priceBig}>{usd(pr)}</Text>

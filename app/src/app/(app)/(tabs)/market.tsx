@@ -203,7 +203,7 @@ export function MarketplaceScreen({ pick = false }: { pick?: boolean }) {
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={styles.price}>{usd(e.price)}</Text>
-                        <Text style={styles.meta}>{e.real ? 'from' : 'from · 2 rounds'}</Text>
+                        <Text style={styles.meta}>{e.real ? 'from' : 'from · 2 versions'}</Text>
                       </View>
                     </View>
                     {/* Week 12: swipe through every reel; 3 visible, the 4th peeks. */}

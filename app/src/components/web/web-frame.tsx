@@ -73,7 +73,9 @@ export function WebShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   if (Platform.OS !== 'web') return <>{children}</>;
   const wide = width >= WIDE;
-  const fullWidth = path === '/' || path === '';
+  // Projects grid and the review screens (video + timeline) use the whole width, like CapCut /
+  // Frame.io on a computer; everything else sits in a phone-width column.
+  const fullWidth = path === '/' || path === '' || /^\/(project|ed-project)\/[^/]+\/?$/.test(path);
   const body = <View style={fullWidth || width < 720 ? styles.full : styles.column}>{children}</View>;
   return (
     <AppOnlyCtx.Provider value={setAppOnly}>

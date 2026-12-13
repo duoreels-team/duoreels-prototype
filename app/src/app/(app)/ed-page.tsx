@@ -14,7 +14,7 @@ import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, T
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, BigButton, Section, Toggle } from '@/components/brand/bits';
+import { Avatar, BigButton, Chip, Section, Toggle } from '@/components/brand/bits';
 import { Icon } from '@/components/brand/icons';
 import { PageTop } from '@/components/brand/top-bar';
 import { edStyles, List, Row, SecButton } from '@/components/editor/ed-bits';
@@ -41,7 +41,9 @@ export default function EdPageScreen() {
   const { openSheet, toast } = useOverlay();
   const { width } = useWindowDimensions();
   const [adding, setAdding] = useState(false);
-  const tileW = (width - 2 * Space.screenEdge - 2 * 8) / 3;
+  // Three across, measured from the grid itself (so padding or a web column never makes it wrap at two).
+  const [gridW, setGridW] = useState(0);
+  const tileW = Math.floor(((gridW || width - 2 * Space.screenEdge) - 2 * 8) / 3);
   const P = ed.page;
   const name = demo ? 'Leo Park' : profile?.name || 'Your name';
   const failed = (msg: string) => toast(msg, undefined, false);
@@ -207,7 +209,7 @@ export default function EdPageScreen() {
           <Text style={styles.secText}>MY REELS · {ed.reels.length} OF 6</Text>
           <Text style={edStyles.meta}>First 3 show on your card</Text>
         </View>
-        <View style={styles.grid}>
+        <View style={styles.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
           {ed.reels.map((r, i) => (
             <Pressable key={`${r.img}-${i}`} accessibilityRole="button" accessibilityLabel={`Reel ${i + 1}`} onPress={() => openSheet(<ReelSheet i={i} />)} style={({ pressed }) => [{ width: tileW }, pressed && { opacity: 0.8 }]}>
               <ReelTile img={r.img} dur={r.dur} />
@@ -298,12 +300,25 @@ function FieldSheet({ k, value, demo }: { k: FieldKey; value: string; demo: bool
   );
 }
 
+/* A package = what a creator buys: how long the finished video can be, how many versions
+   (rounds of changes) are included, and the price. Saved as one line, e.g. "Up to 30 s · 2 versions". */
+const LENGTHS = ['15 s', '30 s', '60 s', '90 s', '3 min'];
+function readDetail(d: string) {
+  const len = LENGTHS.find((l) => d.replace(/\s/g, '').includes(l.replace(/\s/g, ''))) ?? '30 s';
+  const m = /(\d+)\s*(version|round)/i.exec(d);
+  return { len, versions: m ? Math.min(5, Math.max(1, +m[1])) : 2 };
+}
+const detailLine = (len: string, versions: number) => `Up to ${len} · ${versions} version${versions === 1 ? '' : 's'}`;
+
 /* prototype edPkg / edPkgSave / edPkgDel */
 function PackageSheet({ i }: { i: number }) {
   const { closeSheet, toast } = useOverlay();
-  const x: Package = i >= 0 ? getEd().pk[i] : ['Custom', '≤ 30 s · 1 round', 40];
+  const x: Package = i >= 0 ? getEd().pk[i] : ['Custom', 'Up to 30 s · 2 versions', 40];
   const [name, setName] = useState(x[0]);
-  const [detail, setDetail] = useState(x[1]);
+  const first = readDetail(x[1]);
+  const [len, setLen] = useState(first.len);
+  const [versions, setVersions] = useState(first.versions);
+  const detail = detailLine(len, versions);
   const [price, setPrice] = useState(String(x[2]));
 
   function save() {
@@ -330,8 +345,21 @@ function PackageSheet({ i }: { i: number }) {
       <Text style={[edStyles.t20, { marginTop: 4, marginBottom: 12 }]}>{i >= 0 ? 'Edit package' : 'Add a package'}</Text>
       <Text style={[styles.lbl, { marginTop: 0 }]}>NAME</Text>
       <TextInput value={name} onChangeText={setName} accessibilityLabel="Name" selectionColor={Color.violet} keyboardAppearance="dark" style={styles.field} />
-      <Text style={styles.lbl}>LENGTH AND ROUNDS</Text>
-      <TextInput value={detail} onChangeText={setDetail} accessibilityLabel="Length and rounds" selectionColor={Color.violet} keyboardAppearance="dark" style={styles.field} />
+      <Text style={styles.lbl}>FINISHED VIDEO UP TO</Text>
+      <Text style={[edStyles.meta, { marginBottom: 8 }]}>How long the edited video can be. Longer videos usually cost more.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {LENGTHS.map((l) => (
+          <Chip key={l} label={l} on={len === l} onPress={() => setLen(l)} height={36} />
+        ))}
+      </View>
+      <Text style={styles.lbl}>VERSIONS INCLUDED</Text>
+      <Text style={[edStyles.meta, { marginBottom: 8 }]}>How many times you send a cut for notes. The last one is the final.</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Chip key={n} label={String(n)} on={versions === n} onPress={() => setVersions(n)} height={36} width={48} />
+        ))}
+      </View>
+      <Text style={[edStyles.meta, { marginTop: 10 }]}>Creators see: {detail}</Text>
       <Text style={styles.lbl}>PRICE</Text>
       <View style={[styles.field, styles.priceField]}>
         <Text style={edStyles.meta}>$</Text>

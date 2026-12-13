@@ -28,7 +28,8 @@ export function TermsGate() {
     if (!userId) return;
     let cancelled = false;
     (async () => {
-      const [sent, version] = await Promise.all([sendPendingAgreement(), loadCurrentTermsVersion()]);
+      const version = await loadCurrentTermsVersion();
+      const sent = await sendPendingAgreement(version);
       if (cancelled) return;
       if (sent) await reloadProfile();
       if (cancelled) return;
