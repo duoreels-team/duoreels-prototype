@@ -11,7 +11,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, usePathname } from 'expo-router';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { LogoMark } from '@/components/brand/logo-mark';
@@ -22,7 +22,10 @@ import { useViewRole } from '@/providers/view-role';
 
 export const WIDE = 1000;
 export const SIDEBAR_W = 232;
-const IN_APP = ['Marketplace', 'Messages', 'Me'] as const;
+// What lives in the app for each side (like the phone's tabs: creators shop the Marketplace,
+// editors run their page and get paid).
+const IN_APP = { creator: ['Marketplace', 'Messages', 'Me'], editor: ['My page', 'Messages', 'Payouts', 'Me'] } as const;
+const inApp = (role: string) => (role === 'editor' ? IN_APP.editor : IN_APP.creator);
 const glass = { backdropFilter: 'blur(30px) saturate(180%)', WebkitBackdropFilter: 'blur(30px) saturate(180%)' } as unknown as ViewStyle;
 
 export function WebFrame({ children }: { children: ReactNode }) {
@@ -71,6 +74,15 @@ export function WebShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const [appOnly, setAppOnly] = useState<string | null>(null);
   const path = usePathname();
+  const { role } = useViewRole();
+  // Each side has its own screens (creator: /project/…, editor: /ed-…). Switching side, or
+  // landing on the other side's screen, goes back to that side's Projects.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const editorScreen = /^\/ed-(project|proj|brief|done|all)\b/.test(path);
+    const creatorScreen = /^\/project\//.test(path);
+    if ((role === 'creator' && editorScreen) || (role === 'editor' && creatorScreen)) router.replace('/');
+  }, [role, path]);
   if (Platform.OS !== 'web') return <>{children}</>;
   const wide = width >= WIDE;
   // Projects grid and the review screens (video + timeline) use the whole width, like CapCut /
@@ -96,7 +108,10 @@ function RoleTag() {
       accessibilityRole="button"
       accessibilityLabel={both ? `${role === 'editor' ? 'Editor' : 'Creator'} view. Switch view` : undefined}
       disabled={!both}
-      onPress={() => setRole(role === 'editor' ? 'creator' : 'editor')}
+      onPress={() => {
+        setRole(role === 'editor' ? 'creator' : 'editor');
+        router.replace('/');
+      }}
       style={[styles.rtag, { backgroundColor: Color.violet }]}>
       <Text style={styles.rtagText}>{role === 'editor' ? 'Editor' : 'Creator'}{both ? ' ⇄' : ''}</Text>
     </Pressable>
@@ -105,6 +120,7 @@ function RoleTag() {
 
 function Sidebar({ onApp }: { onApp: (w: string) => void }) {
   const { profile, session, signOut } = useAuth();
+  const { role } = useViewRole();
   const name = profile?.name || session?.user?.email || 'You';
   return (
     <View style={styles.side}>
@@ -116,7 +132,7 @@ function Sidebar({ onApp }: { onApp: (w: string) => void }) {
         <Text style={styles.navText}>Projects</Text>
       </Pressable>
       <Text style={styles.sideSec}>IN THE APP</Text>
-      {IN_APP.map((w) => (
+      {inApp(role).map((w) => (
         <Pressable key={w} accessibilityRole="button" onPress={() => onApp(w)} style={styles.navItem}>
           <Text style={styles.navText}>{w}</Text>
           <Text style={styles.arrow}>↗</Text>
@@ -140,6 +156,7 @@ function Sidebar({ onApp }: { onApp: (w: string) => void }) {
 
 function TopBar({ onApp }: { onApp: (w: string) => void }) {
   const { signOut } = useAuth();
+  const { role } = useViewRole();
   const [menu, setMenu] = useState(false);
   return (
     <View style={styles.top}>
@@ -158,7 +175,7 @@ function TopBar({ onApp }: { onApp: (w: string) => void }) {
             <Text style={styles.navText}>Projects</Text>
           </Pressable>
           <Text style={styles.sideSec}>IN THE APP</Text>
-          {IN_APP.map((w) => (
+          {inApp(role).map((w) => (
             <Pressable key={w} accessibilityRole="button" onPress={() => { setMenu(false); onApp(w); }} style={styles.navItem}>
               <Text style={styles.navText}>{w}</Text>
               <Text style={styles.arrow}>↗</Text>
@@ -186,9 +203,9 @@ function AppOnlyModal({ what, onClose }: { what: string; onClose: () => void }) 
 function AppOnlyBody({ what, onClose }: { what: string; onClose?: () => void }) {
   return (
     <>
-      <Text style={styles.mTitle}>{what} lives in the app</Text>
+      <Text style={styles.mTitle}>{what} {/s$/.test(what) ? "live" : "lives"} in the app</Text>
       <Text style={styles.mBody}>
-        The web has Projects only, for big-screen work. Open Duoreels on your iPhone for {what === 'Me' ? 'your profile and settings' : what.toLowerCase()}. You’re signed in with the same account on both.
+        The web has Projects only, for big-screen work. Open Duoreels on your iPhone for {what === 'Me' ? 'your profile and settings' : what === 'My page' ? 'your editor page and packages' : what === 'Payouts' ? 'your earnings and payouts' : what.toLowerCase()}. You’re signed in with the same account on both.
       </Text>
       <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://duoreels.app/#download')} style={[styles.mMain, { backgroundColor: Color.violet }]}>
         <Text style={styles.mMainText}>GET THE IPHONE APP</Text>
