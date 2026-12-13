@@ -439,16 +439,16 @@ export default function SignInWithEmailScreen() {
             <ScreenTitle>{title}</ScreenTitle>
             <Text style={styles.sub}>{sub}</Text>
 
-            {web && (step === 'login' || step === 'signup') && (
+            {web && (step === 'login' || step === 'signup' || step === 'code') && (providers.google || providers.apple) && (
               <>
-                <Pressable accessibilityRole="button" onPress={() => oauth('google')} style={({ hovered }: { hovered?: boolean }) => [styles.oauth, hovered && styles.oauthHover]}>
+                {providers.google && <Pressable accessibilityRole="button" onPress={() => oauth('google')} style={({ hovered }: { hovered?: boolean }) => [styles.oauth, hovered && styles.oauthHover]}>
                   <GoogleMark />
                   <Text style={styles.oauthText}>Continue with Google</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => oauth('apple')} style={({ hovered }: { hovered?: boolean }) => [styles.oauth, hovered && styles.oauthHover]}>
+                </Pressable>}
+                {providers.apple && <Pressable accessibilityRole="button" onPress={() => oauth('apple')} style={({ hovered }: { hovered?: boolean }) => [styles.oauth, hovered && styles.oauthHover]}>
                   <AppleMark />
                   <Text style={styles.oauthText}>Continue with Apple</Text>
-                </Pressable>
+                </Pressable>}
                 <View style={styles.orRow}>
                   <View style={styles.orLine} />
                   <Text style={styles.orText}>or with email</Text>
